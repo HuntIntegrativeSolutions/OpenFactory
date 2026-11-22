@@ -54,10 +54,14 @@ def test_the_trend_panel_draws_the_pid_level_from_the_history_endpoint(tmp_path)
             assert page.locator("#trend-button").is_visible()
             options = page.locator("#trend-panel select option").all_inner_texts()
             assert [o.split(":")[0] for o in options] == ["FV_01_ZT_AI", "TK_01_LT_AI"]
-            last = page.evaluate("() => window.__openfactoryTrend.last")
+            # one read: the panel polls each second, and a poll between two reads would pair
+            # one history with the line drawn from the next (CI, 2026-11-22: 11 points vs 9)
+            last, points = page.evaluate(
+                "() => [window.__openfactoryTrend.last,"
+                " document.querySelector('#trend-panel polyline').getAttribute('points')]"
+            )
             assert last["tag"] == "TK_01_LT_AI" and last["units"] == "m"
             assert all(0.9 < v < 1.1 for v in last["v"][2:])  # the level held near 1.0 m
-            points = page.locator("#trend-panel polyline").get_attribute("points")
             assert len(points.split()) == len(last["t"])
             page.screenshot(path=str(tmp_path / "trend.png"))
             page.locator("#trend-button").click()

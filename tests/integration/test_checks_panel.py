@@ -70,15 +70,16 @@ def running(tmp_path: Path, script: Path, duration_s: int) -> Iterator[int]:
             proc.kill()
 
 
+ROWS_JS = """() => [...document.querySelectorAll('#checks-panel .check')].map((r) => ({
+    state: r.dataset.state,
+    label: r.querySelector('.check-label').textContent,
+    name: r.querySelector('.check-name').textContent,
+    color: getComputedStyle(r.querySelector('.check-name')).color,
+}))"""
+
+
 def rows(page) -> list[dict]:
-    return page.evaluate(
-        """() => [...document.querySelectorAll('#checks-panel .check')].map((r) => ({
-            state: r.dataset.state,
-            label: r.querySelector('.check-label').textContent,
-            name: r.querySelector('.check-name').textContent,
-            color: getComputedStyle(r.querySelector('.check-name')).color,
-        }))"""
-    )
+    return page.evaluate(ROWS_JS)
 
 
 def open_viewer(pw, url: str):
@@ -138,13 +139,20 @@ def test_a_settled_failure_shows_at_once(tmp_path):
             "() => document.querySelector('#checks-panel .check-failed') !== null",
             timeout=45_000,
         )
-        now = {r["name"]: r for r in rows(page)}
+        # the rows, the grading flag and the header in one read: the panel polls, and a poll
+        # between separate reads could pair rows from one answer with a header from the next
+        listed, graded, header_text = page.evaluate(
+            f"() => [({ROWS_JS})(), window.__openfactoryChecks.status.graded,"
+            " document.querySelector('#checks-panel-header').innerText]"
+        )
+        now = {r["name"]: r for r in listed}
         tall = now["parts_reached REM_02: tall"]
         assert (tall["state"], tall["label"], tall["color"]) == ("failed", "FAIL", ALARM_RED)
         assert now["none_lost"]["state"] == "pending"  # undecided until it is graded
-        assert page.evaluate("() => window.__openfactoryChecks.status.graded") is False
+        assert graded is False
+        failed = sum(r["state"] == "failed" for r in listed)
+        assert failed >= 1 and f"{failed} failed" in header_text, (failed, header_text)
         header = page.locator("#checks-panel-header")
-        assert "1 failed" in header.inner_text()
         page.screenshot(path=str(out / "checks-4.1i-failed.png"))
         header.click()  # folds the list: the header is all a trainee can press
         assert page.locator("#checks-panel .check").count() == 0

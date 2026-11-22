@@ -233,10 +233,14 @@ def test_the_programs_watch_values_show_with_the_tags_values(tmp_path):
                                    view={"labels": "tags"}) as (page, port, console):  # fmt: skip
         screenshot.wait_for_viewer(page, console, seconds=3.0, timeout=90)
         page.wait_for_function("() => !!window.__openfactory.watchLine", timeout=10_000)
-        line = page.evaluate("() => window.__openfactory.watchLine")
+        # one read: the HUD follows the 20 Hz stream, so a frame between two reads could
+        # change the step or the count between the line and the HUD
+        line, hud = page.evaluate(
+            "() => [window.__openfactory.watchLine, document.querySelector('#hud').innerText]"
+        )
         print(line)
         assert re.fullmatch(r"program: step (10|20|30|40) · boxes_in_transit \d", line), line
-        assert line in page.locator("#hud").inner_text()
+        assert line in hud
         state = screenshot.get_json(port, "/api/state")
         assert set(state["watch"]) == {"step", "boxes_in_transit"}
         page.screenshot(path=str(out_dir(tmp_path) / "sorter-watch-values.png"))
