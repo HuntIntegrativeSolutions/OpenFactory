@@ -4623,6 +4623,8 @@ trusts it.
 - [ ] 5.8 Air and heat. ADR first: temperature added to the flow network. Then fan or blower,
       damper, heat exchanger, dryer, burner. A simulated burner is a training picture only: no
       burner management, no flame safety, and the scene says so.
+      *ADR (2026-11-22, second set, ruling 5):* [ADR-0007](adr/ADR-0007-air-and-heat.md),
+      Proposed, with thirteen questions for the owner. No 5.8 code before it is accepted.
 - [ ] 5.9 Process fill-ins. Check valve, relief valve, agitator, filter, and flow, pressure and
       temperature kinds of transmitter where missing.
 - [ ] 5.10 Discrete fill-ins. Curve, incline, scale or checkweigher, code reader, stack light,

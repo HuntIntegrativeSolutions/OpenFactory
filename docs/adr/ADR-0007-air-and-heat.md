@@ -1,0 +1,335 @@
+# ADR-0007: Air and heat: an air network beside the liquid one, energy solved across both
+
+**Status:** Proposed, 2026-11-22. Not accepted: the owner's questions are at the end, each with a
+recommended answer. No code is written for PLAN 5.8 until it is accepted.
+**Deciders:** HIS Controls (owner), Claude Opus 5.5 (proposal)
+**Applies to:** PLAN 5.8 (air and heat): fans and blowers, dampers, ducts, burners, heat
+exchangers and dryers, and temperature carried through the liquid flow network.
+
+OpenFactory is a training and demo tool. **It is not a safety-rated simulation.** It models no
+combustion safety and no burner management function: no purge, no ignition sequence, no flame
+safeguard, no safety shut-off valve, no proving of any interlock. A simulated burner is a heat
+source that a PLC program turns on and off and sets a firing rate for, so a trainee can see a
+temperature loop respond. Real burner management systems are designed to codes such as NFPA 85,
+*Boiler and Combustion Systems Hazards Code*, and NFPA 86, *Standard for Ovens and Furnaces*
+(National Fire Protection Association; titles as nfpa.org lists them, read 2026-11-22), by
+qualified people, with listed equipment; nothing here stands in for any of that. **Every scene
+with a burner says so** (decision 9).
+
+## Context
+
+PLAN 5.8 asks for "temperature added to the flow network. Then fan or blower, damper, heat
+exchanger, dryer, burner". PLAN does not list ducts; the owner's brief for this ADR does
+(2026-11-22), and fans and dampers need them to meet a system curve. A scene in 5.8 must be able
+to show:
+
+- **Fans and blowers** moving air through ducts, with a run command, a speed, running feedback and
+  an airflow switch, and the flow falling as a damper closes or a filter loads.
+- **Dampers** throttling or shutting a duct on a position command, with position feedback and limit
+  switches.
+- **Ducts** that join them, with their pressure drop, so a fan meets a system curve.
+- **Burners** heating an air stream on a fire command and a firing rate, for a temperature loop.
+- **Heat exchangers** passing heat between two streams without mixing them: liquid to liquid (a
+  plate exchanger on a hot-water loop) and liquid to air (a coil in a duct).
+- **Dryers** taking wet bulk product from the solids network and hot air from the air network,
+  and giving back drier product and moist, cooler air, so a trainee can close a loop on exhaust
+  temperature or product moisture.
+
+What exists today (ADR-0005, ADR-0006): the liquid network solves heads and flows each tick;
+each tank is well mixed and holds one temperature, junctions mix inflows by flow weight, and a
+`heater` adds heat to a tank, but a stream's temperature does not change along a link. The solids
+network moves dry mass only, with no temperature and no moisture (ADR-0006 decision 9 left
+temperature to 5.8). There is no air.
+
+## Decision
+
+1. **Temperature through the links (the liquid network first).** A link may change the
+   temperature of what passes through it: a heat exchanger's side does, a plain pipe, valve or
+   pump does not. After each tick's hydraulic solves, **one linear energy solve** finds every
+   junction's temperature and every link's outlet temperature, in both fluid networks together,
+   from the solved flows and the temperatures of the nodes that hold state (tanks, bins, a
+   dryer's air zone, supplies and inlets), which are known from the end of the last tick. Every
+   relation in it is linear in the temperatures once the flows are fixed (flow-weighted mixing at
+   a junction; a heat exchanger's outlets as below), so it is solved exactly by the same dense
+   Gaussian elimination the hydraulic solve uses, including a recirculation loop with no tank in
+   it, which a pass in flow order could not close. The nodes that hold state then advance by
+   forward Euler with the solved inflow temperatures, as tanks do now. Properties of the liquid
+   stay water's, constant (ADR-0005 decision 8).
+
+2. **An air network, solved like the liquid one.** A second instance of ADR-0005's solver (the
+   Global Gradient Algorithm, warm-started, with the same tolerances, caps and status checks),
+   with air in place of water:
+   - The unknowns are **link mass flows** (kg/s) and **junction pressures** (Pa, gauge).
+   - Each link's **density** comes from its upstream temperature and humidity at the start of the
+     tick, as an ideal gas at standard atmospheric pressure, and is fixed for that tick's solve.
+     Fan and duct pressures are a few kPa, a few per cent of the atmosphere, so density does not
+     follow them; it follows temperature, which matters: air at 200 °C is about 0.6 times as
+     dense as at 20 °C, and a fan moves volume, not mass.
+   - **Nodes of known pressure** are `air_inlet` and `air_outlet`, open to the atmosphere at 0 Pa
+     gauge. An inlet gives air at its own temperature and humidity (outside air).
+   - **Quasi-static:** no volume holds air from one tick to the next; air mass balances at every
+     junction every tick. There is no elevation and no stack effect.
+   A fan is the pump of ADR-0005 decision 1 in pressure: `Δp = ω²·A − B·ω^(2−n)·Qⁿ`, with `Q` the
+   volume flow at its inlet density, so its affinity laws hold by speed; it never runs backwards.
+   A duct, a damper and a dryer's or heat exchanger's air side are resistances,
+   `Δp = r·ṁ·|ṁ|/ρ`, with `r` from the item's geometry or its design point.
+
+3. **What is conserved, and tested every tick:**
+   - **Liquid volume** (ADR-0005), unchanged.
+   - **Air mass:** continuity at every junction; what enters at the inlets leaves at the outlets.
+   - **Dry solids mass** (ADR-0006), unchanged.
+   - **Water mass:** the water in the product (bins and carrier slots) plus the water in the air
+     streams changes only by what supplies and inlets bring and discharges and outlets take.
+     What a dryer drives off the product enters its air.
+   - **Energy** (enthalpy above 0 °C, in every tank, bin, carrier slot and dryer zone): changes by
+     heat added (heaters, burners) less declared losses to ambient, plus the enthalpy that enters
+     at supplies and inlets, less what leaves at drains, discharges and outlets.
+   Each is a headless invariant, checked on every shipped scene every tick, to float rounding, as
+   ADR-0005 and ADR-0006 hold volume and mass.
+
+4. **Air properties.** Dry air is an ideal gas with a constant specific heat, both from Lemmon,
+   Jacobsen, Penoncello and Friend, "Thermodynamic Properties of Air and Mixtures of Nitrogen,
+   Argon, and Oxygen From 60 to 2000 K at Pressures to 2000 MPa", *Journal of Physical and
+   Chemical Reference Data* 29 (3), 2000, pp. 331 to 385, doi:10.1063/1.1285884 (the values fixed
+   when built, at 20 °C). Moisture is a **humidity ratio** (kg water per kg dry air), mixed by mass
+   flow as ingredients are mixed today. Moist air's enthalpy uses a constant vapour specific heat
+   and water's latent heat, from the NIST Chemistry WebBook (NIST Standard Reference Database 69).
+   **Relative humidity**, for a transmitter, comes from the saturation pressure of Alduchov and
+   Eskridge, "Improved Magnus Form Approximation of Saturation Vapor Pressure", *Journal of
+   Applied Meteorology* 35 (4), 1996, pp. 601 to 609,
+   doi:10.1175/1520-0450(1996)035<0601:IMFAOS>2.0.CO;2. There is **no condensation**: a stream
+   above saturation keeps its water, is counted in the network's statistics, and fails the
+   `never_saturated` check (decision 13).
+
+5. **Fan** (`fan`): a link of the air network with the curve of decision 2 from its design point
+   (`design_flow_m3h`, `design_pressure_pa`), by the pump's single-point rule (shutoff at 133 %
+   of the design pressure, none at twice the design flow), or from `shutoff_pressure_pa` when
+   given. Ports: `run` DO, `speed` AO, `running` DI, `flow_sw` DI (an
+   airflow switch: on while the pressure it develops is above `flow_sw_pa`). Faults: `trip` (it
+   stops, `running` false while `run` is on), `slipping` (a belt drive: it turns at `factor` of
+   its speed while `running` stays true and `flow_sw` may drop, as ADR-0006 decision 16 does for a
+   belt). It drives no fan inertia: it reaches its speed in the tick it is commanded.
+
+6. **Duct** (`duct`): a resistance with `length`, a round `diameter` or a rectangle's `width` and
+   `height` (its hydraulic diameter), a constant Darcy `friction_factor` (no Reynolds dependence,
+   as ADR-0005 decision 7 has for pipes) and `fittings_k`, the summed loss coefficients of its
+   bends and fittings, so `Δp = (f·L/D + Σk)·ρv²/2`. Optional `ua_w_per_k`, a loss to ambient
+   (default 0). Its `path` draws it, as a pipe's does.
+
+7. **Damper** (`damper`): a resistance whose loss rises as it closes: open, its `open_k`; closed,
+   a `leakage` fraction of its open flow at the same pressure drop; between, a `characteristic`,
+   `linear` or `equal_percentage`, the two inherent forms a control valve has (ADR-0005). Ports:
+   `position` AO (unbound: holds `opening`, a hand damper), `position_fb` AI, `opened` DI,
+   `closed` DI. `fail: closed | open | last`, as `valve_control`. It strokes in `travel_s`.
+   Faults: `stuck` (holds where it is).
+
+8. **Heat exchanger** (`heat_exchanger`): one component with two sides, `hot` and `cold`, each a
+   link with its own `from` and `to` in one network: liquid to liquid, liquid to air, or air to
+   air. No mass passes between the sides. Heat passes by the effectiveness-NTU method with a
+   fixed overall conductance `ua_w_per_k` (Shah and Sekulić, *Fundamentals of Heat Exchanger
+   Design*, Wiley, 2003, doi:10.1002/9780470172605): `Q = ε·C_min·(T_hot,in − T_cold,in)`, with
+   `ε` from `NTU = UA / C_min`, the capacity ratio and the `arrangement`, `counterflow` or
+   `parallel`. With the flows fixed for the tick, each outlet temperature is linear in the two
+   inlet temperatures, so it is part of decision 1's solve. Each side's pressure drop is a
+   resistance from its design flow and design drop. A side with no flow passes no heat. Ports:
+   none of its own; transmitters read its outlet temperatures (decision 14). Faults: `fouled`
+   (`factor` × its UA).
+
+9. **Burner** (`burner`): a link of the air network, in a duct, that **adds heat to the air
+   passing through it** and nothing else: `Q = firing × max_kw`, the net heat to the air at full
+   fire. Ports: `run` DO (fire), `firing_rate` AO (0 to 100 %, held at `min_fire_pct` or above
+   while firing), `flame` DI. `flame` is a training signal for the program's logic, not a model
+   of a flame detector: it goes true `light_off_s` after `run` while air flows through the burner
+   above `min_air_kg_s`, and false at once when `run` drops, the air falls below that, or the
+   `flame_out` fault is set. With `flame` false the burner adds no heat. It models **no fuel and
+   no combustion**: no fuel flow, no combustion air ratio, no flue gas, no oxygen or CO, no water
+   from combustion, no emissions, no ignition, no purge, no flame stability, no explosion. **A
+   scene with a burner says so:** the schema requires the scene's `description` to hold the
+   sentence "This scene models no burner management and no combustion safety." (lint error
+   otherwise), the viewer shows that sentence in a banner while the scene is open, and the
+   component reference's section on `burner` opens with it. Faults: `flame_out` (no flame, no
+   heat, until cleared), `drift` on `firing_rate`.
+
+10. **Dryer** (`dryer`): both a **carrier of the solids network** (a ring of slots, ADR-0006
+    decision 3, with `capacity_kg_s` and `travel_s`; a rotary drum or a belt dryer) and a **link
+    of the air network** (its air side, a resistance from its design air flow and drop), with
+    **one well-mixed air zone** between them that has a temperature and a small heat capacity
+    (`zone_heat_capacity_kj_per_k`). Air leaves the dryer at the zone's temperature and humidity.
+    In each tick, each slot of product loses water toward its material's equilibrium moisture at
+    a first-order rate, the thin-layer form of Lewis, "The Rate of Drying of Solid Materials",
+    *Journal of Industrial & Engineering Chemistry* 13 (5), 1921, pp. 427 to 432,
+    doi:10.1021/ie50137a021 (see also Mujumdar (ed.), *Handbook of Industrial Drying*, CRC Press,
+    2014, doi:10.1201/b17208): `dX/dt = −k·(X − X_e)`, `X` the dry-basis moisture, with `k` the
+    material's `drying_constant_per_s` at the dryer's `design_air_c`, scaled by the zone's rise
+    above ambient over the design's rise (no drying at ambient). The water driven off enters the
+    zone's air. The zone's temperature advances by the heat the air brings, less the latent heat
+    of what evaporated, less the heat that brings the product to the zone's temperature, less
+    its loss to ambient; the product leaves at the zone's temperature. Ports: `run` DO, `speed`
+    AO, `running` DI, `motion` DI, `plugged` DI (as the carriers), `temp` AI (the zone, the
+    exhaust temperature a PLC controls on), `moisture` AI (product moisture at its outlet, %, an
+    on-line moisture meter, optional). Faults: those of a carrier, and `wet_feed` (the product
+    entering carries `factor` × its moisture).
+
+11. **Moisture and temperature in the solids network.** `materials:` gains `moisture` (the
+    water a supply's product carries, wet basis, default 0), `specific_heat` (the dry solid's,
+    kJ/(kg·K)), `equilibrium_moisture` and `drying_constant_per_s` (decision 10). Each bin and
+    each carrier slot holds dry mass, water mass and an enthalpy; a bin is well mixed in both.
+    Every link moves dry mass by ADR-0006's rules and carries the water and heat in proportion.
+    A bin's weight reads dry mass plus water; its level uses the material's bulk density on the
+    total mass, unchanged by moisture (the density's change with moisture is not modelled). A
+    scene with no `moisture` and no dryer runs exactly as today: water mass zero, temperatures
+    unread. (This amends ADR-0006 decision 1: dry mass and water are conserved separately; total
+    mass as before.)
+
+12. **Where the networks meet.**
+    - **Liquid and air:** only through a heat exchanger. Heat passes; no mass does.
+    - **Air and solids:** only through a dryer. Heat and water pass; no dry mass does.
+    - **Liquid and solids:** nowhere in 5.8 (bulk into a liquid tank is PLAN 5.7c).
+    - **Heat enters** only by a heater, a burner, an inlet's or supply's temperature, and a
+      declared ambient exchange; nothing else makes or loses energy.
+    A link end naming a component of another network is a lint error, as ADR-0006's E108 is
+    today.
+
+13. **Tick order.** Conveyor kinematics; the liquid hydraulic solve; the air hydraulic solve
+    (densities from the last tick's temperatures); the energy and humidity solve of decision 1
+    across both networks; the solids step (a dryer drying with its zone's temperature from the
+    end of the last tick); then the nodes that hold state advance, and the components step in
+    scene order so transmitters and switches read what this tick produced. All actuator states
+    (fan speeds, damper positions, firing rates) are from the end of the last tick: the PLC sees
+    the plant one tick behind its commands, as it does today.
+
+14. **Transmitters and checks.** `transmitter.measures` reaches the air network as it reaches the
+    liquid one: `<item>.temperature`, `<item>.pressure`, `<item>.flow` (m³/h at actual
+    conditions) and `<item>.humidity` (%RH) on a duct, damper, fan, junction or a side of a heat
+    exchanger (`<HX>.hot.temperature`). Checks gain, each with the no-easy-pass rules of today:
+    `temperature_within` on any air point or dryer zone as well as a tank; `never_above` (a
+    temperature never exceeded, e.g. a product's limit in a dryer); `moisture_within` (the
+    mass-weighted moisture of product arriving in a bin or discharge after a time, within a
+    band; no product arrived fails); `never_saturated` (no air stream above 100 %RH).
+
+15. **Lint**, with the first type that needs each: an air network with no `air_inlet` or no
+    `air_outlet` (error); an air end naming a liquid or bulk component, or a liquid end naming an
+    air one (error); a heat exchanger side whose two ends lie in different networks (error); a
+    scene with a burner whose `description` lacks the sentence of decision 9 (error); a burner
+    no fan can move air through (warning); a fan whose shutoff pressure is below the system's
+    pressure drop at its design flow (warning, the pump's rule); a dryer whose air side or
+    product side is not joined (error).
+
+16. **The viewer** draws ducts (round or rectangular, along their `path`), fans turning, damper
+    blades at their position, a heat exchanger's body, a burner's flame while `flame` is true
+    (alarm yellow under `flame_out`), and a dryer's drum or belt with its product ridge as a
+    carrier's. ISA-101: temperature is shown as values and labels, not as a colour gradient;
+    colour marks only what is abnormal. No air physics in the browser; the core is
+    authoritative.
+
+17. **What it will not model:** compressible flow (Mach number, choking), pressure transients and
+    surge in volumes, fan stall and surge, duct leakage, acoustics, radiation, heat conducted
+    along walls, condensation and frost, steam and any two-phase flow, combustion of any kind
+    (decision 9), flue gas and stack draft, the product's temperature and moisture inside a
+    particle (case hardening, quality), a sorption isotherm (the equilibrium moisture is a
+    constant, not a function of the air's humidity), co-current against counter-current flow
+    inside a dryer (one well-mixed zone), dust and its explosion, and any safety function.
+
+### The types and their ports
+
+`Δp` in Pa; flows in m³/h at actual conditions on ports, kg/s inside; temperatures in °C;
+humidity in %RH; moisture in % wet basis. DO and AO are written by the PLC, DI and AI read by it.
+
+| Type | What it is | Parameters | I/O ports | Network ends |
+|---|---|---|---|---|
+| `air_inlet` | outside air into the network | `temperature_c`, `humidity_pct` | | `outlet` (air) |
+| `air_outlet` | air leaving to the atmosphere (a stack, an exhaust) | | | `inlet` (air) |
+| `air_junction` | a tee where ducts meet | | | `node` (air) |
+| `duct` | a duct run | `length`, `diameter` or `width` and `height`, `friction_factor`, `fittings_k`, `ua_w_per_k`, `path`, `from`, `to` | | `inlet`, `outlet` (air) |
+| `fan` | a fan or blower | `design_flow_m3h`, `design_pressure_pa`, `shutoff_pressure_pa`, `flow_sw_pa`, `from`, `to` | `run` DO, `speed` AO, `running` DI, `flow_sw` DI | `inlet`, `outlet` (air) |
+| `damper` | a control or shut-off damper | `open_k`, `leakage`, `characteristic`, `travel_s`, `opening`, `fail`, `from`, `to` | `position` AO, `position_fb` AI, `opened` DI, `closed` DI | `inlet`, `outlet` (air) |
+| `heat_exchanger` | a plate exchanger, a coil in a duct, a recuperator | `ua_w_per_k`, `arrangement`, `hot: {from, to, design_flow, design_drop}`, `cold: {...}` | | each side's `inlet`, `outlet` (liquid or air) |
+| `burner` | a heat source in an air stream (training picture only) | `max_kw`, `min_fire_pct`, `light_off_s`, `min_air_kg_s`, `from`, `to` | `run` DO, `firing_rate` AO, `flame` DI | `inlet`, `outlet` (air) |
+| `dryer` | a continuous dryer: product through it, hot air across it | `capacity_kg_s`, `travel_s`, `design_air_c`, `design_air_m3h`, `design_drop_pa`, `zone_heat_capacity_kj_per_k`, `ua_w_per_k`, `from`, `to`, `air_from`, `air_to` | `run` DO, `speed` AO, `running` DI, `motion` DI, `plugged` DI, `temp` AI, `moisture` AI | product `inlet`, `outlet` (solids); air `inlet`, `outlet` (air) |
+
+Each type, when built, has the usual Done-when (PLAN 5.7 to 5.11): a unit test, a docstring
+spec, a section in [the component reference](../components.md), and a shipped scene that passes
+its checks at 60 s and 300 s.
+
+## Options rejected, and why
+
+- **Compressible air with pressure dynamics** (air stored in ducts and chambers, solved in time).
+  Fan systems run at a few kPa: the density change from pressure is a few per cent and the
+  pressure settles in far less than a tick. A transient solver would cost a stiff integration,
+  add determinism risk and teach a PLC nothing it can act on in a 20 ms scan.
+- **Air at a constant density.** A dryer's exhaust at 150 °C or more is far lighter than inlet
+  air; with constant density a fan would move the wrong volume and the damper loop would tune
+  wrongly. Density from the last tick's temperature keeps the solve linear in structure and right
+  in its effect.
+- **Temperatures in a pass along the flow** (each node after its upstream ones). It cannot close a
+  loop with no tank in it, such as a recirculating hot-water loop through a heat exchanger. The
+  linear solve of decision 1 is exact for any network and costs one more small elimination.
+- **A combustion model** (fuel flow, air-fuel ratio, flue gas, flame temperature). It would look
+  like a burner simulator for training burner technicians, which this is not and must not appear
+  to be (decision 9); a PLC's temperature loop needs only the heat.
+- **A dryer as a heated bin.** It would lose the transport delay a dryer has, which is the dead
+  time a moisture loop must allow for (ADR-0006 decision 4 gives carriers that delay).
+- **Particle-level drying** (moisture and temperature profiles inside each grain). ADR-0006
+  rejected particles; a first-order rate per slot gives the falling-rate shape a PLC sees.
+
+## Consequences
+
+- `core/flownet.py` gains the energy solve of decision 1 (link outlet temperatures, junction
+  temperatures in one elimination), first with no heat exchanger, so every shipped liquid scene
+  records the same bytes; a second network instance for air beside it.
+- `core/solidsnet.py` gains water and enthalpy per bin and slot (decision 11), zero in every
+  scene that declares no moisture, so every shipped bulk scene records the same bytes.
+- The scene format gains the types above, `materials:` keys, and checks: a minor release under
+  the versioning policy (optional keys and new types).
+- The takeoff and the authoring guide learn the new types with them; `openfactory layout` needs a
+  rule for ducts (routed as pipes are) and for a dryer (under its feed, as a carrier).
+- About 600 lines of core and their tests over three rounds, by the order the owner chooses.
+
+## Questions for the owner
+
+Each with the recommended answer.
+
+1. **The air solver: a second instance of ADR-0005's solver, in mass flow, or a separate, simpler
+   fan-and-duct solver?** Recommended: the second instance (decision 2). It already handles
+   branches, loops, status checks and determinism, and is tested.
+2. **Air density: from each link's temperature at the start of the tick, or a constant 1.2
+   kg/m³?** Recommended: from temperature (decision 2; the rejected option says why).
+3. **Humidity: tracked, with %RH transmitters and a `never_saturated` check, or not tracked?**
+   Recommended: tracked as a passive humidity ratio with no condensation (decision 4). Without
+   it the water a dryer drives off leaves the mass balance.
+4. **Temperatures: one linear solve across both networks each tick (decision 1)?** Recommended:
+   yes.
+5. **The burner: heat only, with a firing rate and a `flame` training signal, the statement
+   required in the scene's description by lint, and a banner in the viewer (decision 9)?**
+   Recommended: yes, with the sentence "This scene models no burner management and no
+   combustion safety." The owner may prefer other words; the lint checks whichever are chosen.
+6. **Burner faults: `flame_out` and `drift` only?** Recommended: yes. No fault makes a burner
+   fire when it is not commanded to, or fire with no air: such a fault would invite training on
+   burner safety behaviour this simulation does not model.
+7. **The dryer: one well-mixed air zone, product in a carrier ring, first-order drying toward a
+   constant equilibrium moisture with the rate scaled by the zone's temperature (decision 10)?**
+   Recommended: yes for 5.8. Co-current and counter-current zones, and a sorption isotherm, wait
+   for a scene that needs them.
+8. **Moisture and temperature in the solids network, amending ADR-0006 (decision 11)?**
+   Recommended: yes, so water and energy balance across the dryer; zero in every scene that
+   does not use them.
+9. **Heat exchanger arrangements in 5.8: `counterflow` and `parallel` only?** Recommended: yes;
+   crossflow when a scene needs it (the same reference gives its relation).
+10. **Units on ports: air flow in m³/h at actual conditions, pressure in Pa, temperature in °C,
+    humidity in %RH, product moisture in % wet basis?** Recommended: yes. A flow station that
+    reports standard conditions is a scaling the PLC applies, as decision 18 of ADR-0006 left
+    t/h to the PLC.
+11. **Order: 5.8a temperature through links and the liquid-to-liquid heat exchanger, with a
+    scene; 5.8b the air network (inlet, outlet, junction, duct, fan, damper) and the air side of
+    a heat exchanger; 5.8c burner, dryer and moisture in the solids network, with a scene?**
+    Recommended: yes. Each round is useful alone and keeps every shipped scene's bytes until it
+    adds its own.
+12. **Shipped scenes: `hx-temperature-loop` (5.8a: a hot-water loop heating a process stream
+    through a plate exchanger, a control valve on the hot side, an outlet temperature loop) and
+    `grain-dryer` (5.8c: a fan drawing outside air through a burner into a dryer fed from a bin
+    by a screw, the dried product to a second bin, loops on exhaust temperature and product
+    moisture)?** Recommended: yes, each with checks that a do-nothing or wrong program fails at
+    300 s.
+13. **Transmitters on air points through `transmitter.measures` (decision 14), rather than ports
+    on each air type?** Recommended: yes, as the liquid network does it; a fan's airflow switch
+    and a dryer's own `temp` and `moisture` are the exceptions, being parts of those machines.
