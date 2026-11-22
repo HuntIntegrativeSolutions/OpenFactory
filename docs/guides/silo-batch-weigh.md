@@ -90,7 +90,11 @@ uv run openfactory test scenes/silo-batch-weigh.yaml --script examples/pyplc/sil
 With OpenPLC, follow [the quickstart](openplc-quickstart.md) for the container, then export
 with `--analog-encoding int16_scaled`, configure with `examples/openplc/silo-batch-weigh.st`,
 and run with `--bind 0.0.0.0 --analog-encoding int16_scaled` (the commands are in the
-[guides index](README.md)). The program has not yet been run under OpenPLC.
+[guides index](README.md)). Run under OpenPLC v3 (commit `b5d4135`, the quickstart's pin, built
+natively; a Slave Device polling every 100 ms) on 2026-11-22, the program passed all three
+checks: at 60 s one batch of 250.28 kg, at 300 s six batches of 250.32 to 250.44 kg, the silo
+between 3,494.9 and 4,501.6 kg. Batches come out a little heavier than under the stand-in script,
+which acts on every tick: the PLC sees the weight up to 100 ms late, in steps of 0.023 kg.
 
 ## Expected result
 

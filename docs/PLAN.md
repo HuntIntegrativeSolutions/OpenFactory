@@ -4561,6 +4561,18 @@ trusts it.
         shipped scene records the same bytes at 60 s as before the network was wired in, and
         every kit is current. Tick time on `silo-batch-weigh`, 60 s three times: 199 µs mean
         with the bulk network, 121 µs with it not stepped.
+        *Review of 2026-11-22 (Part 1):* `silo-batch-weigh` resized so the screw carries more
+        than the airlock feeds (screw 12 kg/s, airlock 10 kg/s; slow preact 10 kg), so no plug
+        switch is true in normal running (`tests/unit/test_bulk_scenes.py`, every shipped bulk
+        scene for 60 s); lint W218 warns of a link rated above the carrier it feeds; a
+        `batch_within` batch needs a fill between discharges, so an interrupted discharge is
+        one batch; a typed x then z with no wait saves what drags to the same place save
+        (passed as the code stood); the blocked-feeder rule written as the code does it; every
+        rule of the network shown to fail a test when broken (two tests added, and a 1e-9 kg
+        tolerance so float rounding no longer reads as a blocked outlet); bodies for the six
+        bulk types (W217). Batches now 250.08 kg, first at 36.9 s, then every 48.1 s. Run under
+        OpenPLC v3 (`b5d4135`, native build): 60 s one batch of 250.28 kg; 300 s six batches of
+        250.32 to 250.44 kg; all checks pass.
   - [ ] 5.7b `bucket_elevator`, `bulk_belt` (with its `rate` belt scale) and the slipping-belt
         fault, to the same ADR.
   - [ ] 5.7c Later (ruling 2): bulk into a liquid tank, a powder dosed into a mix tank as an
