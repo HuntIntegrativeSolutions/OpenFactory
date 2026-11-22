@@ -82,15 +82,16 @@ def select(page, cid: str) -> None:  # noqa: ANN001
     page.wait_for_function(f"() => window.__openfactory.editor.selected === '{cid}'")
 
 
-def drag_x(page, metres: float) -> None:  # noqa: ANN001
-    """Drag the selection's move gizmo ``metres`` along x (on the 0.05 m grid)."""
+def drag_x(page, metres: float, arrow: str = "xArrow") -> None:  # noqa: ANN001
+    """Drag the selection's move gizmo ``metres`` along x (``arrow="zArrow"``: along z), on the
+    0.05 m grid."""
     import math
 
     g = page.evaluate("() => window.__openfactoryGizmo()")
-    unit = math.dist(g["origin"], g["xArrow"]) / 0.6  # pixels per metre along x
-    dx, dy = g["xArrow"][0] - g["origin"][0], g["xArrow"][1] - g["origin"][1]
+    unit = math.dist(g["origin"], g[arrow]) / 0.6  # pixels per metre along the arrow
+    dx, dy = g[arrow][0] - g["origin"][0], g[arrow][1] - g["origin"][1]
     norm = math.hypot(dx, dy)
-    start = g["xArrow"]
+    start = g[arrow]
     page.mouse.move(*start)
     page.mouse.down()
     for i in range(1, 21):
@@ -338,3 +339,47 @@ def test_a_belt_moved_and_moved_back_leaves_the_file_unchanged(tmp_path, how):
             page.wait_for_function("() => window.__openfactory.editor.saves === 1")
     assert scene.read_text(encoding="utf-8") == before
     assert pending == 0
+
+
+def test_typing_x_then_z_with_no_wait_saves_what_drags_to_the_same_place_save(tmp_path):
+    """Review of 2026-11-22, 1c: a belt's x and then its z typed in quick succession (no wait
+    for the first carry) leaves every laid-out device on its rail, and Save writes what moving
+    the belt to the same place by drags, each waited for, writes: byte for byte."""
+    import shutil
+
+    dragged = laid_out_scene(tmp_path)
+    typed = tmp_path / "typed" / dragged.name
+    typed.parent.mkdir()
+    shutil.copy(dragged, typed)
+    comps0 = {c["id"]: c for c in yaml.safe_load(dragged.read_text(encoding="utf-8"))["components"]}
+
+    def field(page, i: int):  # noqa: ANN001, ANN202
+        return page.locator('[data-field="position"] input').nth(i)
+
+    with editing(dragged) as page:
+        select(page, "CV_201")
+        drag_x(page, 1.0)
+        carried(page, ["PE_201", "CYL_201"])
+        drag_x(page, 0.5, "zArrow")
+        carried(page, ["PE_201", "CYL_201"])
+        x, z = field(page, 0).input_value(), field(page, 2).input_value()
+        page.locator("#editor-save").click()
+        page.wait_for_function("() => window.__openfactory.editor.saves === 1")
+    assert float(x) > 0.3 and abs(float(z) - comps0["CV_201"]["position"][2]) > 0.2, (x, z)
+    with editing(typed) as page:
+        select(page, "CV_201")
+        field(page, 0).fill(x)
+        field(page, 0).press("Tab")
+        field(page, 2).fill(z)  # no wait for the first edit's carry
+        field(page, 2).press("Tab")
+        page.wait_for_function("() => window.__openfactory.editor.carried")
+        page.wait_for_timeout(1500)  # anything still queued lands
+        page.locator("#editor-save").click()
+        page.wait_for_function("() => window.__openfactory.editor.saves === 1")
+    got = {c["id"]: c for c in yaml.safe_load(typed.read_text(encoding="utf-8"))["components"]}
+    belt = got["CV_201"]["position"]
+    for cid in ("PE_201", "CYL_201"):  # each on its rail: the belt's shift, nothing else
+        old, new = comps0[cid]["position"], got[cid]["position"]
+        shift = [belt[i] - comps0["CV_201"]["position"][i] for i in range(3)]
+        assert new == pytest.approx([old[i] + shift[i] for i in range(3)], abs=1e-9), cid
+    assert typed.read_text(encoding="utf-8") == dragged.read_text(encoding="utf-8")

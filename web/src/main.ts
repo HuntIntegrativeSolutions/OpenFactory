@@ -1566,7 +1566,7 @@ async function startEditor(): Promise<void> {
         const q = origin.clone().add(v.multiplyScalar(unit)).project(camera);
         return [((q.x + 1) / 2) * window.innerWidth, ((1 - q.y) / 2) * window.innerHeight];
       };
-      return { origin: along(new THREE.Vector3()), xArrow: along(new THREE.Vector3(0.6, 0, 0)), ring: along(new THREE.Vector3(0, 0, 0.5)), unitPx: unit };
+      return { origin: along(new THREE.Vector3()), xArrow: along(new THREE.Vector3(0.6, 0, 0)), zArrow: along(new THREE.Vector3(0, 0, 0.6)), ring: along(new THREE.Vector3(0, 0, 0.5)), unitPx: unit };
     },
   });
   panelWidth = panel.element.offsetWidth;
