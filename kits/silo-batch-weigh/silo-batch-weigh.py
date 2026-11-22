@@ -36,7 +36,7 @@ SILO_TARE_KG = 1800.0
 HOPPER_TARE_KG = 180.0
 INTAKE_ON_KG = 1500.0
 INTAKE_OFF_KG = 6000.0
-INTAKE_PREACT_KG = 330.0  # on the belt and elevator at 25 kg/s (8 s + 4 s = 300 kg), the gate's stroke
+INTAKE_PREACT_KG = 330.0  # on belt and elevator at 25 kg/s (8 s + 4 s: 300 kg), the gate closing
 BELT_RUN_OUT_S = 9.0  # its 8 s of travel and a margin
 ELEVATOR_RUN_OUT_S = 5.0  # its 4 s of travel and a margin
 DT_S = 0.02  # this script's scan, for the belt-scale total
