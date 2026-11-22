@@ -73,11 +73,15 @@ neither fits:
    `s`, it advances by `s` slots a tick (whole slots, the fraction carried to the next tick). To
    advance, the slot at its outlet must leave in full: it goes to the link's `to`, up to the room
    there. **If the outlet has no room for all of it, the link is blocked:** what it delivered is
-   gone, the rest of that slot stays, the ring does not advance, and it takes nothing in that
-   tick; its mass stays on it, never dropped and never lost, until the room returns. Its inlet
-   slot takes in up to its free room, whether it is running or not: so **a stopped or blocked
-   link under a running one is never overfilled**: its inlet fills to one slot's worth, and
-   then the link feeding it is blocked in its turn. An airlock or a gate carries nothing; what
+   gone, the rest of that slot stays, the ring does not advance, and **in that tick it takes
+   nothing in**, neither from a link above it nor from its own `from`; its mass stays on it,
+   never dropped and never lost, until the room returns. **In a tick it is not blocked**,
+   running or stopped, a link above it can put into its inlet slot up to the slot's free room;
+   drawing from a bin or a supply itself, it takes `capacity × speed fraction × dt`, so stopped
+   it draws nothing. So **a stopped or blocked link under a running one is never overfilled**:
+   stopped, its inlet slot fills to one slot's worth and then the link feeding it is blocked in
+   its turn; blocked, it takes nothing at all. (Amended 2026-11-22: the two cases were written
+   as one.) An airlock or a gate carries nothing; what
    it moves arrives in the same tick, limited by the same room.
 
 4. **Transport delay.** A screw, an elevator and a belt carry material for a time: `travel_s`

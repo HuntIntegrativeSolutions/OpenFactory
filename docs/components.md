@@ -1102,7 +1102,10 @@ part speed): plug flow, so a PLC sees the dead time a real screw has. It holds a
 `capacity_kg_s` × `travel_s`. Drawing from a bin it takes up to `capacity_kg_s` × speed a second;
 under a feeder its inlet takes one tick's worth at full speed, so a faster feeder above it runs
 it full. **Blocked** (its outlet has no room for what arrives there), it keeps what is on it,
-stops conveying and takes nothing in, until there is room; stopped, it holds its load. `running`
+stops conveying and, in that tick, takes nothing in, from the feeder above or from its own
+`from`, until there is room. **Stopped** and not blocked, it holds its load, draws nothing from
+a bin or supply of its own, and lets a feeder above fill its inlet to one tick's worth at full
+speed (then that feeder is blocked) (ADR-0006 decision 3). `running`
 follows `run`; `motion` (a zero-speed switch) is on while it turns; `plugged` is on while it is
 blocked.
 

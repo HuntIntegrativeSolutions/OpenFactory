@@ -27,9 +27,13 @@ and a slot holds at most ``capacity × dt``, so the carrier holds at most ``capa
 travel_s``. Running at speed fraction ``s`` (0 to 1) it advances ``s`` slots a tick, the fraction
 kept for the next tick. To advance, its outlet slot must leave in full, up to the room at its
 ``to``; when it cannot, the carrier is **blocked**: what left is gone, the rest stays in the slot,
-the ring does not advance and nothing enters that tick. Its inlet slot takes in up to its free
-room whether it runs or not, so a stopped or blocked carrier under a running link fills one
-slot's worth and then blocks that link in its turn: never overfilled (the blocked-feeder rule).
+the ring does not advance, and in that tick nothing enters it, from a link above or from its own
+``from``. In a tick it is not blocked, running or stopped, a link above it puts into its inlet
+slot up to the slot's free room, and drawing from a bin or a supply itself it takes ``capacity ×
+speed × dt`` (stopped: nothing). So a stopped carrier under a running link fills one slot's
+worth and then blocks that link in its turn, and a blocked one takes nothing: never overfilled
+(the blocked-feeder rule). A link is blocked only when its outlet falls short by more than
+:data:`MASS_TOL`, not by float rounding.
 Mass entering at full speed leaves ``N`` ticks later: the dead time is the travel time.
 
 Mass balances every tick, to float rounding: the bins' mass plus the carriers' loads changes by
