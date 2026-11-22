@@ -208,7 +208,9 @@ has the usual Done-when (PLAN 5.7 to 5.11): a unit test, a docstring spec, a sec
   `batch_within` (a bin's mass each time a link starts taking from it, within a tolerance of a
   target, with at least one such batch in the run). Each follows the existing no-easy-pass
   rules.
-- Takeoff, scaffold, layout and the authoring guide do not learn the bulk types in 5.7a.
+- Takeoff, scaffold, layout and the authoring guide do not learn the bulk types in 5.7a. They
+  learn them after 5.7b (ruled 2026-11-22, second set, ruling 4): `docs/takeoff.md`,
+  `docs/layout.md` ("Bulk items") and the authoring guide.
 
 ## Questions answered
 

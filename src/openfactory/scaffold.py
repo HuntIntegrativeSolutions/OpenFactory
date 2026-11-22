@@ -40,6 +40,9 @@ nozzle, supply, drain, junction), or between two nodes, becomes a ``pipe`` (``PI
 ``PIPE_102``, ... in row order) whose diameter is the line number's leading size in millimetres
 (``25-W-101``: 25 mm), and the link's ``to`` names the pipe.
 
+Bulk items (PLAN 5.7b) are written as any known type, their ``from``/``to`` tags as scene ids;
+the takeoff's ``materials:`` become the scene's, after the ``plc`` block.
+
 Positions come from :func:`openfactory.takeoff.position_of`: a layout sheet's dimensions
 converted, ``place_on_rail`` for a mount (a stand-in on a rail is placed as a photo eye would
 be), or ``at`` in scene metres. Each component's comment names its row and sheet; each open
@@ -570,6 +573,14 @@ def _header(loaded: Loaded, model: Takeoff) -> str:
     if p.author:
         lines.append(f"  author: {flow(p.author)}")
     lines += ["  seed: 1", "plc:", "  protocol: modbus_tcp"]
+    if model.materials:  # PLAN 5.7b: as the takeoff lists them
+        lines.append("materials:")
+        for m in model.materials:
+            spec: dict[str, Any] = {"name": m.name, "bulk_density": float(m.bulk_density)}
+            if m.description:
+                spec["description"] = m.description
+            sheets = ", ".join(r.sheet for r in m.ref) or "no sheet"
+            lines.append(f"  - {flow(spec)}  " + comment(f"takeoff materials ({sheets})"))
     return "\n".join(lines) + "\n"
 
 

@@ -89,9 +89,36 @@ byte for byte. Items are taken in row order; nothing is random or iterated in ha
 | Conveyors | End to end along their connections, heading 0, one row per chain, 2.0 m behind the process line |
 | A photo eye, pusher, stopper, sensor or arm with no `mount` | On a belt's left rail, spread evenly in row order; the belt whose tag shares its loop number (PE-201 on CV-201), else the first belt |
 | A box emitter; a part remover | At the infeed of a belt nothing feeds; past the discharge of a belt that feeds nothing |
-| Anything else (a stand-in, a panel device, scenery) | A row 2.0 m behind the conveyors, on the floor |
+| Bulk items (PLAN 5.7b) | Along the solids network, each under or beside what it names: see "Bulk items" below |
+| Anything else (a stand-in, a panel device, scenery) | A row 2.0 m behind the conveyors and bulk items, on the floor |
 
 With some items placed by a drawing, the laid-out ones start 2.0 m past the drawn ones' largest x.
+
+### Bulk items
+
+Layout follows the solids network's links (each link's `from` and `to`), from what has a
+position to what has none, so every chute is drawn falling:
+
+- **What is fed stands under what feeds it.** Its inlet is straight under the feeding item's
+  outlet, and its body 0.15 m below the feeding body: a feeder (`rotary_airlock`,
+  `slide_gate`) under its bin's or supply's outlet; a carrier's inlet (a screw's tail, a belt's
+  tail, an elevator's boot) under its feeder or the belt that feeds it; a bin's top under the
+  head of the carrier that fills it (a screw's or belt's far end, an elevator's spout); a
+  `bulk_discharge` under the gate or carrier that empties into it.
+- **What feeds stands over what it feeds**, the same rule the other way, when only the lower
+  item has a position (a drawn silo, its elevator and intake laid out above and before it).
+- **A body that would meet another steps along the feed**, 0.1 m at a time until clear:
+  downstream items along the feeding item's heading (+x when laid out), upstream items against
+  it. An elevator fed from above, or a silo under an elevator's spout, so stands beside it, and
+  its chute slants. The report's comment says how far each stepped.
+- **Heading 0** for everything laid out: belts and screws run along +x.
+- **A network with nothing drawn** is laid out about its first source (the first bulk item, in
+  row order, that no link fills), then moved whole so its lowest body stands on the floor, in a
+  row 2.0 m behind everything else, 1.0 m from the next network. A bulk item no link names
+  stands 1.0 m beside its network.
+
+A bulk item with a position (from a drawing, or not marked `laid_out: true` in a scene) is never
+moved; what is laid out is marked as every other laid-out item is.
 
 ## It checks what it placed
 

@@ -1,0 +1,51 @@
+# Test fixture (PLAN 5.7b, takeoff of the bulk types, 2026-11-22): a made-up flour intake and
+# feed, written for the tests and drawn from no customer drawing. A truck tips onto a belt
+# through a gate, an elevator lifts it into a silo, an airlock and a screw feed a weigh hopper,
+# and a gate empties the hopper into a mixer off the drawing. All eight bulk types, no
+# positions: every row is laid out. Not a shipped scene. Training and demo use only. Not a
+# safety-rated simulation.
+takeoff: "0.1"
+plant: {name: flour-feed, description: A test flour intake and weigh feed.}
+drawings:
+  - {id: P-1, kind: pid, title: Test Flour Intake and Feed P&ID, rev: A}
+  - {id: DS-1, kind: other, title: Test Flour Material Data Sheet, rev: A}
+materials:
+  - {name: flour, bulk_density: 600, description: Test wheat flour, ref: [{sheet: DS-1}]}
+equipment:
+  - {row: EQ-1, tag: TRK-1, type: bulk_supply, description: Test Flour Truck Tipping Point,
+     params: {material: flour, capacity_kg_s: 30}, ref: [{sheet: P-1, grid: A1}], confidence: read}
+  - {row: EQ-2, tag: HV-1, type: slide_gate, description: Test Truck Tipping Gate,
+     params: {from: TRK-1, to: BC-1, capacity_kg_s: 20}, ref: [{sheet: P-1, grid: A2}], confidence: read}
+  - {row: EQ-3, tag: BC-1, type: bulk_belt, description: Test Intake Belt Conveyor,
+     params: {from: HV-1, to: BE-1, length: 6, speed_mps: 1.0, capacity_kg_s: 25},
+     ref: [{sheet: P-1, grid: B2}], confidence: read}
+  - {row: EQ-4, tag: BE-1, type: bucket_elevator, description: Test Silo Fill Bucket Elevator,
+     params: {from: BC-1, to: SI-1, height: 7, width: 0.6, travel_s: 4, capacity_kg_s: 25},
+     ref: [{sheet: P-1, grid: C1}], confidence: read}
+  - {row: EQ-5, tag: SI-1, type: bin, description: Test Flour Silo,
+     params: {material: flour, diameter: 2.4, height: 4.0, cone_height: 1.6, initial_mass_kg: 1500},
+     ref: [{sheet: P-1, grid: D1}], confidence: read}
+  - {row: EQ-6, tag: RV-1, type: rotary_airlock, description: Test Silo Discharge Rotary Valve,
+     params: {from: SI-1, to: SC-1, capacity_kg_s: 8}, ref: [{sheet: P-1, grid: D2}], confidence: read}
+  - {row: EQ-7, tag: SC-1, type: screw_conveyor, description: Test Weigh Hopper Feed Screw,
+     params: {from: RV-1, to: WH-1, length: 3.0, incline_deg: 10, capacity_kg_s: 10},
+     ref: [{sheet: P-1, grid: D3}], confidence: read}
+  - {row: EQ-8, tag: WH-1, type: bin, description: Test Flour Weigh Hopper,
+     params: {material: flour, diameter: 1.2, height: 1.0, cone_height: 0.6, tare_kg: 150},
+     ref: [{sheet: P-1, grid: E3}], confidence: read}
+  - {row: EQ-9, tag: HV-2, type: slide_gate, description: Test Weigh Hopper Discharge Gate,
+     params: {from: WH-1, to: MX-1, capacity_kg_s: 15}, ref: [{sheet: P-1, grid: E4}], confidence: read}
+  - {row: EQ-10, tag: MX-1, type: bulk_discharge, description: Test Mixer Inlet (off the drawing),
+     ref: [{sheet: P-1, grid: F4}], confidence: read}
+io:
+  - {row: IO-1, equipment: HV-1, port: open, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-2, equipment: BC-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-3, equipment: BC-1, port: rate, signal: AI, range: [0, 30], units: kg/s,
+     ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-4, equipment: BE-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-5, equipment: BE-1, port: motion, signal: DI, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-6, equipment: SI-1, port: level, signal: AI, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-7, equipment: RV-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-8, equipment: SC-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-9, equipment: WH-1, port: weight, signal: AI, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-10, equipment: HV-2, port: open, signal: DO, ref: [{sheet: P-1}], confidence: read}

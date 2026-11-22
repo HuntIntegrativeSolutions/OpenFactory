@@ -4604,6 +4604,18 @@ trusts it.
         stays a list. Tests (`tests/unit/test_bulk_carriers.py`, `test_bulk_scenes.py`) were
         written first and failed first, at load (the types did not exist); the viewer tests were
         written after the builders.
+        *The takeoff learns the bulk types (ruled 2026-11-22, second set, ruling 4):* the 5.7a
+        refusal is gone. `takeoff check` takes the eight bulk types (a link's `from`/`to` in its
+        `params`, by tag; a bin's or supply's `material`) and a top-level `materials:` list
+        (in the rows digest only when given), and finds what lint E105 to E109 and W218 would,
+        in the takeoff's words at the row at fault; a connection row on a bulk item is an error.
+        Scaffold writes the materials; layout stands each link under or beside what it names
+        (`docs/layout.md`, "Bulk items"). `docs/takeoff.md` and the authoring guide's type
+        table and "Bulk items" say how to read each off a P&ID or a general arrangement. The
+        sample `tests/takeoffs/flour-feed.takeoff.yaml` (made up, all eight types, no
+        positions) scaffolds to a scene that loads, lints clean under its fixture stand-in and
+        runs 60 s with mass conserved; its screenshot was looked at. Tests:
+        `tests/unit/test_takeoff_bulk.py`, `test_authoring_guide.py`.
   - [ ] 5.7c Later (ruling 2): bulk into a liquid tank, a powder dosed into a mix tank as an
         ingredient by mass. Not started before the owner orders it.
   - [ ] 5.7d Later (ruling 4): bagging and any bulk-to-parts type (a bag filler making cartons).

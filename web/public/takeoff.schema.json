@@ -615,6 +615,50 @@
       ],
       "title": "Ref",
       "type": "object"
+    },
+    "TakeoffMaterial": {
+      "additionalProperties": false,
+      "description": "A bulk material as the drawings give it (PLAN 5.7b): written to the scene's\n``materials:`` as it is (ADR-0006 decision 15).",
+      "properties": {
+        "name": {
+          "description": "What bins and supplies call it (params.material).",
+          "maxLength": 32,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "bulk_density": {
+          "description": "Bulk density, kg/m³.",
+          "exclusiveMinimum": 0,
+          "title": "Bulk Density",
+          "type": "number"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "ref": {
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "title": "Ref",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "bulk_density"
+      ],
+      "title": "TakeoffMaterial",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -645,6 +689,14 @@
         }
       ],
       "default": null
+    },
+    "materials": {
+      "description": "Bulk materials (PLAN 5.7b), named by bins and supplies.",
+      "items": {
+        "$ref": "#/$defs/TakeoffMaterial"
+      },
+      "title": "Materials",
+      "type": "array"
     },
     "equipment": {
       "items": {

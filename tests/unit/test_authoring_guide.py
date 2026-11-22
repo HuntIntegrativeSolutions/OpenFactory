@@ -49,8 +49,8 @@ def test_the_worked_example_passes_takeoff_check(tmp_path):
 
 def test_the_type_table_is_the_codes():
     rows = table()
-    # the bulk types are not in the takeoff or the guide in PLAN 5.7a (the owner's order)
-    assert set(rows) == (set(COMPONENT_MODELS) - {"pipe"} - BULK_TYPES) | {"unknown"}
+    # every type, the bulk ones too since PLAN 5.7b (ruled 2026-11-22, second set, ruling 4)
+    assert set(rows) == (set(COMPONENT_MODELS) - {"pipe"}) | {"unknown"}
     for kind, (need, ports, ends) in rows.items():
         if kind == "unknown":
             continue
@@ -76,3 +76,13 @@ def test_it_shows_the_sample_sheets_says_it_is_not_safety_rated_and_is_in_the_si
     for words in ("what to ask", "takeoff check", "takeoff scaffold", "laid out",
                   "outside this repository", "does not do"):  # fmt: skip
         assert words in " ".join(TEXT.lower().replace("*", "").split()), words
+
+
+def test_it_says_how_to_read_each_bulk_item():
+    """PLAN 5.7b: for each bulk type, what on a P&ID or a general arrangement gives its
+    capacity, its travel time and its material."""
+    section = TEXT.split("### Bulk items", 1)[1].split("\n## ", 1)[0]
+    for kind in BULK_TYPES:
+        assert f"`{kind}`" in section, kind
+    for word in ("capacity_kg_s", "travel_s", "material", "materials:", "t/h"):
+        assert word in section, word

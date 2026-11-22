@@ -24,6 +24,12 @@ item's body is an obstacle.
   the process line; **devices on a belt** spread on a belt's left rail (``place_on_rail``), the
   belt whose tag shares the device's loop number, else the first; **an emitter** at the infeed
   of a belt nothing feeds, **a remover** past the discharge of a belt that feeds nothing.
+- **Bulk items** (PLAN 5.7b) along the solids network's links, from what has a position to what
+  has none: what is fed with its inlet under the outlet that feeds it, its body :data:`CHUTE_M`
+  below the feeding body (a feeder under its bin's outlet, a carrier's inlet under its feeder,
+  a bin's top under the head of the carrier that fills it), and what feeds over what it feeds;
+  a body that would meet another steps along the feed until clear. A network with nothing
+  placed is laid out about its first source and moved whole onto the floor, in a row behind.
 - **Anything else** in a row behind the conveyors, standing on the floor.
 - **Pipes**: a pipe from a link starts at its own origin, put on the link's line :data:`JOIN_M`
   downstream of it; a low nozzle gets a stub along the line so it faces along it. The route is
@@ -81,6 +87,14 @@ PROCESS = (*NODE_TYPES, *LINK_TYPES)
 BELTS = ("belt_conveyor", "roller_conveyor")
 CONVEYORS = (*BELTS, "turntable", "lift")
 RAIL_DEVICES = ("photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm")
+#: The solids network's types (PLAN 5.7b), and those of them that are links (``from``/``to``).
+BULK_LINKS = ("rotary_airlock", "slide_gate", "screw_conveyor", "bucket_elevator", "bulk_belt")
+BULK = ("bin", "bulk_supply", "bulk_discharge", *BULK_LINKS)
+#: The clear drop between a bulk body and the body under it that it feeds, m.
+CHUTE_M = 0.15
+#: A bulk item whose body would meet another steps this far along the feed, until clear, m.
+BULK_STEP_M = 0.1
+MAX_BULK_STEPS = 400
 
 
 def _num(v: float) -> float:
@@ -530,7 +544,10 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
         d = rotate_y(local, heading)
         put(item, (pos[0] + d[0], pos[1] + d[1], pos[2] + d[2]), heading, note)
 
-    # 6. anything else, in a row on the floor
+    # 6. the solids network (PLAN 5.7b): each link under or beside what it names
+    _lay_out_bulk(items, free, out, where, bodies, put, x0, row_z)
+
+    # 7. anything else, in a row on the floor
     rest = [i for i in free if i.id not in out]
     if rest:
         z = row_z(min(_local_bounds(i)[4] for i in rest))
@@ -541,6 +558,194 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
             put(item, (x, -ly0, z), 0.0, "in the row of other items")
             cursor = x + lx1 + GAP_M
     return Result(out, notes)
+
+
+# --- the solids network (PLAN 5.7b) ------------------------------------------------------------
+
+
+def _bulk_end(item: Item, side: str) -> str | None:
+    """A bulk link's ``from`` or ``to``, the item it names (a port, if written, dropped)."""
+    value = getattr(item.cfg, "from_" if side == "from" else "to", None)
+    value = value or (item.from_ if side == "from" else item.to)
+    return _base(value) or None
+
+
+def _bulk_outlet_local(item: Item) -> Vec3:
+    """Where material leaves the item, in its own frame (``components/_bulk.outlet_point``)."""
+    cfg = item.cfg
+    if item.type == "screw_conveyor":
+        slope = math.radians(float(cfg.incline_deg))
+        return (float(cfg.length) * math.cos(slope), float(cfg.length) * math.sin(slope), 0.0)
+    if item.type == "bucket_elevator":
+        return (float(cfg.width), float(cfg.height), 0.0)
+    if item.type == "bulk_belt":
+        return (float(cfg.length), 0.0, 0.0)
+    return (0.0, 0.0, 0.0)
+
+
+def _bulk_inlet_local(item: Item) -> Vec3:
+    """Where material enters the item, in its own frame: a bin's top, else its origin."""
+    if item.type == "bin":
+        return (0.0, float(item.cfg.cone_height) + float(item.cfg.height), 0.0)
+    return (0.0, 0.0, 0.0)
+
+
+def _at(item: Item, local: Vec3, pos: Vec3, heading: float) -> Vec3:
+    d = rotate_y(local, heading)
+    return (pos[0] + d[0], pos[1] + d[1], pos[2] + d[2])
+
+
+def _reach(item: Item, point: Vec3, up: bool) -> float:
+    """How far the item's body (at the origin, heading 0) rises above ``point`` (``up``) or
+    falls below it, over the point; 0 when no part of the body is over or under it. An
+    elevator is fed at its boot from the side, so nothing of it counts above its inlet."""
+    if up and item.type in ("bin", "bucket_elevator"):
+        return 0.0
+    x, y, z = point
+    reach = 0.0
+    for x0, x1, y0, y1, z0, z1 in body(item, (0.0, 0.0, 0.0), 0.0):
+        if x0 - 1e-9 <= x <= x1 + 1e-9 and z0 - 1e-9 <= z <= z1 + 1e-9:
+            reach = max(reach, (y1 - y) if up else (y - y0))
+    return max(reach, 0.0)
+
+
+def _lay_out_bulk(  # noqa: C901, PLR0913, PLR0915 - one pass over the solids network
+    items: list[Item], free: list[Item], out: dict[str, Placed], where: Any, bodies: Any,
+    put: Any, x0: float, row_z: Any,
+) -> None:  # fmt: skip
+    """Positions for the bulk items with none (docs/layout.md, "Bulk items"). Along each link of
+    the solids network, from what is placed to what is not: what is fed stands so that its inlet
+    is under the outlet that feeds it (a feeder under its bin's outlet, a carrier's inlet under
+    its feeder, a bin's top under the head of the carrier that fills it), with its body
+    :data:`CHUTE_M` clear below the feeding body; what feeds stands likewise over what it feeds.
+    A body that would meet another steps along the feed (downstream, on the feeding item's
+    heading; upstream, against it) by :data:`BULK_STEP_M` until clear, so its chute slants. A
+    network with nothing placed is laid out about its first source, then moved, whole, onto the
+    floor in a row behind everything else, :data:`BAND_GAP_M` clear."""
+    by_id = {i.id: i for i in items}
+    bulk = [i for i in items if i.type in BULK]
+    edges: list[tuple[str, str]] = []  # (feeds, is fed), in the order given
+    for i in bulk:
+        if i.type not in BULK_LINKS:
+            continue
+        src, dst = _bulk_end(i, "from"), _bulk_end(i, "to")
+        if src in by_id and by_id[src].type in BULK:
+            edges.append((src, i.id))
+        if dst in by_id and by_id[dst].type in BULK:
+            edges.append((i.id, dst))
+    todo = {i.id for i in free if i.type in BULK and i.id not in out}
+    if not todo:
+        return
+    # the networks, each in the order given
+    group: dict[str, int] = {}
+    for i in bulk:
+        if i.id in group:
+            continue
+        k, stack = len(set(group.values())), [i.id]
+        while stack:
+            here = stack.pop()
+            if here in group:
+                continue
+            group[here] = k
+            stack += [b if a == here else a for a, b in edges if here in (a, b)]
+    networks: list[list[Item]] = []
+    for k in sorted(set(group.values())):
+        networks.append([i for i in bulk if group[i.id] == k])
+
+    def place(spot: dict[str, tuple[Vec3, float]], others: Any) -> None:
+        """Along the edges, until nothing more can be placed from what is."""
+        changed = True
+        while changed:
+            changed = False
+            for a, b in edges:
+                if a not in spot and b not in spot:
+                    continue
+                if a in spot and b in spot:
+                    continue
+                src, dst = by_id[a], by_id[b]
+                if b in todo and b not in spot:
+                    (pos, heading), mover = spot[a], dst
+                    o = _at(src, _bulk_outlet_local(src), pos, heading)
+                    y = (
+                        o[1]
+                        - _reach(src, _bulk_outlet_local(src), False)
+                        - CHUTE_M
+                        - _reach(dst, _bulk_inlet_local(dst), True)
+                    )
+                    inlet = _bulk_inlet_local(dst)
+                    at = (o[0] - inlet[0], y - inlet[1], o[2] - inlet[2])
+                    step, note = rotate_y((BULK_STEP_M, 0.0, 0.0), heading), f"fed by {a}"
+                elif a in todo and a not in spot:
+                    (pos, heading), mover = spot[b], src
+                    i_pt = _at(dst, _bulk_inlet_local(dst), pos, heading)
+                    y = (
+                        i_pt[1]
+                        + _reach(dst, _bulk_inlet_local(dst), True)
+                        + CHUTE_M
+                        + _reach(src, _bulk_outlet_local(src), False)
+                    )
+                    outlet = _bulk_outlet_local(src)
+                    at = (i_pt[0] - outlet[0], y - outlet[1], i_pt[2] - outlet[2])
+                    step, note = rotate_y((-BULK_STEP_M, 0.0, 0.0), heading), f"feeds {b}"
+                else:
+                    continue
+                stepped = 0
+                for _ in range(MAX_BULK_STEPS):
+                    mine = body(mover, at, 0.0)
+                    if not any(fp.overlap(m, o) for m in mine for o in others(spot, mover.id)):
+                        break
+                    at = (at[0] + step[0], at[1], at[2] + step[2])
+                    stepped += 1
+                where_note = f", stepped {_num(stepped * BULK_STEP_M)} m clear" if stepped else ""
+                spot[mover.id] = (_vec(at), 0.0)
+                notes[mover.id] = f"solids network: {note}{where_note}"
+                changed = True
+
+    notes: dict[str, str] = {}
+    cursor = x0
+    for net in networks:
+        ids = {i.id for i in net}
+        if not ids & todo:
+            continue
+        anchored = {i.id: where(i) for i in net if where(i) is not None}
+        if anchored:
+            spot = dict(anchored)
+
+            def others_all(
+                spot: dict[str, tuple[Vec3, float]], me: str, anchored: Any = anchored
+            ) -> list[fp.Box]:
+                mine_net = [b for k, (p, h) in spot.items() if k != me and k not in anchored
+                            for b in body(by_id[k], p, h)]  # fmt: skip
+                return [b for i in items if i.id != me and where(i) is not None
+                        for b in body(i, *where(i))] + mine_net  # fmt: skip
+
+            place(spot, others_all)
+            for k, (p, h) in spot.items():
+                if k in todo and k not in anchored:
+                    put(by_id[k], p, h, notes[k])
+            continue
+        fed = {b for a, b in edges}
+        root = next((i for i in net if i.id not in fed), net[0])
+        spot = {root.id: ((0.0, 0.0, 0.0), 0.0)}
+        notes[root.id] = "solids network: its first source"
+
+        def others_net(spot: dict[str, tuple[Vec3, float]], me: str) -> list[fp.Box]:
+            return [b for k, (p, h) in spot.items() if k != me for b in body(by_id[k], p, h)]
+
+        place(spot, others_net)
+        for i in net:  # an item no link reaches: beside the rest
+            if i.id not in spot:
+                b = fp.bounds([x for k, (p, h) in spot.items() for x in body(by_id[k], p, h)])
+                lb = _local_bounds(i)
+                spot[i.id] = ((b[1] + GAP_M - lb[0], -lb[2], 0.0), 0.0)
+                notes[i.id] = "solids network: joined by no link"
+        boxes = [x for k, (p, h) in spot.items() for x in body(by_id[k], p, h)]
+        bx0, bx1, by0, _, bz0, _ = fp.bounds(boxes)  # type: ignore[misc]
+        z = row_z(bz0)
+        for i in net:
+            (px, py, pz), h = spot[i.id]
+            put(i, (px - bx0 + cursor, py - by0, pz + z), h, notes[i.id])
+        cursor += bx1 - bx0 + GAP_M
 
 
 # --- pipe routes -------------------------------------------------------------------------------

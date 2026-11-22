@@ -92,8 +92,14 @@ CASES = [  # (row named, sheet named, a fragment of the message, the edit)
     ("IO-2", "IO-001", "duplicate plc_tag 'LV101_CV'", lambda d, r: r.update(plc_tag="LV101_CV")),
     ("EQ-3", "P-009", "ref names sheet P-009", lambda d, r: r["ref"].append({"sheet": "P-009"})),
     ("EQ-3", "L-001", "unknown type 'vat'", lambda d, r: r.update(type="vat")),
-    # PLAN 5.7a: the takeoff does not take the bulk types yet (the owner's order, 2026-11-20)
-    ("EQ-3", "L-001", "bin is a bulk type", lambda d, r: r.update(type="bin")),
+    # PLAN 5.7b: the takeoff takes the bulk types (ruled 2026-11-22, second set, ruling 4); the
+    # 5.7a refusal is gone, and a bin is checked as one (more in test_takeoff_bulk.py)
+    (
+        "EQ-3",
+        "L-001",
+        "TK-101 is a bin and names no material",
+        lambda d, r: r.update(type="bin", params={}),
+    ),
     (
         "CN-1",
         "P-001",

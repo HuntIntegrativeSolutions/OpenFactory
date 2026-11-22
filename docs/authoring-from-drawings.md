@@ -150,11 +150,8 @@ row cannot be placed (the scaffold reports it). Other parameters have defaults a
 out. **I/O ports** are what an `io` row's `port` and `signal` may be. **Line ends** are the ports
 a connection may name on it.
 
-The bulk-solids types of PLAN 5.7a and 5.7b (`bin`, `bulk_supply`, `bulk_discharge`,
-`rotary_airlock`, `screw_conveyor`, `slide_gate`, `bucket_elevator`, `bulk_belt`) are not here:
-the takeoff does not take them yet (`takeoff check` refuses them). Give a silo, hopper, airlock,
-screw, gate, elevator or bulk belt `type: unknown` (a stand-in
-carrying its I/O), and ask the person whether to add the bulk item to the scene by hand.
+The bulk-solids types (the last eight rows) have no line ends: each link names what it takes
+from and drops into in its own `params`, `from` and `to`, by tag. See "Bulk items" below.
 
 | Type | Use it for | Needs | I/O ports | Line ends |
 |---|---|---|---|---|
@@ -186,6 +183,14 @@ carrying its I/O), and ask the person whether to add the bulk item to the scene 
 | `selector_switch` | a selector switch | | `pos_a` DI, `pos_b` DI | |
 | `counter_display` | a numeric display | | `value` AO | |
 | `scenery` | a body with no I/O (a platform, a panel) | | | |
+| `bin` | a silo, hopper or weigh hopper holding one bulk material | | `level` AI, `weight` AI, `hi_sw` DI, `lo_sw` DI | its own from, to |
+| `bulk_supply` | bulk material arriving from off the drawing (a truck, a line) | | `enable` DO | its own from, to |
+| `bulk_discharge` | bulk material leaving the drawing (a mixer, a mill, a bagger) | | | its own from, to |
+| `rotary_airlock` | a rotary valve or airlock feeder under a bin | | `run` DO, `speed` AO, `running` DI, `plugged` DI | its own from, to |
+| `slide_gate` | a slide or knife gate under a bin or supply | | `open` DO, `opened` DI, `closed` DI, `plugged` DI | its own from, to |
+| `screw_conveyor` | a screw conveyor or screw feeder | | `run` DO, `speed` AO, `running` DI, `motion` DI, `plugged` DI | its own from, to |
+| `bucket_elevator` | a bucket elevator | | `run` DO, `running` DI, `motion` DI, `plugged` DI | its own from, to |
+| `bulk_belt` | a belt conveyor carrying bulk, with its belt scale | | `run` DO, `speed` AO, `running` DI, `motion` DI, `rate` AI | its own from, to |
 | `unknown` | anything else: a stand-in carrying its I/O | | any names you choose | |
 
 **A needed parameter the drawings do not print.** Never make one up silently and never scale
@@ -209,6 +214,64 @@ units of the common parameters: lengths in metres, `speed_mps` in m/s, `stroke` 
 `extend_time_s` in seconds, `pressure_bar` in bar, `design_flow_m3h` in m³/h, `design_head_m`
 in metres, a valve's `kv` in m³/h at 1 bar; a tank's `diameter`, `height`, `initial_level`,
 `hi_level` and `lo_level` in metres. Write a value the drawing gives in other units in these.
+
+### Bulk items
+
+A bulk plant is a chain: a source (a `bulk_supply`, or a `bin` with something in it), links
+that each take from one item and drop into the next, and an end (a `bin`, or a
+`bulk_discharge`). Each link (`rotary_airlock`, `slide_gate`, `screw_conveyor`,
+`bucket_elevator`, `bulk_belt`) names both in its `params`: `from:` the item above it and `to:`
+the item it drops into, by tag (`{from: SI-1, to: SC-1}`). Never write a connection row for a
+bulk item; `check` refuses one. A link may drop into a carrier (an airlock into a screw), and a
+carrier's `from` may then be that feeder.
+
+**Material.** List each material once, at the top level, in `materials:`, with its bulk density
+in kg/m³ and where you read it (`- {name: flour, bulk_density: 600, ref: [{sheet: DS-1}]}`). The
+name is lower case. Every `bin` and `bulk_supply` names one in `params.material`. The P&ID often
+prints the material on the line or the vessel ("FLOUR"); the density is on a material data
+sheet or the silo's data sheet, not usually on the P&ID. Not given: ask, or mark the row
+`assumed` with a question. A bin holds one material, so `check` fails a chain that carries one
+material into a bin of another.
+
+**Capacity.** Every link has `capacity_kg_s`, its rated flow at full speed. Drawings and data
+sheets give it in t/h: divide by 3.6 (25 t/h is 6.94 kg/s). A link's rating should not be above
+the carrier it drops into, or it backs up and its plug switch reads true in normal running
+(`check` warns). Read each from:
+
+- `bin`: no capacity parameter; what it holds follows from its shape and the material's
+  density. Read `diameter` (or `length` and `width` for a square bin), `height` (the straight
+  wall) and `cone_height` from the general arrangement's elevation, and `outlet_diameter` from
+  the outlet flange. A rated capacity on the data sheet is a check on those, not a parameter.
+  The starting contents (`initial_mass_kg`) are on no drawing: assume and ask.
+- `bulk_supply`: `capacity_kg_s` is the unloading or transfer rate (a truck's tipping rate, the
+  pneumatic line's rated t/h); unset, it gives whatever is taken.
+- `rotary_airlock`: `capacity_kg_s` from its data sheet (t/h, or litres per turn times turns per
+  minute times the density); `size` is the rotor's diameter.
+- `slide_gate`: `capacity_kg_s` is the flow through the open gate (its data sheet); `travel_s`
+  is the actuator's stroke time; `size` is the opening.
+- `screw_conveyor`: `capacity_kg_s` from its data sheet; `length`, `diameter` and `incline_deg`
+  from the general arrangement.
+- `bucket_elevator`: `capacity_kg_s` from its data sheet; `height` is head shaft to boot shaft
+  on the elevation; `width` is the casing.
+- `bulk_belt`: `capacity_kg_s` from its data sheet; `length` is pulley centres, `speed_mps` the
+  belt speed; `scale_at` is where the belt scale (`WT`, `WIT` on the P&ID) is, metres from the
+  tail.
+- `bulk_discharge`: `demand_kg_s` only when what receives it limits the flow; unset, it takes
+  everything that arrives.
+
+**Travel time.** `travel_s` is how long material takes to cross a carrier: a screw's length over
+its axial speed (pitch times revolutions per second), an elevator's height over its bucket
+speed. A data sheet seldom prints it; work it out from what it does print and say how in the
+row's question, or leave it to its default and ask. A `bulk_belt` has no `travel_s`: its travel
+is `length` over `speed_mps`.
+
+**Which type**, from the drawing: a vessel with a cone or pyramid bottom holding a solid (`SI`,
+`BIN`, `HOP`, `WH` for a weigh hopper on load cells) is a `bin`; `RV` or a rotary valve
+symbol a `rotary_airlock`; `SG`, `KG` or a slide-gate symbol a `slide_gate`; `SC` or a screw a
+`screw_conveyor`; `BE` a `bucket_elevator`; a belt carrying the solid, often with a belt scale,
+a `bulk_belt` (a `belt_conveyor` carries parts). A truck bay or a line arriving from another
+drawing is a `bulk_supply`; the inlet of a mixer, mill or bagger off the drawing a
+`bulk_discharge`.
 
 ## 4. Reading a P&ID
 

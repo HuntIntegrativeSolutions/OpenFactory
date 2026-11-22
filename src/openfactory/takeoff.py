@@ -34,6 +34,14 @@ scene heading is the frame's ``rotation_deg`` plus its own ``heading_deg`` on th
 :func:`openfactory.core.mounts.place_on_rail`, ``along`` in the sheet's units (metres without a
 sheet). ``at: [x, y, z]`` in scene metres is for a row on no layout sheet.
 
+**Bulk items** (PLAN 5.7b, ruled 2026-11-22). The eight bulk types are takeoff types. A link
+names the items it takes from and drops into in ``params`` (``from``, ``to``), by tag; a bin or
+supply names its ``material``, one of the top-level ``materials:`` (name, bulk density, kg/m³),
+which scaffold writes to the scene as they are. :func:`rows_digest` covers ``materials`` only
+when the takeoff lists any. ``check`` finds what lint E105 to E109 and W218 would find in the
+scene, in the takeoff's words (tags) at the row at fault, and refuses a connection row on a bulk
+item: bulk items are joined by their own ``from``/``to``.
+
 **check** (:func:`check`) writes nothing and returns findings, each naming its row and its sheet
 (:class:`Finding`): the errors of note §3.3 (schema, duplicates, references, types, ports,
 signals, ``plc_tag`` grammar, positions and mounts, an ``along`` past the belt never clamped) and
@@ -58,7 +66,16 @@ import yaml
 from pydantic import AfterValidator, Field, StringConstraints, ValidationError, field_validator
 
 from openfactory.core.geometry import rotate_y
-from openfactory.core.schema import BULK_TYPES, COMPONENT_MODELS, StrictModel, port_specs
+from openfactory.core.schema import (
+    BULK_CARRIER_TYPES,
+    BULK_LINK_TYPES,
+    BULK_TYPES,
+    COMPONENT_MODELS,
+    PROCESS_TYPES,
+    MaterialName,
+    StrictModel,
+    port_specs,
+)
 
 TAKEOFF_VERSION = "0.1"
 #: The largest takeoff file read, bytes.
@@ -192,6 +209,16 @@ class IoRow(_Row):
     units: Text | None = None
 
 
+class TakeoffMaterial(StrictModel):
+    """A bulk material as the drawings give it (PLAN 5.7b): written to the scene's
+    ``materials:`` as it is (ADR-0006 decision 15)."""
+
+    name: MaterialName = Field(description="What bins and supplies call it (params.material).")
+    bulk_density: float = Field(gt=0, description="Bulk density, kg/m³.")
+    description: Text | None = None
+    ref: list[Ref] = Field(default_factory=list)
+
+
 class PlantMeta(StrictModel):
     name: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)]
     description: Annotated[Text, StringConstraints(min_length=1)]
@@ -205,6 +232,9 @@ class Takeoff(StrictModel):
     plant: PlantMeta
     drawings: list[Drawing]
     checked: Checked | None = None
+    materials: list[TakeoffMaterial] = Field(
+        default_factory=list, description="Bulk materials (PLAN 5.7b), named by bins and supplies."
+    )
     equipment: list[Equipment] = Field(default_factory=list)
     connections: list[Connection] = Field(default_factory=list)
     io: list[IoRow] = Field(default_factory=list)
@@ -361,8 +391,11 @@ def _json_default(value: Any) -> str:
 
 
 def rows_digest(data: dict[str, Any]) -> str:
-    """The rows digest of addition A (see the module docstring)."""
+    """The rows digest of addition A (see the module docstring); ``materials`` only when the
+    takeoff lists any (PLAN 5.7b), so a takeoff with none keeps the digest it had."""
     rows = {k: data.get(k) or [] for k in ("connections", "drawings", "equipment", "io")}
+    if data.get("materials"):
+        rows["materials"] = data["materials"]
     text = json.dumps(
         rows, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=_json_default
     )
@@ -516,6 +549,8 @@ def param_problems(row: Equipment, ids: dict[str, str]) -> list[str]:
             loc = [str(p) for p in e["loc"]]
             if e["type"] == "missing" or (loc and loc[0] not in given) or (not loc and missing):
                 continue
+            if row.type in BULK_LINK_TYPES and loc and loc[0] in ("from", "to"):
+                continue  # said in the takeoff's words by _check_bulk
             out.append(f"params.{'.'.join(loc) or row.type}: {e['msg']}")
     return out
 
@@ -682,12 +717,6 @@ def check(loaded: Loaded) -> list[Finding]:
             warn(e, f"{e.tag} has type unknown: scaffold places a stand-in carrying its I/O")
         elif e.type not in COMPONENT_MODELS:
             err(e, f"unknown type {e.type!r}; write `unknown` for an item with no type yet")
-        elif e.type in BULK_TYPES:
-            err(
-                e,
-                f"{e.type} is a bulk type (PLAN 5.7a), which the takeoff does not take "
-                "yet; write `unknown` (a stand-in) and add the bulk item to the scene by hand",
-            )
         forms = [k for k in ("layout", "mount", "at") if getattr(e, k) is not None]
         if len(forms) > 1:
             err(e, f"more than one position: {', '.join(forms)}; give one")
@@ -706,12 +735,18 @@ def check(loaded: Loaded) -> list[Finding]:
                     "printed", next(r.sheet for r in e.ref if sheets.get(r.sheet)
                                     and sheets[r.sheet].kind == "layout"))  # fmt: skip
 
+    _check_bulk(model, err, warn)
+
     for c in model.connections:
         for end in (c.from_, c.to):
             tag, _, port = end.partition(".")
             item = by_tag.get(tag)
             if item is None:
                 err(c, f"connection end {end!r}: {tag} is not an equipment tag")
+                continue
+            if item.type in BULK_TYPES:
+                err(c, f"{tag} is a bulk item; bulk items are joined by their own from: and to:, "
+                       "not by a connection row")  # fmt: skip
                 continue
             if port and item.type in COMPONENT_MODELS and port not in link_ports(item):
                 ports = ", ".join(link_ports(item)) or "none"
@@ -753,6 +788,89 @@ def check(loaded: Loaded) -> list[Finding]:
                 err(c, f"scaffold makes this line pipe {pipe['id']}, which is also the scene id "
                        f"of {clash.row} {clash.tag}; give {clash.row} another `id:`")  # fmt: skip
     return out
+
+
+def _check_bulk(model: Takeoff, err: Any, warn: Any) -> None:
+    """What lint E105 to E109 and W218 would find in the scene (PLAN 5.7b), found here first and
+    said in the takeoff's words: tags, not scene ids, each at the row at fault."""
+    by_tag = model.by_tag()
+    by_id = {scene_id(e): e for e in model.equipment}
+    declared: dict[str, TakeoffMaterial] = {}
+    for m in model.materials:
+        if m.name in declared:
+            sheet = m.ref[0].sheet if m.ref else "no sheet"
+            err(SimpleNamespace(row="materials", ref=m.ref),
+                f"material {m.name!r} is listed twice", sheet)  # fmt: skip
+        declared.setdefault(m.name, m)
+    listed = ", ".join(declared) or "none"
+
+    def item(ref: Any) -> Equipment | None:
+        name = str(ref).partition(".")[0]
+        return by_tag.get(name) or by_id.get(name)
+
+    sound: dict[str, tuple[Equipment, Equipment]] = {}  # link tag -> (from row, to row)
+    for e in model.equipment:
+        if e.type in ("bin", "bulk_supply"):
+            material = e.params.get("material")
+            verb = "holds" if e.type == "bin" else "gives"
+            if material is None:
+                err(e, f"{e.tag} is a {e.type} and names no material; give params.material, "
+                       f"one of materials: ({listed})")  # fmt: skip
+            elif material not in declared:
+                err(e, f"{e.tag} {verb} material {material!r}, which materials: does not list "
+                       f"(listed: {listed})")  # fmt: skip
+        if e.type not in BULK_LINK_TYPES:
+            continue
+        if "from" not in e.params or "to" not in e.params:
+            err(e, f"{e.tag} needs from: and to: (params.from, params.to), the items it takes "
+                   "from and drops into")  # fmt: skip
+            continue
+        ends = []
+        for side in ("from", "to"):
+            ref = e.params[side]
+            other = item(ref)
+            name, dot, port = str(ref).partition(".")
+            if other is None:
+                err(e, f"{e.tag} {side}: {ref} is not an equipment tag")
+            elif other.type in PROCESS_TYPES:
+                err(e, f"{e.tag} {side}: {ref} is a {other.type}, a liquid component; the solids "
+                       "network meets no liquid one (ADR-0006)")  # fmt: skip
+            elif other.type not in BULK_TYPES:
+                what = "type unknown, a stand-in" if other.type == "unknown" else f"a {other.type}"
+                err(e, f"{e.tag} {side}: {ref} is {what}, not in the solids network")
+            elif dot:
+                err(e, f"{e.tag} {side}: {ref} names a port; a bulk end names an item ({name})")
+            else:
+                ends.append(other)
+        if len(ends) == 2:
+            sound[e.tag] = (ends[0], ends[1])
+
+    def carried(e: Equipment, seen: frozenset[str] = frozenset()) -> Any:
+        if e.type in ("bin", "bulk_supply"):
+            return e.params.get("material")
+        if e.tag in sound and e.tag not in seen:
+            return carried(sound[e.tag][0], seen | {e.tag})
+        return None
+
+    def rated(e: Equipment) -> float:
+        return float(e.params.get("capacity_kg_s", _model_default(e.type, "capacity_kg_s")))
+
+    for e in model.equipment:
+        if e.tag not in sound:
+            continue
+        dst = sound[e.tag][1]
+        brought = carried(e)
+        held = dst.params.get("material")
+        if dst.type == "bin" and brought is not None and held is not None and brought != held:
+            err(e, f"{e.tag} carries {brought} into {dst.tag}, which holds {held}; a bin holds "
+                   "one material (ADR-0006 decision 2)")  # fmt: skip
+        if dst.type in BULK_CARRIER_TYPES:
+            mine, theirs = rated(e), rated(dst)
+            if mine > theirs + 1e-9:
+                warn(e, f"{e.tag} is rated {mine:g} kg/s into {dst.tag}, rated {theirs:g} kg/s: at "
+                        f"full speed it brings more than {dst.tag} carries, so it is blocked and "
+                        f"its plug switch reads true; rate it at or below {theirs:g} kg/s, or "
+                        "run it slower (lint W218)")  # fmt: skip
 
 
 def _row_sheet(row: Any) -> str:

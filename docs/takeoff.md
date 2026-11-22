@@ -75,11 +75,23 @@ The whole sample is `docs/samples/wash-skid/wash-skid.takeoff.yaml`.
 - **Rows.** `equipment`, `connections` and `io`, each with its own `row` id (`EQ-3`, `CN-3`,
   `IO-4`), never reused. An equipment row has the tag on the drawing, a built-in `type` (or
   `unknown`), an ISA-5.1 style `description` and the type's `params` as read. Its scene id is
-  the tag with `-` as `_` unless `id:` says otherwise. The bulk-solids types (PLAN 5.7a and
-  5.7b: `bin`, `bulk_supply`, `bulk_discharge`, `rotary_airlock`, `screw_conveyor`,
-  `slide_gate`, `bucket_elevator`, `bulk_belt`) are not
-  takeoff types yet: `check` refuses them, and scaffold and layout do not place them. Write
-  `unknown` for such an item and add it to the scene by hand.
+  the tag with `-` as `_` unless `id:` says otherwise.
+- **Bulk items** (PLAN 5.7b). The bulk-solids types (`bin`, `bulk_supply`, `bulk_discharge`,
+  `rotary_airlock`, `screw_conveyor`, `slide_gate`, `bucket_elevator`, `bulk_belt`) are takeoff
+  types. A link names what it takes from and drops into in its own `params`, by tag
+  (`params: {from: SI-1, to: SC-1, capacity_kg_s: 8}`), never by a connection row; a `bin` or
+  `bulk_supply` names its `material`. The materials are listed once, at the top level:
+
+  ```yaml
+  materials:
+    - {name: flour, bulk_density: 600, description: Wheat flour, ref: [{sheet: DS-1}]}
+  ```
+
+  Each has a lower-case `name`, a `bulk_density` in kg/m³, an optional `description` and `ref`.
+  Scaffold writes them to the scene's `materials:` as they are. How to read each bulk item off
+  a P&ID or a general arrangement (its capacity, travel time and material) is in
+  [the authoring guide](authoring-from-drawings.md#bulk-items). A worked takeoff is
+  `tests/takeoffs/flour-feed.takeoff.yaml`, made up for the tests.
 - **Where it was read.** `ref` lists every place the row appears: a sheet and its grid zone, or
   a list and its row. An `assumed` row with no `ref` is an item the drawing does not show.
 - **Confidence.** `read` (printed on the drawing), `inferred` (deduced from it) or `assumed`
@@ -141,8 +153,8 @@ other control character, since every text is one line); a parameter in `params` 
 type does not have, of the wrong type, or one of `id`, `type`, `description`, `position`,
 `rotation_deg`, `mesh` and `io`, which the row sets itself; a duplicate row id, tag, scene id,
 scene tag or `plc_tag`; a `ref` to a sheet not in `drawings`; an unknown type (write `unknown` for
-an item with no type yet); a bulk-solids type (PLAN 5.7a, not a takeoff type yet); a connection
-end that is not an equipment tag, or a port its type does not have (a tank's `bottom`, `top` and
+an item with no type yet); a connection
+end that is not an equipment tag, a connection row on a bulk item, or a port its type does not have (a tank's `bottom`, `top` and
 nozzles, a link's pipe ports); an I/O row on a missing item or port, or whose `signal` is not the
 port's kind; a `plc_tag` outside the grammar; a scene tag that is not a valid tag (give
 `scene_tag:`); `range` on a discrete signal; more than one of `layout`, `mount` and `at`; a
@@ -153,8 +165,19 @@ the belt (a belt with no position at all is laid out, and the device follows it)
 scaffold would make into a pipe whose id (`PIPE_101`, ...) is another row's scene id (give that
 row an `id:`).
 
+**Bulk errors** (PLAN 5.7b), what lint E105 to E109 would find in the scene, found here first
+and named by tag at the row at fault: a bulk link with no `from:` or `to:`; a `from:` or `to:`
+that is not an equipment tag (E105), is a liquid component (E108), is not in the solids network
+(a conveyor, a stand-in: E105), or names a port; a `bin` or `bulk_supply` with no `material`
+(E106) or one `materials:` does not list (E107); a link that carries one material into a bin of
+another (E109); a material listed twice.
+
 **Warnings:** `type: unknown` (the scaffold places a stand-in carrying its I/O); an `at:` row
-whose `ref` names a layout sheet (the drawing could have given its position).
+whose `ref` names a layout sheet (the drawing could have given its position); a bulk link rated
+above the carrier it drops into (lint W218: it backs up, and its plug switch reads true).
+
+**The checked mark and materials.** The rows digest covers `materials:` when the takeoff lists
+any, so a changed density makes the mark stale; a takeoff with none keeps the digest it had.
 
 **`--strict`** also fails on any open question and on a missing or stale mark, saying why:
 
