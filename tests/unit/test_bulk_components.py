@@ -353,6 +353,24 @@ def test_lint_finds_each_bulk_error(tmp_path, body, code):
     assert lint_codes(tmp_path, scene(body)) == [code]
 
 
+def warnings(tmp_path: Path, text: str, code: str) -> list[str]:
+    path = tmp_path / "bulk.yaml"
+    path.write_text(text, encoding="utf-8")
+    return [f.message for f in lint_scene(path) if f.code == code]
+
+
+@pytest.mark.parametrize("kind", ["rotary_airlock", "slide_gate"])
+def test_lint_warns_of_a_feeder_rated_above_the_carrier_it_feeds(tmp_path, kind):
+    """Ruled 2026-11-22 (ruling 2): its plug switch reads true whenever it runs at full speed."""
+    screw = feeder("screw_conveyor", "RV" if kind == "rotary_airlock" else "SG", "HOP")
+    over = feeder(kind, "SILO", "SC").replace("capacity_kg_s: 5", "capacity_kg_s: 12")
+    found = warnings(tmp_path, scene(SILO.format(mass=100) + HOP + over + screw), "W218")
+    cid = "RV" if kind == "rotary_airlock" else "SG"
+    assert len(found) == 1 and found[0].startswith(f"{cid}: rated 12 kg/s into SC, rated 5 kg/s")
+    under = feeder(kind, "SILO", "SC").replace("capacity_kg_s: 5", "capacity_kg_s: 4")
+    assert warnings(tmp_path, scene(SILO.format(mass=100) + HOP + under + screw), "W218") == []
+
+
 def test_a_good_bulk_scene_lints_clean_of_errors(tmp_path):
     assert lint_codes(tmp_path, scene(SILO.format(mass=100) + HOP + feeder("slide_gate"))) == []
 

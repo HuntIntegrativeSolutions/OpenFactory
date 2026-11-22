@@ -989,7 +989,10 @@ the airlock or gate that drops into its inlet; its `to` is a bin, a bulk dischar
 No bulk link joins a liquid component, and no liquid link joins a bulk one. Each tick the links
 move material downstream first, each up to its rated flow at its speed, what is upstream and the
 room downstream; a link into a full bin, or a screw whose outlet has no room, is **blocked** and
-holds what it has (ADR-0006 decision 3). The network steps right after the liquid network, with
+holds what it has (ADR-0006 decision 3). A link's `plugged` switch means its outlet cannot take
+what it brings, so size a screw to carry at least what drops into it: lint warns **W218** of an
+airlock, gate or screw rated above the screw it feeds, whose plug switch would read true
+whenever it ran at full speed. The network steps right after the liquid network, with
 the feeders' commands of the end of the last tick. Each scene names its materials once, in
 `materials:` (a `name` and a `bulk_density`, kg/m³, see [the scene format](scene-format.md)).
 Masses are in kg, flows in kg/s, levels in m. A simulated silo or hopper is a picture for

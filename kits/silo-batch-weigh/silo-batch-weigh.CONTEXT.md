@@ -142,7 +142,7 @@ Faults: `bridge`, `stuck_on`, `stuck_off`, `drift`
 
 Silo Discharge Rotary Airlock. Position [0.0, 2.65, 0.0].
 
-Parameters: `rotation_deg` 0.0, `from` "SILO_01", `to` "SC_01", `capacity_kg_s` 12.0, `size` 0.35
+Parameters: `rotation_deg` 0.0, `from` "SILO_01", `to` "SC_01", `capacity_kg_s` 10.0, `size` 0.35
 
 | Port | Kind | Tag | What it is |
 |---|---|---|---|
@@ -157,7 +157,7 @@ Faults: `trip`, `plugged`, `stuck_on`, `stuck_off`
 
 Weigh Hopper Feed Screw Conveyor. Position [0.0, 2.3, 0.0].
 
-Parameters: `rotation_deg` 0.0, `from` "RV_01", `to` "WH_01", `capacity_kg_s` 10.0, `length` 3.0, `diameter` 0.25, `incline_deg` 10.0, `travel_s` 5.0
+Parameters: `rotation_deg` 0.0, `from` "RV_01", `to` "WH_01", `capacity_kg_s` 12.0, `length` 3.0, `diameter` 0.25, `incline_deg` 10.0, `travel_s` 5.0
 
 | Port | Kind | Tag | What it is |
 |---|---|---|---|

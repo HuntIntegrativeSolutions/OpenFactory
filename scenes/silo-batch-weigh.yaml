@@ -62,7 +62,7 @@ components:
     position: [0, 2.65, 0]
     from: SILO_01
     to: SC_01
-    capacity_kg_s: 12
+    capacity_kg_s: 10
     io:
       run: RV_01_RUN_DO
       speed: RV_01_SPD_AO
@@ -76,7 +76,7 @@ components:
     to: WH_01
     length: 3.0
     incline_deg: 10
-    capacity_kg_s: 10
+    capacity_kg_s: 12
     travel_s: 5
     io:
       run: SC_01_RUN_DO

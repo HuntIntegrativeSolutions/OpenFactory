@@ -1670,6 +1670,8 @@ BULK_TYPES = frozenset(
 )
 #: Bulk types that are links of the solids network (``from``/``to``); the screw carries.
 BULK_LINK_TYPES = frozenset({"rotary_airlock", "screw_conveyor", "slide_gate"})
+#: Bulk links that carry for a travel time: another link may drop into their inlet.
+BULK_CARRIER_TYPES = frozenset({"screw_conveyor"})
 
 
 Component = Annotated[

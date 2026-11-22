@@ -103,6 +103,11 @@ centre line, and the plate height after the loader's default.
   a drive cabinet, and a component touching what it names (a link's ``from`` and ``to``,
   a transmitter's ``measures``, a heater's ``tank``, a drive's ``drives``).
 
+- ``W218`` a bulk link (an airlock, a gate, a carrier) rated above the carrier it drops into
+  (ruled 2026-11-22, ruling 2): at full speed it brings more than the carrier's inlet takes, so
+  it is blocked and its ``plugged`` switch reads true whenever it runs flat out (ADR-0006
+  decision 3). Rate it at or below the carrier, or run it slower.
+
 - ``W216`` a file that a plant includes (PLAN 5.4c) with a Modbus lockfile beside it: run alone it
   has its own address map, which is not the plant's; ``--area`` runs it at the plant's.
 
@@ -381,6 +386,7 @@ def lint_scene(
                             f"overlap by {overlap_x:.3g} m x {overlap_z:.3g} m at the same height")
                 )  # fmt: skip
     findings += [Finding("warning", "W217", m) for m in overlaps(loaded.components, named)]
+    findings += _feeds_above_carrier(scene)
     parts = emitted_parts(scene)
     for pusher in (c for c in loaded.components if c.type == "pusher"):
         cfg = pusher.config
@@ -523,6 +529,28 @@ def _bulk_findings(scene: Any) -> list[Finding]:
                 out.append(Finding("error", "E109", f"{comp.id}: carries {brought} into "
                                    f"{dst.id}, which holds {dst.material}; a bin holds one "  # type: ignore[attr-defined]
                                    "material (ADR-0006 decision 2)"))  # fmt: skip
+    return out
+
+
+def _feeds_above_carrier(scene: Any) -> list[Finding]:
+    """W218 (ruled 2026-11-22, ruling 2): a link rated above the carrier it drops into."""
+    from openfactory.core.schema import BULK_CARRIER_TYPES, BULK_LINK_TYPES
+
+    by_id = {c.id: c for c in scene.components}
+    out = []
+    for comp in scene.components:
+        if comp.type not in BULK_LINK_TYPES:
+            continue
+        dst = by_id.get(comp.to)  # type: ignore[attr-defined]
+        if dst is None or dst.type not in BULK_CARRIER_TYPES:
+            continue
+        mine, theirs = comp.capacity_kg_s, dst.capacity_kg_s  # type: ignore[attr-defined]
+        if mine > theirs + 1e-9:
+            out.append(Finding("warning", "W218", f"{comp.id}: rated {mine:g} kg/s into "
+                               f"{dst.id}, rated {theirs:g} kg/s; at full speed it brings more "
+                               f"than {dst.id} carries, so it is blocked and its plug switch "
+                               f"reads true. Rate it at or below {theirs:g} kg/s, or run it "
+                               "slower (ADR-0006 decision 3)"))  # fmt: skip
     return out
 
 

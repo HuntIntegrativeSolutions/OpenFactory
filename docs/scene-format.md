@@ -207,7 +207,9 @@ materials:
 
 A `bin` and a `bulk_supply` each name one (`material: flour`). A name declared twice does not
 load. A bin or supply naming none is lint error E106, one naming an undeclared material E107,
-and a link carrying one material into a bin of another E109 (a bin holds one material). A bin's
+and a link carrying one material into a bin of another E109 (a bin holds one material); a
+link rated above the screw it drops into is warning W218 (its plug switch would read true at
+full speed). A bin's
 `initial_mass_kg` above its capacity does not load. Masses are in kg and flows in kg/s on every
 port; a plant's t/h is a scaling in the PLC. A scene with no `materials:` and no bulk component
 runs exactly as before.

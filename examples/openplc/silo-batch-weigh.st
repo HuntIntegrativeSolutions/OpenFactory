@@ -13,7 +13,8 @@
     Silo refill, on its own: SG_01 opens when the silo's net weight falls below REFILL_ON_KG and
     closes above REFILL_OFF_KG.
     1. FAST (10): the screw runs and the airlock turns at 100 % until the hopper's net weight
-       reaches TARGET_KG - FAST_PREACT_KG (the screw runs full: 50 kg is still on it).
+       reaches TARGET_KG - FAST_PREACT_KG (the screw carries more than the airlock feeds, so it
+       never backs up; 50 kg is still on it).
     2. SLOW (20): the airlock turns at SLOW_PCT until the net weight reaches
        TARGET_KG - SLOW_PREACT_KG (what the screw carries at that rate in its travel time).
     3. EMPTYING (30): the airlock stops; the screw runs on for SCREW_RUN_ON, then stops.
@@ -60,9 +61,9 @@ PROGRAM silo_batch_weigh
     REFILL_ON_KG : REAL := 3500.0;
     REFILL_OFF_KG : REAL := 4500.0;
     TARGET_KG : REAL := 250.0;
-    FAST_PREACT_KG : REAL := 65.0;      (* the screw's load running full (10 kg/s x 5 s) and a margin *)
-    SLOW_PCT : REAL := 20.0;            (* 12 kg/s x 20 % = 2.4 kg/s *)
-    SLOW_PREACT_KG : REAL := 12.0;      (* 2.4 kg/s x 5 s on the screw *)
+    FAST_PREACT_KG : REAL := 65.0;      (* on the screw at full feed (10 kg/s x 5 s) and a margin *)
+    SLOW_PCT : REAL := 20.0;            (* 10 kg/s x 20 % = 2 kg/s *)
+    SLOW_PREACT_KG : REAL := 10.0;      (* 2 kg/s x 5 s on the screw *)
     SCREW_RUN_ON : TIME := T#6s;        (* its travel time, 5 s, and a margin *)
     EMPTY_KG : REAL := 0.5;
     RUN_ON_TMR : TON;

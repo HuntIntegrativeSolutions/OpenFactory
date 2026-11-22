@@ -11,8 +11,9 @@ Sequence of operations
 
   Batching, a loop:
   1. FAST: the screw SC_01 runs and the airlock RV_01 turns at full speed until the hopper's net
-     weight reaches TARGET_KG - FAST_PREACT_KG. The screw is fed faster than it carries, so it
-     runs full: what is on it then (its capacity times its travel time) is still to come.
+     weight reaches TARGET_KG - FAST_PREACT_KG. The screw carries more than the airlock feeds
+     (12 kg/s against 10 kg/s), so it never backs up and its plug switch stays off; what is on
+     it then (the airlock's rate times the screw's travel time) is still to come.
   2. SLOW: the airlock turns at SLOW_PCT until the net weight reaches TARGET_KG - SLOW_PREACT_KG,
      what the screw carries at that rate in its travel time (the in-flight allowance).
   3. EMPTYING: the airlock stops; the screw runs on for its travel time and a margin, so what
@@ -29,9 +30,9 @@ HOPPER_TARE_KG = 180.0
 REFILL_ON_KG = 3500.0
 REFILL_OFF_KG = 4500.0
 TARGET_KG = 250.0
-FAST_PREACT_KG = 65.0  # the screw's load running full (10 kg/s x 5 s = 50 kg) and a margin
-SLOW_PCT = 20.0  # 12 kg/s x 20 % = 2.4 kg/s
-SLOW_PREACT_KG = 12.0  # 2.4 kg/s x 5 s on the screw
+FAST_PREACT_KG = 65.0  # on the screw at full feed (10 kg/s x 5 s = 50 kg) and a margin
+SLOW_PCT = 20.0  # 10 kg/s x 20 % = 2 kg/s
+SLOW_PREACT_KG = 10.0  # 2 kg/s x 5 s on the screw
 SCREW_RUN_ON_S = 6.0  # its travel time, 5 s, and a margin
 EMPTY_KG = 0.5
 

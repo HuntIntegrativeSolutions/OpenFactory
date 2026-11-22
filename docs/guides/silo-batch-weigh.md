@@ -18,8 +18,8 @@ program. The scene models no dust, no explosion, no structural load and no safet
 | `LN_01` | bulk_supply | The flour delivery line on the silo roof, never exhausted |
 | `SG_01` | slide_gate | The silo fill gate: 15 kg/s open, 1 s to open or close |
 | `SILO_01` | bin | The silo: 2.0 m across, 3.0 m of wall over a 1.5 m cone, about 6,200 kg of flour full; 4,000 kg at start, on load cells with 1,800 kg of tare |
-| `RV_01` | rotary_airlock | Under the silo: 12 kg/s at full speed, with a speed command |
-| `SC_01` | screw_conveyor | 3.0 m long, rising 10°: 10 kg/s, 5 s from inlet to outlet; it holds at most 50 kg |
+| `RV_01` | rotary_airlock | Under the silo: 10 kg/s at full speed, with a speed command |
+| `SC_01` | screw_conveyor | 3.0 m long, rising 10°: 12 kg/s, 5 s from inlet to outlet; it holds at most 60 kg |
 | `WH_01` | bin | The weigh hopper: 1.0 m across, 0.8 m of wall over a 0.6 m cone, about 450 kg full, 180 kg of tare, load cells read to 750 kg |
 | `SG_02` | slide_gate | Under the hopper: 25 kg/s open, 0.8 s to open or close |
 | `MX_01` | bulk_discharge | The mixer's flour inlet, taking whatever arrives |
@@ -69,10 +69,11 @@ of the `int16_scaled` lockfile).
 1. **Silo refill**, on its own: the fill gate opens when the silo's net weight falls below
    3,500 kg and closes above 4,500 kg.
 2. **Fast fill:** the screw runs and the airlock turns at full speed until the hopper's net
-   weight reaches 185 kg (the batch, 250 kg, less 65 kg). The airlock feeds faster than the
-   screw carries, so the screw runs full: 50 kg is still on it.
-3. **Slow fill:** the airlock turns at 20 % (2.4 kg/s) until the net weight reaches 238 kg: what
-   the screw carries at that rate in its 5 s (12 kg) is still to come.
+   weight reaches 185 kg (the batch, 250 kg, less 65 kg). The screw carries more than the
+   airlock feeds (12 kg/s against 10 kg/s), so it never backs up and its plug switch stays off;
+   what is on it, 10 kg/s for its 5 s of travel, 50 kg, is still to come.
+3. **Slow fill:** the airlock turns at 20 % (2 kg/s) until the net weight reaches 240 kg: what
+   the screw carries at that rate in its 5 s (10 kg) is still to come.
 4. **Emptying:** the airlock stops; the screw runs on for 6 s, so what was on it arrives, then
    stops.
 5. **Discharge:** the hopper's gate opens until the hopper is empty, then closes; when its closed
@@ -93,12 +94,14 @@ and run with `--bind 0.0.0.0 --analog-encoding int16_scaled` (the commands are i
 
 ## Expected result
 
-Under the stand-in script each batch weighs 250.09 kg, the first discharged at 35.7 s and then
-one every 46.9 s. The silo stays between about 3,500 and 4,500 kg. The scene's checks:
+Under the stand-in script each batch weighs 250.08 kg, the first discharged at 36.9 s and then
+one every 48.1 s. No plug switch reads true in normal running: a screw that carries less than
+the airlock above it feeds would be blocked whenever the airlock ran at full speed, and lint
+warns of that (W218). The silo stays between about 3,500 and 4,500 kg. The scene's checks:
 
 | Check | 60 s | 300 s |
 |---|---|---|
-| `batch_within WH_01: 250 ± 5 kg` | 1 batch, 250.09 kg | 6 batches, 250.09 kg each |
+| `batch_within WH_01: 250 ± 5 kg` | 1 batch, 250.08 kg | 6 batches, 250.08 kg each |
 | `never_empty SILO_01` | PASS | PASS |
 | `never_full SILO_01` | PASS | PASS |
 
@@ -109,7 +112,7 @@ screw, fails `batch_within`.
 ## Try this
 
 - Stop the airlock at the target with no preact (set both preacts to 0): every batch comes out
-  300.45 kg, the screw's 50 kg heavy, and `batch_within` fails.
+  300.44 kg, the screw's 50 kg heavy, and `batch_within` fails.
 - Inject `bridge` on the silo (`--fault SILO_01=bridge --fault-at 20`): the airlock turns but
   nothing comes out; the hopper's weight stops rising. Alarm when the airlock has run for 10 s
   with no gain in weight.
