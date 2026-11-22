@@ -27,7 +27,13 @@ Per type (local axes; a conveyor's origin is the centre of its infeed end at bel
   the retracted plate; stopper: blade and actuator; diverter arm: the arm at rest;
   pick-and-place: its gantry's beams and legs (the space they frame is clear);
 - box emitter: its hopper, 1.15 times the largest part made (at least 0.2 m) each way; part
-  remover and scenery: their ``size`` about the origin; panel devices: their plate.
+  remover and scenery: their ``size`` about the origin; panel devices: their plate;
+- bulk (PLAN 5.7a, review of 2026-11-22): a bin's wall, and its cone or pyramid in
+  :data:`BULK_SLICES` stacked slices, each as wide as the cone at its top (so what stands beside
+  the narrow outlet is clear of it); a screw's trough and motor along its incline, in slices
+  along its length, turned by its rotation; an airlock's housing and motor and a gate's frame
+  and cylinder, on the scene's axes as the viewer draws them; a bulk supply's stub and a bulk
+  discharge's mouth and stub. A link's chutes are not a body.
 
 :func:`runs` gives the straight runs a link is drawn through (a pipe from its ``points``, a valve
 or pump through its own origin), each a box as thick as the line, for routing and the overlap
@@ -52,7 +58,44 @@ RAIL_M = 0.03
 OVERLAP_M = 1e-3
 
 #: Types the viewer draws on the scene's axes whatever their rotation (a link's body).
-UNTURNED = frozenset({"valve_onoff", "valve_control", "pump", "pipe"})
+UNTURNED = frozenset({"valve_onoff", "valve_control", "pump", "pipe", "rotary_airlock",
+                      "slide_gate"})  # fmt: skip
+#: Slices a bin's cone and a carrier's incline are bounded in.
+BULK_SLICES = 4
+
+
+def _bin(cfg: Any) -> list[Box]:
+    if getattr(cfg, "shape", "cylinder") == "box":
+        hl, hw = cfg.length / 2, cfg.width / 2
+    else:
+        hl = hw = cfg.diameter / 2
+    cone, height, half_out = float(cfg.cone_height), float(cfg.height), cfg.outlet_diameter / 2
+    out = [(-hl, hl, cone, cone + height, -hw, hw)]
+    for i in range(BULK_SLICES if cone > 0 else 0):
+        y0, y1 = cone * i / BULK_SLICES, cone * (i + 1) / BULK_SLICES
+        f = y1 / cone
+        sl, sw = half_out + (hl - half_out) * f, half_out + (hw - half_out) * f
+        out.append((-sl, sl, y0, y1, -sw, sw))
+    return out
+
+
+def _incline(length: float, slope_deg: float, radius: float, tail: float = 0.0,
+             tail_radius: float = 0.0) -> list[Box]:  # fmt: skip
+    """A trough of ``radius`` from the origin ``length`` along local +x rising ``slope_deg``,
+    then a ``tail`` (a motor) of ``tail_radius`` beyond it, in slices."""
+    r = math.radians(slope_deg)
+    c, s = math.cos(r), math.sin(r)
+
+    def piece(a: float, b: float, rad: float) -> Box:
+        xs, ys = (a * c, b * c), (a * s, b * s)
+        dx, dy = rad * abs(s), rad * abs(c)  # the round section's reach off the axis
+        return (min(xs) - dx, max(xs) + dx, min(ys) - dy, max(ys) + dy, -rad, rad)
+
+    out = [piece(length * i / BULK_SLICES, length * (i + 1) / BULK_SLICES, radius)
+           for i in range(BULK_SLICES)]  # fmt: skip
+    if tail > 0:
+        out.append(piece(length, length + tail, tail_radius))
+    return out
 
 
 def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR0912 - one table
@@ -127,6 +170,21 @@ def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR09
         return [(-0.03, 0.03, -0.03, 0.03, -0.03, 0.03)]
     if type_name == "pipe":
         return []
+    if type_name == "bin":
+        return _bin(cfg)
+    if type_name == "screw_conveyor":
+        d = g(cfg, "diameter")
+        return _incline(g(cfg, "length"), g(cfg, "incline_deg"), d / 2, 0.3, d * 0.45)
+    if type_name == "rotary_airlock":
+        s = g(cfg, "size") / 2
+        return [(-s, s, -s, s, -s, s), (-0.08, 0.08, -0.08, 0.08, s, s + 0.2)]
+    if type_name == "slide_gate":
+        s = g(cfg, "size")
+        return [(-0.5 * s, 2.0 * s, -0.04, 0.1, -0.6 * s, 0.6 * s)]
+    if type_name == "bulk_supply":
+        return [(-0.11, 0.11, -0.015, 0.4, -0.11, 0.11)]
+    if type_name == "bulk_discharge":
+        return [(-0.22, 0.22, -0.2, 0.0, -0.22, 0.22), (-0.08, 0.08, -0.4, -0.2, -0.08, 0.08)]
     return [(-0.075, 0.075, -0.075, 0.075, -0.075, 0.075)]  # the viewer's fallback marker
 
 

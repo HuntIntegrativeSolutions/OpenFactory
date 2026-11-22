@@ -125,3 +125,63 @@ def test_bodies_are_three_dimensional():
 )
 def test_every_shipped_scene_has_no_overlap(path):
     assert w217(path) == []
+
+
+# -- bulk bodies (review of 2026-11-22, 1f; ruling 5) ------------------------------------------
+
+
+def bulk_scene(tmp_path: Path, extra: list[dict]) -> Path:
+    """A silo, an airlock under it feeding a rising screw, and the screw into a discharge."""
+    comps = [
+        {"id": "SILO", "type": "bin", "description": "Silo", "position": [0, 3, 0],
+         "diameter": 2.0, "height": 3.0, "cone_height": 1.5, "outlet_diameter": 0.3,
+         "material": "flour", "io": {"weight": "SILO_WT_AI"}},
+        {"id": "RV", "type": "rotary_airlock", "description": "Airlock", "position": [0, 2.65, 0],
+         "from": "SILO", "to": "SC", "capacity_kg_s": 5, "io": {"run": "RV_RUN_DO"}},
+        {"id": "SC", "type": "screw_conveyor", "description": "Screw", "position": [0, 2.3, 0],
+         "from": "RV", "to": "OUT", "length": 3.0, "incline_deg": 20, "capacity_kg_s": 6,
+         "io": {"run": "SC_RUN_DO"}},
+        {"id": "OUT", "type": "bulk_discharge", "description": "Out", "position": [2.82, 3.2, 0]},
+        *extra,
+    ]  # fmt: skip
+    path = scene(tmp_path, comps)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["materials"] = [{"name": "flour", "bulk_density": 550}]
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def cube(cid: str, at: list[float], size: float = 0.2) -> dict:
+    return {"id": cid, "type": "scenery", "description": "Block", "position": at,
+            "size": [size, size, size]}  # fmt: skip
+
+
+def test_a_bulk_scene_alone_has_no_overlap(tmp_path):
+    assert w217(bulk_scene(tmp_path, [])) == []
+
+
+@pytest.mark.parametrize(
+    ("at", "inside"),
+    [
+        ([0.6, 6.0, 0], "SILO"),  # in the silo's wall section, off its axis
+        ([0.0, 4.0, 0], "SILO"),  # in its cone
+        ([1.5, 2.3 + 1.5 * 0.364, 0], "SC"),  # on the screw's trough halfway up
+        ([0, 2.65, 0.0], "RV"),  # in the airlock
+        ([2.82, 3.05, 0], "OUT"),  # in the discharge's mouth
+    ],
+)
+def test_a_block_inside_a_bulk_body_is_a_finding(tmp_path, at, inside):
+    found = w217(bulk_scene(tmp_path, [cube("BLK", at, 0.1)]))
+    assert any(inside in m and "BLK" in m for m in found), found
+
+
+@pytest.mark.parametrize(
+    "at",
+    [
+        [0.7, 3.2, 0],  # beside the cone near its outlet: the cone is narrow there
+        [2.6, 2.4, 0],  # under the screw's high end: it rises 20 degrees
+        [0.3, 3.4, 0.8],  # beside the airlock and the cone, clear of both
+    ],
+)
+def test_a_block_clear_of_a_bulk_body_is_not(tmp_path, at):
+    assert w217(bulk_scene(tmp_path, [cube("BLK", at, 0.1)])) == []
