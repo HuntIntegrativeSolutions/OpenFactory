@@ -403,6 +403,65 @@ def test_the_bulk_checks_fail_an_emptied_silo_a_filled_hopper_and_a_wrong_batch(
                    "batch_within SILO": False}  # fmt: skip
 
 
+DIS = """  - id: DIS
+    type: bulk_discharge
+    description: Test Discharge
+    position: [0, 0, 0]
+"""
+LINE = """  - id: LINE
+    type: bulk_supply
+    description: Test Line
+    position: [0, 8, 0]
+    material: flour
+  - id: FILL
+    type: slide_gate
+    description: Test Fill Gate
+    position: [0, 7, 0]
+    from: LINE
+    to: SILO
+    capacity_kg_s: 5
+    io: {open: FILL_OPEN_DO}
+"""
+
+
+def batches(text: str, plan: list[tuple[float, dict]]) -> tuple[list[float], dict[str, bool]]:
+    """Run ``plan`` (seconds, the PLC's outputs held for them) and grade the run."""
+    sc = loaded(text)
+    for seconds, set_ in plan:
+        run(sc, seconds, set_)
+    checks = parse_scene(text, Path(".")).checks
+    graded = {r.name.split(":")[0]: r.passed for r in evaluate(checks, sc)}
+    return sc.watch.batches["SILO"], graded
+
+
+def test_a_discharge_interrupted_and_finished_is_one_batch():
+    """Review of 2026-11-22, 1b: a gate shut for a moment mid-discharge, then opened to finish,
+    empties one batch, graded at the mass it started with; and a gate whose outlet is plugged
+    for a moment likewise. Before the fix each restart counted a second, light batch."""
+    text = scene(SILO.format(mass=20) + DIS + feeder("slide_gate", "SILO", "DIS"),
+                 "  batch_within: {SILO: {target_kg: 20, tolerance_kg: 1}}\n")  # fmt: skip
+    shut = [(1.5, {"SG_OPEN_DO": True}), (2.0, {"SG_OPEN_DO": False}), (8.0, {"SG_OPEN_DO": True})]
+    made, graded = batches(text, shut)
+    assert made == [pytest.approx(20.0)] and graded["batch_within SILO"]
+    sc = loaded(text)
+    run(sc, 1.5, {"SG_OPEN_DO": True})
+    sc.component("SG").fault_inject("plugged")
+    run(sc, 1.0, {"SG_OPEN_DO": True})
+    sc.component("SG").clear_fault()
+    run(sc, 8.0, {"SG_OPEN_DO": True})
+    assert sc.watch.batches["SILO"] == [pytest.approx(20.0)]
+
+
+def test_a_bin_refilled_between_two_discharges_makes_two_batches():
+    text = scene(SILO.format(mass=20) + DIS + LINE + feeder("slide_gate", "SILO", "DIS"),
+                 "  batch_within: {SILO: {target_kg: 20, tolerance_kg: 1}}\n")  # fmt: skip
+    plan = [(1.5, {"SG_OPEN_DO": True}), (1.5, {"SG_OPEN_DO": False}),
+            (2.0, {"FILL_OPEN_DO": True}), (1.5, {"FILL_OPEN_DO": False}),
+            (10.0, {"SG_OPEN_DO": True})]  # fmt: skip
+    made, _ = batches(text, plan)
+    assert len(made) == 2 and made[0] == pytest.approx(20.0) and made[1] > made[0] - 5.0
+
+
 def test_no_batch_fails_batch_within():
     text = scene(SILO.format(mass=20) + HOP + feeder("slide_gate"), CHECKS)
     assert grade(text, 1.0, {"SG_OPEN_DO": False})["batch_within SILO"] is False

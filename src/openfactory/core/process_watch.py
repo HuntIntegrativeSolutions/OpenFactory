@@ -111,7 +111,10 @@ class ProcessWatch:
     most: dict[str, float] = field(default_factory=dict)
     batches: dict[str, list[float]] = field(default_factory=dict)
     _outlets: dict[str, list[Any]] = field(default_factory=dict)
+    _inlets: dict[str, list[Any]] = field(default_factory=dict)
     _taking: dict[str, bool] = field(default_factory=dict)
+    #: Material came into the bin on a tick no link took from it, since one last did.
+    _fed: dict[str, bool] = field(default_factory=dict)
 
     @classmethod
     def build(cls, checks: Any, components: list[Any]) -> ProcessWatch | None:
@@ -147,7 +150,13 @@ class ProcessWatch:
                 for c in components
                 if getattr(c, "solids_links", None) and c.config.from_ == bid
             ]
+            watch._inlets[bid] = [
+                c.link
+                for c in components
+                if getattr(c, "solids_links", None) and c.config.to == bid
+            ]
             watch._taking[bid] = False
+            watch._fed[bid] = False
         return watch
 
     def record(self, time: float) -> None:
@@ -185,8 +194,14 @@ class ProcessWatch:
             if mass >= node.capacity - EMPTY_MASS_KG and self.full_at[bid] is None:
                 self.full_at[bid] = time
             out = sum(lk.moved for lk in self._outlets[bid])
-            if out > 0 and not self._taking[bid]:  # a link starts taking: a batch
-                self.batches[bid].append(mass + out)  # its mass before this tick's take
+            fed = sum(lk.moved for lk in self._inlets[bid])
+            starts = out > 0 and not self._taking[bid]
+            if starts and (not self.batches[bid] or self._fed[bid]):  # a new batch
+                self.batches[bid].append(mass + out - fed)  # its mass before this tick
+            if out > 0:
+                self._fed[bid] = False
+            elif fed > 0:
+                self._fed[bid] = True
             self._taking[bid] = out > 0
 
 

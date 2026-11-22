@@ -37,9 +37,15 @@ Bulk checks (PLAN 5.7a, ADR-0006), from the same watch:
 
 - ``never_empty: [BIN, ...]``: the bin never held nothing, from start to end.
 - ``never_full: [BIN, ...]``: the bin never filled to its capacity.
-- ``batch_within: {BIN: {target_kg: M, tolerance_kg: T}}``: each time a link starts taking from
-  the bin (after a tick when none took), its mass then (before that tick's take) is a batch, and
-  every batch is within T of M; a run with no batch fails.
+- ``batch_within: {BIN: {target_kg: M, tolerance_kg: T}}``: a batch starts when a link starts
+  taking from the bin (after a tick when none took) and either it is the bin's first batch, or
+  material has come into the bin on a tick when no link took from it, since one last did. Its
+  mass then (before that tick's flows) is the batch. Every batch is within T of M; a run with no
+  batch fails. So a discharge shut or blocked for a moment and then finished is one batch,
+  graded at the mass it started with, and a bin refilled between two discharges makes two
+  (review of 2026-11-22: before, each restart counted a second, light batch). Material that
+  comes in while a link is taking (a surge hopper fed as it empties) does not start a batch:
+  the rule asks for a fill between discharges, not merely a fill since the batch began.
 
 ``duration_s`` is not a check; it is how long ``openfactory test`` runs.
 

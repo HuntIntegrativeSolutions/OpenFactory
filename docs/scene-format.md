@@ -251,7 +251,7 @@ Every key is optional. `--duration` on `test` overrides `duration_s`.
 | `temperature_within` | `{TANK: {band: [lo, hi], after_s: T}}`: from `T` to the end of the run the tank's temperature, in °C, stays in the band, the tank is **never empty**, **and** the run reaches `T`. |
 | `never_empty` | `[BIN, ...]`: the bin never holds nothing, from start to end (PLAN 5.7a). |
 | `never_full` | `[BIN, ...]`: the bin never fills to its capacity (PLAN 5.7a). |
-| `batch_within` | `{BIN: {target_kg: M, tolerance_kg: T}}`: each time a link starts taking from the bin (after a tick when none took), its mass then is a batch, and **every** batch is within `T` of `M`, **and** there is at least one batch (PLAN 5.7a). |
+| `batch_within` | `{BIN: {target_kg: M, tolerance_kg: T}}`: a batch starts when a link starts taking from the bin (after a tick when none took) and either it is the bin's first, or material has come into the bin on a tick when no link took from it since one last did; its mass then is the batch. So a discharge shut or blocked for a moment and then finished is one batch, graded at its starting mass, and a bin refilled between two discharges makes two. **Every** batch is within `T` of `M`, **and** there is at least one (PLAN 5.7a; the restart rule from the review of 2026-11-22). |
 
 Two failure rules close the easy passes:
 
