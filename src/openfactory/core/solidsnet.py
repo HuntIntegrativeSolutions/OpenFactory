@@ -46,6 +46,9 @@ from dataclasses import dataclass, field
 
 #: A carrier's phase counts as a whole slot from this close below 1 (0.3 + 0.3 + 0.4).
 PHASE_TOL = 1e-9
+#: A link is blocked only when its outlet takes this much less than it brings, kg: room that falls
+#: short by float rounding alone (100 - 99.9 is 0.09999999999999432) is not a full outlet.
+MASS_TOL = 1e-9
 
 
 @dataclass
@@ -263,7 +266,7 @@ class Network:
             return
         room = 0.0 if lk.plugged else self._room(lk.to, dt)
         mass = min(want, room)
-        lk.blocked = mass < want
+        lk.blocked = mass < want - MASS_TOL
         if mass > 0.0:
             src.take(mass)
             self._put(lk.to, mass)
@@ -282,7 +285,7 @@ class Network:
                     lk.slots[-1] = head - mass if mass < head else 0.0
                     lk.moved += mass
                     lk.total += mass
-                if mass < head:  # blocked: it holds what it has, and takes nothing in
+                if mass < head - MASS_TOL:  # blocked: it holds what it has, takes nothing in
                     lk.blocked = True
                     lk.phase = 1.0 - 2 * PHASE_TOL  # one advance owed: tried again next tick
                     return

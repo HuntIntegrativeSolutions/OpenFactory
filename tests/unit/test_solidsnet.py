@@ -170,6 +170,37 @@ def test_a_blocked_screw_holds_its_load_and_never_overfills():
     assert hop.mass >= held - 1e-9  # type: ignore[attr-defined]
 
 
+def test_a_full_bin_emptied_as_fast_as_it_is_filled_never_blocks_its_feeder():
+    """Downstream first (ADR-0006 decision 3): the link that empties a full bin has done so
+    before the link that fills it asks for room, so both move their whole rate every tick. Taken
+    upstream first, the fill would find the bin full and block on every tick."""
+    net = Network.build(
+        [Supply("LINE"), Bin("HOP", capacity=100.0, mass=100.0), Discharge("OUT")],
+        [Feeder("IN", "LINE", "HOP", capacity=5.0), Feeder("GATE", "HOP", "OUT", capacity=5.0)],
+    )
+    net.links["IN"].speed = net.links["GATE"].speed = 1.0
+    for _ in range(50):
+        net.step(DT)
+        assert not net.links["IN"].blocked
+        assert net.links["IN"].moved == pytest.approx(5.0 * DT)
+    assert net.nodes["HOP"].mass == pytest.approx(100.0)  # type: ignore[attr-defined]
+
+
+def test_two_links_under_a_capped_supply_share_its_capacity():
+    """A supply gives at most ``capacity_kg_s`` a second in all, however many links draw on it."""
+    net = Network.build(
+        [Supply("LINE", capacity=6.0), Bin("A", capacity=1e3), Bin("B", capacity=1e3)],
+        [Feeder("GA", "LINE", "A", capacity=5.0), Feeder("GB", "LINE", "B", capacity=5.0)],
+    )
+    net.links["GA"].speed = net.links["GB"].speed = 1.0
+    for _ in range(100):  # 2 s
+        net.step(DT)
+        assert net.links["GA"].moved + net.links["GB"].moved == pytest.approx(6.0 * DT)
+    assert net.supplied() == pytest.approx(12.0)
+    a, b = net.nodes["A"].mass, net.nodes["B"].mass  # type: ignore[attr-defined]
+    assert a + b == pytest.approx(12.0)
+
+
 def test_a_stopped_link_takes_nothing_from_a_bin_and_a_bridge_gives_nothing():
     net = Network.build(
         [Bin("A", capacity=100.0, mass=50.0), Bin("B", capacity=100.0)],
