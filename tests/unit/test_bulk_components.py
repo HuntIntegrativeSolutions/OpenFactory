@@ -468,26 +468,17 @@ def test_no_batch_fails_batch_within():
 
 
 def test_the_shipped_scene_balances_its_mass_over_300_s():
-    import runpy
+    from openfactory.pyplc import ScriptPlc
 
     repo = Path(__file__).resolve().parents[2]
-    step = runpy.run_path(str(repo / "examples" / "pyplc" / "silo-batch-weigh.py"))["step"]
     sc = build(
         parse_scene((repo / "scenes" / "silo-batch-weigh.yaml").read_text(), repo / "scenes")
     )
+    plc = ScriptPlc(repo / "examples" / "pyplc" / "silo-batch-weigh.py", sc.io)
     net = sc.solidsnet
     start, worst = net.held(), 0.0
-
-    class Io:
-        def __getitem__(self, k: str) -> object:
-            return sc.io.get(k)
-
-        def __setitem__(self, k: str, v: object) -> None:
-            sc.io.set(k, v, Writer.PLC)
-
-    io = Io()
-    for n in range(round(300 / DT)):
-        step(io, n * DT)
+    for _ in range(round(300 / DT)):
+        plc.scan(sc.time)
         sc.step(DT)
         worst = max(worst, abs(net.held() - (start + net.supplied() - net.discharged())))
     through = start + net.supplied() + net.discharged()

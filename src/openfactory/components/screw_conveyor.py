@@ -30,12 +30,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from openfactory.components._bulk import chute, speed_fraction
+from openfactory.components._bulk import SEGMENTS, chute, ridge, speed_fraction
 from openfactory.core import solidsnet
 from openfactory.core.component import Component, num, register
-
-#: Segments the viewer draws the screw's load in (its ring averaged).
-SEGMENTS = 16
 
 
 @register("screw_conveyor")
@@ -72,16 +69,7 @@ class ScrewConveyor(Component):
 
     def load(self) -> list[float]:
         """The fill along it, 0 to 1, inlet first, in :data:`SEGMENTS` segments."""
-        fill = self.link.fill()
-        if not fill:
-            return [0.0] * SEGMENTS
-        n = len(fill)
-        out = []
-        for k in range(SEGMENTS):
-            a, b = k * n // SEGMENTS, max((k + 1) * n // SEGMENTS, k * n // SEGMENTS + 1)
-            part = fill[a : min(b, n)] or [0.0]
-            out.append(round(sum(part) / len(part), 4))
-        return out
+        return ridge(self.link, SEGMENTS)
 
     def state(self) -> dict[str, Any]:
         return {"running": self.running, "turning": self.turning,

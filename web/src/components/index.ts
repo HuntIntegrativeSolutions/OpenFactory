@@ -19,7 +19,7 @@ import {
   selectorSwitch,
   stopper,
 } from "./devices";
-import { bin, bulkDischarge, bulkSupply, rotaryAirlock, screwConveyor, slideGate } from "./bulk";
+import { bin, bucketElevator, bulkBelt, bulkDischarge, bulkSupply, rotaryAirlock, screwConveyor, slideGate } from "./bulk";
 import { drain, heater, junction, pipe, pump, supply, tank, transmitter, valveControl, valveOnoff, vfdMotor } from "./process";
 import type { BuildContext, Builder, ComponentView } from "./types";
 
@@ -58,6 +58,8 @@ export const BUILDERS: Record<string, Builder> = {
   rotary_airlock: rotaryAirlock,
   screw_conveyor: screwConveyor,
   slide_gate: slideGate,
+  bucket_elevator: bucketElevator,
+  bulk_belt: bulkBelt,
   scenery,
 };
 
@@ -75,6 +77,7 @@ const PROCESS_DEPTH: Record<string, number> = {
   heater: 0, transmitter: 0, vfd_motor: 0,
   // bulk solids (PLAN 5.7a): a bin stands on its outlet, a discharge's stub hangs 0.4 m
   bin: 0, bulk_supply: 0, bulk_discharge: 0.4, rotary_airlock: 0, screw_conveyor: 0, slide_gate: 0,
+  bucket_elevator: 0.3, bulk_belt: 0.1,
 };
 
 /**

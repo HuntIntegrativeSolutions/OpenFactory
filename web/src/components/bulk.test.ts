@@ -69,4 +69,36 @@ describe("bulk solids in the viewer (PLAN 5.7a)", () => {
     view.update({ opening: 1 });
     expect((blade.material as THREE.MeshStandardMaterial).color.getHex()).toBe(ISA101.running);
   });
+  it("stacks an elevator's load up its leg; its motor green running, yellow slipping", () => {
+    const view = buildComponent(geom("bucket_elevator", { height: 8, width: 0.5 }), ctx);
+    view.update({ running: true, slipping: false, load: [1, 0.5, ...Array(14).fill(0)], plugged: false });
+    const load: THREE.Object3D[] = [];
+    view.object.traverse((o) => o.name === "load" && load.push(o));
+    expect(load.length).toBe(16);
+    expect(load.map((o) => o.visible).slice(0, 3)).toEqual([true, true, false]);
+    expect(load[1].scale.x).toBeCloseTo(load[0].scale.x / 2, 6);
+    expect(load[15].position.y).toBeGreaterThan(load[0].position.y + 6);
+    const motor = view.object.getObjectByName("motor") as THREE.Mesh;
+    expect((motor.material as THREE.MeshStandardMaterial).color.getHex()).toBe(ISA101.running);
+    view.update({ running: true, slipping: true, load: [], plugged: true });
+    expect((motor.material as THREE.MeshStandardMaterial).color.getHex()).toBe(ISA101.alarmMedium);
+    const lamp = view.object.getObjectByName("plug") as THREE.Mesh;
+    expect((lamp.material as THREE.MeshStandardMaterial).color.getHex()).toBe(ISA101.alarmMedium);
+  });
+
+  it("draws a bulk belt's load as a ridge, its scale where it stands, its drive's status", () => {
+    const view = buildComponent(geom("bulk_belt", { length: 8, width: 0.65, scale_at: 3 }), ctx);
+    const scale = view.object.getObjectByName("scale") as THREE.Mesh;
+    expect(scale.position.x).toBeCloseTo(3, 6);
+    view.update({ running: true, slipping: false, load: [0, 1, ...Array(14).fill(0)] });
+    const load: THREE.Object3D[] = [];
+    view.object.traverse((o) => o.name === "load" && load.push(o));
+    expect(load.map((o) => o.visible).slice(0, 3)).toEqual([false, true, false]);
+    const drive = view.object.getObjectByName("drive") as THREE.Mesh;
+    expect((drive.material as THREE.MeshStandardMaterial).color.getHex()).toBe(ISA101.running);
+    view.update({ running: true, slipping: true, load: [] });
+    expect((drive.material as THREE.MeshStandardMaterial).color.getHex()).toBe(ISA101.alarmMedium);
+    view.update({ running: false, slipping: false, load: [] });
+    expect((drive.material as THREE.MeshStandardMaterial).color.getHex()).toBe(ISA101.stopped);
+  });
 });

@@ -33,7 +33,9 @@ Per type (local axes; a conveyor's origin is the centre of its infeed end at bel
   the narrow outlet is clear of it); a screw's trough and motor along its incline, in slices
   along its length, turned by its rotation; an airlock's housing and motor and a gate's frame
   and cylinder, on the scene's axes as the viewer draws them; a bulk supply's stub and a bulk
-  discharge's mouth and stub. A link's chutes are not a body.
+  discharge's mouth and stub; a bucket elevator's casing from boot to head and its head
+  (PLAN 5.7b); a bulk belt as a belt conveyor's body, its frame to 0.1 m below the belt. A
+  link's chutes are not a body.
 
 :func:`runs` gives the straight runs a link is drawn through (a pipe from its ``points``, a valve
 or pump through its own origin), each a box as thick as the line, for routing and the overlap
@@ -181,6 +183,13 @@ def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR09
     if type_name == "slide_gate":
         s = g(cfg, "size")
         return [(-0.5 * s, 2.0 * s, -0.04, 0.1, -0.6 * s, 0.6 * s)]
+    if type_name == "bucket_elevator":
+        w, h = g(cfg, "width"), g(cfg, "height")
+        casing = (-w / 2, w / 2, -0.3, h, -w / 2, w / 2)
+        return [casing, (-w / 2, w * 1.1, h, h + 0.5, -w / 2, w / 2)]
+    if type_name == "bulk_belt":
+        half = g(cfg, "width") / 2 + RAIL_M
+        return [(0.0, g(cfg, "length"), -BELT_DEPTH_M, 0.0, -half, half)]
     if type_name == "bulk_supply":
         return [(-0.11, 0.11, -0.015, 0.4, -0.11, 0.11)]
     if type_name == "bulk_discharge":

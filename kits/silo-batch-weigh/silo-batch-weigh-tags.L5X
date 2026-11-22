@@ -18,10 +18,10 @@
 <Description><![CDATA[Weigh Hopper Feed Screw Conveyor — Zero-speed switch: on while the screw turns]]></Description>
 </Tag>
 <Tag Name="SG_01_ZSC_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
-<Description><![CDATA[Silo Fill Gate — Closed limit switch]]></Description>
+<Description><![CDATA[Intake Belt Feed Gate — Closed limit switch]]></Description>
 </Tag>
 <Tag Name="SG_01_ZSO_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
-<Description><![CDATA[Silo Fill Gate — Open limit switch]]></Description>
+<Description><![CDATA[Intake Belt Feed Gate — Open limit switch]]></Description>
 </Tag>
 <Tag Name="SG_02_ZSC_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
 <Description><![CDATA[Weigh Hopper Discharge Gate — Closed limit switch]]></Description>
@@ -41,6 +41,21 @@
 <Tag Name="SIM_HEARTBEAT_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
 <Description><![CDATA[OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops]]></Description>
 </Tag>
+<Tag Name="BB_01_RUN_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Silo Intake Belt Conveyor — Running feedback]]></Description>
+</Tag>
+<Tag Name="BB_01_ZSS_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Silo Intake Belt Conveyor — Underspeed switch on the tail pulley: on at 80 % of rated speed or more]]></Description>
+</Tag>
+<Tag Name="BE_01_PLUG_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Silo Intake Bucket Elevator — Plug (choke) switch at its head]]></Description>
+</Tag>
+<Tag Name="BE_01_RUN_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Silo Intake Bucket Elevator — Running feedback]]></Description>
+</Tag>
+<Tag Name="BE_01_ZSS_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Silo Intake Bucket Elevator — Underspeed switch on the boot pulley: on at 80 % of rated speed or more]]></Description>
+</Tag>
 <Tag Name="RV_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
 <Description><![CDATA[Silo Discharge Rotary Airlock — Run command]]></Description>
 </Tag>
@@ -48,10 +63,16 @@
 <Description><![CDATA[Weigh Hopper Feed Screw Conveyor — Run command]]></Description>
 </Tag>
 <Tag Name="SG_01_OPEN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
-<Description><![CDATA[Silo Fill Gate — Open command (held; released, it closes)]]></Description>
+<Description><![CDATA[Intake Belt Feed Gate — Open command (held; released, it closes)]]></Description>
 </Tag>
 <Tag Name="SG_02_OPEN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
 <Description><![CDATA[Weigh Hopper Discharge Gate — Open command (held; released, it closes)]]></Description>
+</Tag>
+<Tag Name="BB_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Silo Intake Belt Conveyor — Run command]]></Description>
+</Tag>
+<Tag Name="BE_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Silo Intake Bucket Elevator — Run command]]></Description>
 </Tag>
 <Tag Name="SILO_01_LT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
 <Description><![CDATA[Flour Storage Silo — Level, from the outlet [0 to 4.5 m]]]></Description>
@@ -61,6 +82,9 @@
 </Tag>
 <Tag Name="WH_01_WT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
 <Description><![CDATA[Batch Weigh Hopper — Weight from the load cells (contents and tare) [0 to 750 kg]]]></Description>
+</Tag>
+<Tag Name="BB_01_FT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Silo Intake Belt Conveyor — Belt scale: the rate it carries [0 to 30 kg/s]]]></Description>
 </Tag>
 <Tag Name="RV_01_SPD_AO" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
 <Description><![CDATA[Silo Discharge Rotary Airlock — Speed command [0 to 100 %]]]></Description>

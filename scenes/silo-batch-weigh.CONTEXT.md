@@ -6,10 +6,10 @@ OpenFactory is a training and demo tool, not a safety-rated simulation.
 
 ## Scene
 
-- A silo, its airlock and a screw fill a weigh hopper to a batch weight, then a gate empties it into a mixer.
+- An intake belt and a bucket elevator refill a silo; its airlock and a screw fill a weigh hopper to a batch weight, then a gate empties it into a mixer.
 - Schema `openfactory: "0.1"`, seed 7.
 - PLC: protocol `modbus_tcp`, role `server`, analog encoding `float32`.
-- 8 components, 20 bound tags, and the simulator's `SIM_HEARTBEAT_DI`.
+- 10 components, 28 bound tags, and the simulator's `SIM_HEARTBEAT_DI`.
 
 ## Commands
 
@@ -77,28 +77,36 @@ runs 0.1 s, and a click on a part draws its trail and lists its story.
 | `SC_01_PLUG_DI` | DI | SC_01.plugged | Weigh Hopper Feed Screw Conveyor — Plug switch at its outlet |  |  | DI:2 | DI:2 |
 | `SC_01_RUN_DI` | DI | SC_01.running | Weigh Hopper Feed Screw Conveyor — Running feedback |  |  | DI:3 | DI:3 |
 | `SC_01_ZSS_DI` | DI | SC_01.motion | Weigh Hopper Feed Screw Conveyor — Zero-speed switch: on while the screw turns |  |  | DI:4 | DI:4 |
-| `SG_01_ZSC_DI` | DI | SG_01.closed | Silo Fill Gate — Closed limit switch |  |  | DI:5 | DI:5 |
-| `SG_01_ZSO_DI` | DI | SG_01.opened | Silo Fill Gate — Open limit switch |  |  | DI:6 | DI:6 |
+| `SG_01_ZSC_DI` | DI | SG_01.closed | Intake Belt Feed Gate — Closed limit switch |  |  | DI:5 | DI:5 |
+| `SG_01_ZSO_DI` | DI | SG_01.opened | Intake Belt Feed Gate — Open limit switch |  |  | DI:6 | DI:6 |
 | `SG_02_ZSC_DI` | DI | SG_02.closed | Weigh Hopper Discharge Gate — Closed limit switch |  |  | DI:7 | DI:7 |
 | `SG_02_ZSO_DI` | DI | SG_02.opened | Weigh Hopper Discharge Gate — Open limit switch |  |  | DI:8 | DI:8 |
 | `SILO_01_LSH_DI` | DI | SILO_01.hi_sw | Flour Storage Silo — High level switch (on at hi_level) |  |  | DI:9 | DI:9 |
 | `SILO_01_LSL_DI` | DI | SILO_01.lo_sw | Flour Storage Silo — Low level switch (on at lo_level) |  |  | DI:10 | DI:10 |
 | `WH_01_LSH_DI` | DI | WH_01.hi_sw | Batch Weigh Hopper — High level switch (on at hi_level) |  |  | DI:11 | DI:11 |
 | `SIM_HEARTBEAT_DI` | DI | (simulator) | OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops |  |  | DI:12 | DI:12 |
+| `BB_01_RUN_DI` | DI | BB_01.running | Silo Intake Belt Conveyor — Running feedback |  |  | DI:13 | DI:13 |
+| `BB_01_ZSS_DI` | DI | BB_01.motion | Silo Intake Belt Conveyor — Underspeed switch on the tail pulley: on at 80 % of rated speed or more |  |  | DI:14 | DI:14 |
+| `BE_01_PLUG_DI` | DI | BE_01.plugged | Silo Intake Bucket Elevator — Plug (choke) switch at its head |  |  | DI:15 | DI:15 |
+| `BE_01_RUN_DI` | DI | BE_01.running | Silo Intake Bucket Elevator — Running feedback |  |  | DI:16 | DI:16 |
+| `BE_01_ZSS_DI` | DI | BE_01.motion | Silo Intake Bucket Elevator — Underspeed switch on the boot pulley: on at 80 % of rated speed or more |  |  | DI:17 | DI:17 |
 | `RV_01_RUN_DO` | DO | RV_01.run | Silo Discharge Rotary Airlock — Run command |  |  | CO:0 | CO:0 |
 | `SC_01_RUN_DO` | DO | SC_01.run | Weigh Hopper Feed Screw Conveyor — Run command |  |  | CO:1 | CO:1 |
-| `SG_01_OPEN_DO` | DO | SG_01.open | Silo Fill Gate — Open command (held; released, it closes) |  |  | CO:2 | CO:2 |
+| `SG_01_OPEN_DO` | DO | SG_01.open | Intake Belt Feed Gate — Open command (held; released, it closes) |  |  | CO:2 | CO:2 |
 | `SG_02_OPEN_DO` | DO | SG_02.open | Weigh Hopper Discharge Gate — Open command (held; released, it closes) |  |  | CO:3 | CO:3 |
+| `BB_01_RUN_DO` | DO | BB_01.run | Silo Intake Belt Conveyor — Run command |  |  | CO:4 | CO:4 |
+| `BE_01_RUN_DO` | DO | BE_01.run | Silo Intake Bucket Elevator — Run command |  |  | CO:5 | CO:5 |
 | `SILO_01_LT_AI` | AI | SILO_01.level | Flour Storage Silo — Level, from the outlet |  | m 0 to 4.5 | IR:0-1 | IR:0 |
 | `SILO_01_WT_AI` | AI | SILO_01.weight | Flour Storage Silo — Weight from the load cells (contents and tare) |  | kg 0 to 10000 | IR:2-3 | IR:1 |
 | `WH_01_WT_AI` | AI | WH_01.weight | Batch Weigh Hopper — Weight from the load cells (contents and tare) |  | kg 0 to 750 | IR:4-5 | IR:2 |
+| `BB_01_FT_AI` | AI | BB_01.rate | Silo Intake Belt Conveyor — Belt scale: the rate it carries |  | kg/s 0 to 30 | IR:6-7 | IR:3 |
 | `RV_01_SPD_AO` | AO | RV_01.speed | Silo Discharge Rotary Airlock — Speed command |  | % 0 to 100 | HR:0-1 | HR:0 |
 
 ## Components
 
 ### LN_01 (bulk_supply)
 
-Flour Delivery Line. Position [0.0, 8.4, 0.0].
+Flour Delivery Line. Position [-10.0, 1.6, 0.0].
 
 Parameters: `rotation_deg` 0.0, `material` "flour"
 
@@ -110,9 +118,9 @@ Faults: none
 
 ### SG_01 (slide_gate)
 
-Silo Fill Gate. Position [0.0, 7.9, 0.0].
+Intake Belt Feed Gate. Position [-10.0, 1.1, 0.0].
 
-Parameters: `rotation_deg` 0.0, `from` "LN_01", `to` "SILO_01", `capacity_kg_s` 15.0, `travel_s` 1.0, `size` 0.35
+Parameters: `rotation_deg` 0.0, `from` "LN_01", `to` "BB_01", `capacity_kg_s` 25.0, `travel_s` 1.0, `size` 0.35
 
 | Port | Kind | Tag | What it is |
 |---|---|---|---|
@@ -123,11 +131,42 @@ Parameters: `rotation_deg` 0.0, `from` "LN_01", `to` "SILO_01", `capacity_kg_s` 
 
 Faults: `jammed`, `plugged`, `stuck_on`, `stuck_off`
 
+### BB_01 (bulk_belt)
+
+Silo Intake Belt Conveyor. Position [-10.0, 0.7, 0.0].
+
+Parameters: `rotation_deg` 0.0, `from` "SG_01", `to` "BE_01", `capacity_kg_s` 30.0, `length` 8.0, `width` 0.65, `speed_mps` 1.0, `scale_at` 4.0
+
+| Port | Kind | Tag | What it is |
+|---|---|---|---|
+| run | DO | `BB_01_RUN_DO` | Run command |
+| speed | AO | unbound | Speed command |
+| running | DI | `BB_01_RUN_DI` | Running feedback |
+| motion | DI | `BB_01_ZSS_DI` | Underspeed switch on the tail pulley: on at 80 % of rated speed or more |
+| rate | AI | `BB_01_FT_AI` | Belt scale: the rate it carries |
+
+Faults: `trip`, `slipping`, `stuck_on`, `stuck_off`, `drift`
+
+### BE_01 (bucket_elevator)
+
+Silo Intake Bucket Elevator. Position [-1.7, 0.3, 0.0].
+
+Parameters: `rotation_deg` 0.0, `from` "BB_01", `to` "SILO_01", `capacity_kg_s` 35.0, `height` 8.0, `travel_s` 4.0, `width` 0.5
+
+| Port | Kind | Tag | What it is |
+|---|---|---|---|
+| run | DO | `BE_01_RUN_DO` | Run command |
+| running | DI | `BE_01_RUN_DI` | Running feedback |
+| motion | DI | `BE_01_ZSS_DI` | Underspeed switch on the boot pulley: on at 80 % of rated speed or more |
+| plugged | DI | `BE_01_PLUG_DI` | Plug (choke) switch at its head |
+
+Faults: `trip`, `plugged`, `slipping`, `stuck_on`, `stuck_off`
+
 ### SILO_01 (bin)
 
 Flour Storage Silo. Position [0.0, 3.0, 0.0].
 
-Parameters: `rotation_deg` 0.0, `shape` "cylinder", `diameter` 2.0, `height` 3.0, `cone_height` 1.5, `outlet_diameter` 0.3, `material` "flour", `initial_mass_kg` 4000.0, `tare_kg` 1800.0, `load_cell_kg` 10000.0
+Parameters: `rotation_deg` 0.0, `shape` "cylinder", `diameter` 2.0, `height` 3.0, `cone_height` 1.5, `outlet_diameter` 0.3, `material` "flour", `initial_mass_kg` 1200.0, `tare_kg` 1800.0, `load_cell_kg` 10000.0
 
 | Port | Kind | Tag | What it is |
 |---|---|---|---|

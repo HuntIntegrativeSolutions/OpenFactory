@@ -983,9 +983,10 @@ liquid flow network: bulk material (grain, powder, pellets) as a **mass**, never
 (`core/solidsnet.py`, [ADR-0006](adr/ADR-0006-bulk-solids-mass-flow.md)). **Nodes** hold or
 exchange it: a `bin` holds a mass of one material, a `bulk_supply` gives it and a
 `bulk_discharge` takes it. **Links** move it from `from` to `to`: a `rotary_airlock` or a
-`slide_gate` under a bin's or a supply's outlet, within the tick, and a `screw_conveyor`, which
-carries it for its travel time. A link's `from` is a bin or a bulk supply, or, for a screw only,
-the airlock or gate that drops into its inlet; its `to` is a bin, a bulk discharge or a screw.
+`slide_gate` under a bin's or a supply's outlet, within the tick, and a carrier, a
+`screw_conveyor`, `bucket_elevator` or `bulk_belt` (PLAN 5.7b), which carries it for its travel
+time. A link's `from` is a bin or a bulk supply, or, for a carrier only, the link that drops into
+its inlet; its `to` is a bin, a bulk discharge or a carrier.
 No bulk link joins a liquid component, and no liquid link joins a bulk one. Each tick the links
 move material downstream first, each up to its rated flow at its speed, what is upstream and the
 room downstream; a link into a full bin, or a screw whose outlet has no room, is **blocked** and
@@ -1115,7 +1116,7 @@ blocked.
 | Parameter | Default | Meaning |
 |---|---|---|
 | `from` | required | Upstream end: a bin, a bulk supply, or the feeder above its inlet |
-| `to` | required | Downstream end: a bin, a bulk discharge or another screw conveyor |
+| `to` | required | Downstream end: a bin, a bulk discharge or a carrier (a screw, an elevator, a bulk belt) |
 | `capacity_kg_s` | 2.0 | Rated flow at full speed and full fill, kg/s |
 | `length` | 3.0 | Inlet to outlet, m |
 | `diameter` | 0.25 | Trough diameter, m (drawing only) |
@@ -1160,6 +1161,79 @@ mid-travel; `plugged` reads true while its outlet cannot take what it brings.
 
 Faults: `jammed`, `plugged`, `stuck_on`, `stuck_off`. A jammed gate stops where it is with its
 limits honest; `plugged` blocks its outlet; stuck faults hold the DIs.
+
+### `bucket_elevator`
+
+Origin: the centre of the boot, its inlet; the casing rises `height`, and the head's spout is
+`width` along local +x at the top (PLAN 5.7b). A bucket elevator lifting material from `from` (a
+bin or a bulk supply it draws from, or a feeder or another carrier that drops into its boot) to
+`to` (a bin, a bulk discharge or another carrier). While `run` is on it runs at its rated speed;
+it has no speed command. What enters its boot reaches its head `travel_s` later: plug flow, as a
+screw. It holds at most `capacity_kg_s` × `travel_s`, and is blocked and stopped as a screw is
+(ADR-0006 decision 3). `running` follows `run`; `motion` is an underspeed switch on the boot
+pulley, on while the belt runs at 80 % of its rated speed or more; `plugged` (a choke switch at
+the head) is on while it is blocked.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from` | required | Upstream end: a bin, a bulk supply, or the feeder or carrier dropping into its boot |
+| `to` | required | Downstream end: a bin, a bulk discharge or another carrier |
+| `capacity_kg_s` | 2.0 | Rated flow at full speed and full fill, kg/s |
+| `height` | 10.0 | Boot to head, m |
+| `travel_s` | 5.0 | Boot to head at rated speed, s |
+| `width` | 0.5 | Casing width, m (drawing only) |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `run` | DO | yes | Run command |
+| `running` | DI | no | Running feedback |
+| `motion` | DI | no | Underspeed switch: on at 80 % of rated speed or more |
+| `plugged` | DI | no | Plug (choke) switch at its head |
+
+Faults: `trip`, `plugged`, `slipping`, `stuck_on`, `stuck_off`. A trip stops it and drops
+`running` and `motion` while `run` is on; `plugged` blocks its head; **`slipping`** (its belt
+slips on the head pulley) makes it carry at `factor` of its speed (default 0.5: half the rate,
+twice the travel time) while `running` stays true and the underspeed switch drops, which is how a
+PLC tells a slipping elevator from a running one; stuck faults hold the DIs.
+
+### `bulk_belt`
+
+Origin: the centre of the tail at the belt's top surface; the belt runs `length` along local +x,
+`width` across (PLAN 5.7b, ADR-0006 decision 13). A belt conveyor carrying bulk from `from` (a bin
+or a bulk supply, or a feeder or another carrier dropping onto its tail) to `to` (a bin, a bulk
+discharge or another carrier) at its head. It is its own type, not a `belt_conveyor`: no parts
+ride it. While `run` is on the belt moves at `speed_mps` × `speed` (unbound: 100 %); material
+reaches the head `length / speed_mps` later at full speed, plug flow as a screw, and it is
+blocked and stopped as a screw is. At part speed it carries at most `capacity_kg_s` × speed: a
+belt slowed to half takes half its rated flow, and a feeder above it faster than that is
+blocked. Its belt scale, `rate`, reads the load per metre over a 1 m weigh span at `scale_at`
+times the belt's speed, in kg/s (a plant's t/h is a scaling in the PLC; ADR-0006 decision 18).
+It has no totaliser: the PLC integrates the rate. `running` follows `run`; `motion`, an
+underspeed switch on the tail pulley (added beyond the ADR's row so a slipping belt can be told
+from a running one), is on at 80 % of rated speed or more.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from` | required | Upstream end: a bin, a bulk supply, or the feeder or carrier dropping onto its tail |
+| `to` | required | Downstream end: a bin, a bulk discharge or another carrier |
+| `capacity_kg_s` | 2.0 | Rated flow at full speed and full fill, kg/s; the belt scale's range |
+| `length` | 10.0 | Tail to head, m |
+| `width` | 0.65 | Belt width, m (drawing only) |
+| `speed_mps` | 1.0 | Belt speed at 100 %, m/s; the travel time is `length / speed_mps` |
+| `scale_at` | mid-belt | The belt scale's distance from the tail, m (at most `length`) |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `run` | DO | yes | Run command |
+| `speed` | AO | no | Speed command, 0 to 100 % |
+| `running` | DI | no | Running feedback |
+| `motion` | DI | no | Underspeed switch: on at 80 % of rated speed or more |
+| `rate` | AI | no | Belt scale, kg/s, 0 to `capacity_kg_s` |
+
+Faults: `trip`, `slipping`, `stuck_on`, `stuck_off`, `drift`. A trip stops the belt and drops
+`running` and `motion`; **`slipping`** makes the belt move at `factor` of its speed (default
+0.5) while `running` stays true and the underspeed switch drops; the scale reads what the belt
+truly carries; `drift` walks the scale's reading.
 
 ## Scenery
 

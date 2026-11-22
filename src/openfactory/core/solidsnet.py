@@ -221,8 +221,8 @@ class Network:
             if isinstance(dst, Supply):
                 raise ValueError(f"{lk.id}: to {lk.to!r} is a supply, which takes nothing")
             if isinstance(dst, Link) and not dst.carries:
-                raise ValueError(f"{lk.id}: to {lk.to!r} is a feeder; only a screw (or another "
-                                 "carrier) is fed by a link")  # fmt: skip
+                raise ValueError(f"{lk.id}: to {lk.to!r} is a feeder; only a carrier (a screw, "
+                                 "an elevator, a bulk belt) is fed by a link")  # fmt: skip
             if dst is lk:
                 raise ValueError(f"{lk.id}: feeds itself")
         return cls(nodes, links)

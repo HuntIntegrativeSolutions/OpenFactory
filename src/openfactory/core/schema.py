@@ -1546,7 +1546,10 @@ class _BulkLink(ComponentBase):
     """A link of the solids network (ADR-0006 decision 3)."""
 
     from_: BulkEnd = Field(alias="from", description="Upstream end: a bin or a bulk_supply.")
-    to: BulkEnd = Field(description="Downstream end: a bin, a bulk_discharge or a screw_conveyor.")
+    to: BulkEnd = Field(
+        description="Downstream end: a bin, a bulk_discharge, or a carrier (screw_conveyor, "
+        "bucket_elevator, bulk_belt)."
+    )
     capacity_kg_s: PositiveFloat = Field(2.0, description="Rated flow at full speed, kg/s.")
 
 
@@ -1602,6 +1605,69 @@ class SlideGate(_BulkLink):
     travel_s: PositiveFloat = Field(1.0, description="Full open or close time, s.")
     size: PositiveFloat = Field(0.35, description="Its body across, m (drawing only).")
     io: SlideGateIO
+
+
+class BucketElevatorIO(IOModel):
+    run: DoTag = port("DO", "Run command", required=True)
+    running: DiTag | None = port("DI", "Running feedback")
+    motion: DiTag | None = port(
+        "DI", "Underspeed switch on the boot pulley: on at 80 % of rated speed or more"
+    )
+    plugged: DiTag | None = port("DI", "Plug (choke) switch at its head")
+
+
+class BucketElevator(_BulkLink):
+    """Origin: the centre of the boot, its inlet. A bucket elevator lifting ``height`` m to its
+    head, its outlet (PLAN 5.7b, ADR-0006): it carries for ``travel_s``."""
+
+    type: Literal["bucket_elevator"]
+    height: PositiveFloat = Field(10.0, description="Boot to head, m.")
+    travel_s: PositiveFloat = Field(5.0, description="Boot to head at rated speed, s.")
+    width: PositiveFloat = Field(0.5, description="Casing width, m (drawing only).")
+    io: BucketElevatorIO
+
+
+class BulkBeltIO(IOModel):
+    run: DoTag = port("DO", "Run command", required=True)
+    speed: AoTag | None = port("AO", "Speed command", range=(0.0, 100.0), units="%")
+    running: DiTag | None = port("DI", "Running feedback")
+    motion: DiTag | None = port(
+        "DI", "Underspeed switch on the tail pulley: on at 80 % of rated speed or more"
+    )
+    rate: AiTag | None = port(
+        "AI", "Belt scale: the rate it carries", units="kg/s", range_from="rate_span"
+    )
+
+
+class BulkBelt(_BulkLink):
+    """Origin: the centre of the tail, its inlet. A belt conveyor carrying bulk ``length`` m along
+    local +x at ``speed_mps`` (PLAN 5.7b, ADR-0006): it carries for ``length / speed_mps``, and its
+    belt scale at ``scale_at`` reads the load there times the belt's speed."""
+
+    type: Literal["bulk_belt"]
+    length: PositiveFloat = Field(10.0, description="Tail to head, m.")
+    width: PositiveFloat = Field(0.65, description="Belt width, m (drawing only).")
+    speed_mps: PositiveFloat = Field(1.0, description="Belt speed at 100 %, m/s.")
+    scale_at: float | None = Field(
+        None, ge=0, description="The belt scale's distance from the tail, m. Unset: mid-belt."
+    )
+    io: BulkBeltIO
+
+    @property
+    def travel_s(self) -> float:
+        """Tail to head at rated speed, s."""
+        return float(self.length) / float(self.speed_mps)
+
+    @property
+    def rate_span(self) -> float:
+        """The belt scale's range, kg/s: its rated flow."""
+        return float(self.capacity_kg_s)
+
+    @model_validator(mode="after")
+    def _scale_on_belt(self) -> BulkBelt:
+        if self.scale_at is not None and self.scale_at > self.length:
+            raise ValueError(f"scale_at {self.scale_at:g} m is beyond the belt's {self.length:g} m")
+        return self
 
 
 class SceneryIO(IOModel):
@@ -1666,12 +1732,23 @@ LINK_TYPES = frozenset({"pipe", "valve_onoff", "valve_control", "pump"})
 #: Bulk types (PLAN 5.7a, ADR-0006): the solids network, which meets neither the flow network
 #: nor the parts world.
 BULK_TYPES = frozenset(
-    {"bin", "bulk_supply", "bulk_discharge", "rotary_airlock", "screw_conveyor", "slide_gate"}
+    {
+        "bin",
+        "bulk_supply",
+        "bulk_discharge",
+        "rotary_airlock",
+        "screw_conveyor",
+        "slide_gate",
+        "bucket_elevator",
+        "bulk_belt",
+    }  # fmt: skip
 )
-#: Bulk types that are links of the solids network (``from``/``to``); the screw carries.
-BULK_LINK_TYPES = frozenset({"rotary_airlock", "screw_conveyor", "slide_gate"})
+#: Bulk types that are links of the solids network (``from``/``to``); the carriers carry.
+BULK_LINK_TYPES = frozenset(
+    {"rotary_airlock", "screw_conveyor", "slide_gate", "bucket_elevator", "bulk_belt"}
+)
 #: Bulk links that carry for a travel time: another link may drop into their inlet.
-BULK_CARRIER_TYPES = frozenset({"screw_conveyor"})
+BULK_CARRIER_TYPES = frozenset({"screw_conveyor", "bucket_elevator", "bulk_belt"})
 
 
 Component = Annotated[
@@ -1709,6 +1786,8 @@ Component = Annotated[
     | RotaryAirlock
     | ScrewConveyor
     | SlideGate
+    | BucketElevator
+    | BulkBelt
     | Scenery,
     Field(discriminator="type"),
 ]
@@ -1751,6 +1830,8 @@ COMPONENT_MODELS: dict[str, type[ComponentBase]] = {
         RotaryAirlock,
         ScrewConveyor,
         SlideGate,
+        BucketElevator,
+        BulkBelt,
         Scenery,
     )
 }
@@ -1947,6 +2028,8 @@ SceneComponent = Annotated[
     | Annotated[RotaryAirlock, Tag("rotary_airlock")]
     | Annotated[ScrewConveyor, Tag("screw_conveyor")]
     | Annotated[SlideGate, Tag("slide_gate")]
+    | Annotated[BucketElevator, Tag("bucket_elevator")]
+    | Annotated[BulkBelt, Tag("bulk_belt")]
     | Annotated[Scenery, Tag("scenery")]
     | Annotated[CompositeInstance, Tag("composite")],
     Discriminator(_component_kind),

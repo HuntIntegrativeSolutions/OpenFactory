@@ -77,7 +77,8 @@ def test_a_new_component_of_every_type_loads(type_name, tmp_path):
     entry = next(i for i in palette(data, tmp_path) if i["type"] == type_name)
     if entry["needs"] and any(comp[f] == "" for f in entry["needs"]):
         assert type_name in {"pipe", "pump", "valve_control", "valve_onoff", "vfd_motor",
-                             "rotary_airlock", "screw_conveyor", "slide_gate"}  # fmt: skip
+                             "rotary_airlock", "screw_conveyor", "slide_gate", "bucket_elevator",
+                             "bulk_belt"}  # fmt: skip
         empty = "|".join(f for f in entry["needs"] if comp[f] == "")
         with pytest.raises(Exception, match=empty):
             loads(text, tmp_path)  # the preview's E100 names the field to fill in

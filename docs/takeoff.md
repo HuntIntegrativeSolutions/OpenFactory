@@ -75,8 +75,9 @@ The whole sample is `docs/samples/wash-skid/wash-skid.takeoff.yaml`.
 - **Rows.** `equipment`, `connections` and `io`, each with its own `row` id (`EQ-3`, `CN-3`,
   `IO-4`), never reused. An equipment row has the tag on the drawing, a built-in `type` (or
   `unknown`), an ISA-5.1 style `description` and the type's `params` as read. Its scene id is
-  the tag with `-` as `_` unless `id:` says otherwise. The bulk-solids types (PLAN 5.7a: `bin`,
-  `bulk_supply`, `bulk_discharge`, `rotary_airlock`, `screw_conveyor`, `slide_gate`) are not
+  the tag with `-` as `_` unless `id:` says otherwise. The bulk-solids types (PLAN 5.7a and
+  5.7b: `bin`, `bulk_supply`, `bulk_discharge`, `rotary_airlock`, `screw_conveyor`,
+  `slide_gate`, `bucket_elevator`, `bulk_belt`) are not
   takeoff types yet: `check` refuses them, and scaffold and layout do not place them. Write
   `unknown` for such an item and add it to the scene by hand.
 - **Where it was read.** `ref` lists every place the row appears: a sheet and its grid zone, or

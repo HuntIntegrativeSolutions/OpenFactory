@@ -81,6 +81,158 @@
           ]
         },
         {
+          "name": "OF_BucketElevator",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Motion": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Plugged": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Underspeed switch on the boot pulley: on at 80 % of rated speed or more",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Motion",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Motion}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Plug (choke) switch at its head",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Plugged",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Plugged}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_BulkBelt",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Motion": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Rate": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Underspeed switch on the tail pulley: on at 80 % of rated speed or more",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Motion",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Motion}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Belt scale: the rate it carries",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Rate",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Rate}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
           "name": "OF_RotaryAirlock",
           "parameters": {
             "InstanceName": {
@@ -299,7 +451,7 @@
       "tagType": "Folder",
       "tags": [
         {
-          "documentation": "Silo Fill Gate",
+          "documentation": "Intake Belt Feed Gate",
           "name": "SG_01",
           "parameters": {
             "InstanceName": {
@@ -321,6 +473,70 @@
           },
           "tagType": "UdtInstance",
           "typeId": "OF_SlideGate"
+        },
+        {
+          "documentation": "Silo Intake Belt Conveyor",
+          "name": "BB_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "BB_01"
+            },
+            "Tag_Motion": {
+              "dataType": "String",
+              "value": "BB_01_ZSS_DI"
+            },
+            "Tag_Rate": {
+              "dataType": "String",
+              "value": "BB_01_FT_AI"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "BB_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "BB_01_RUN_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 30.0,
+              "engLow": 0.0,
+              "engUnit": "kg/s",
+              "name": "Rate"
+            }
+          ],
+          "typeId": "OF_BulkBelt"
+        },
+        {
+          "documentation": "Silo Intake Bucket Elevator",
+          "name": "BE_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "BE_01"
+            },
+            "Tag_Motion": {
+              "dataType": "String",
+              "value": "BE_01_ZSS_DI"
+            },
+            "Tag_Plugged": {
+              "dataType": "String",
+              "value": "BE_01_PLUG_DI"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "BE_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "BE_01_RUN_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_BucketElevator"
         },
         {
           "documentation": "Flour Storage Silo",

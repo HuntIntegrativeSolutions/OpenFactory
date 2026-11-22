@@ -43,6 +43,8 @@ PREFIX: dict[str, str] = {
     "bulk_discharge": "BDIS",
     "bulk_supply": "BSUP",
     "box_emitter": "EMT",
+    "bucket_elevator": "BE",
+    "bulk_belt": "BB",
     "color_sensor": "CS",
     "counter_display": "CNT",
     "distance_sensor": "DS",
@@ -117,6 +119,15 @@ REFERENCES: dict[str, list[tuple[str, tuple[str, ...], str]]] = {
         ("to", ("bin", "bulk_discharge"), ""),
     ],  # fmt: skip
     "slide_gate": [("from", ("bin", "bulk_supply"), ""), ("to", ("bin", "bulk_discharge"), "")],
+    # 5.7b: an elevator or a bulk belt from what drops into it, to a bin or a discharge
+    "bucket_elevator": [
+        ("from", ("bulk_belt", "slide_gate", "bin", "bulk_supply"), ""),
+        ("to", ("bin", "bulk_discharge"), ""),
+    ],  # fmt: skip
+    "bulk_belt": [
+        ("from", ("slide_gate", "rotary_airlock", "bin", "bulk_supply"), ""),
+        ("to", ("bucket_elevator", "bin", "bulk_discharge"), ""),
+    ],  # fmt: skip
 }
 
 #: What a new one of these types needs before the scene loads, beyond fields to fill in.

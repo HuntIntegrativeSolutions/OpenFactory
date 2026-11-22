@@ -156,12 +156,18 @@ I/O kinds as in the component reference: DO and AO written by the PLC, DI and AI
 | `bin` | a silo or hopper: a cylinder or box over a cone or pyramid | `shape`, `diameter` or `length` and `width`, `height` (straight wall), `cone_height`, `outlet_diameter`, `material`, `initial_mass_kg`, `tare_kg`, `hi_level`, `lo_level` | `level` AI (m), `weight` AI (kg, from load cells), `hi_sw` DI, `lo_sw` DI | `inlet`, `outlet` |
 | `rotary_airlock` | a rotary valve under a bin's outlet | `capacity_kg_s`, `from`, `to` | `run` DO, `speed` AO, `running` DI, `plugged` DI | `inlet`, `outlet` |
 | `screw_conveyor` | a screw feeder or conveyor | `length`, `incline_deg`, `capacity_kg_s`, `travel_s`, `from`, `to` | `run` DO, `speed` AO, `running` DI, `motion` DI (zero-speed switch), `plugged` DI | `inlet`, `outlet` |
-| `bucket_elevator` | a bucket elevator | `height`, `capacity_kg_s`, `travel_s`, `from`, `to` | `run` DO, `running` DI, `motion` DI, `plugged` DI | `inlet`, `outlet` |
-| `bulk_belt` | a belt conveyor carrying bulk | `length`, `width`, `speed_mps`, `capacity_kg_s`, `from`, `to` | `run` DO, `speed` AO, `running` DI, `rate` AI (kg/s, a belt scale, optional) | `inlet`, `outlet` |
+| `bucket_elevator` | a bucket elevator | `height`, `capacity_kg_s`, `travel_s`, `width`, `from`, `to` | `run` DO, `running` DI, `motion` DI (an underspeed switch, on at 80 % of rated speed or more), `plugged` DI | `inlet`, `outlet` |
+| `bulk_belt` | a belt conveyor carrying bulk | `length`, `width`, `speed_mps`, `capacity_kg_s`, `scale_at`, `from`, `to` | `run` DO, `speed` AO, `running` DI, `motion` DI (underspeed, 80 %), `rate` AI (kg/s, a belt scale, optional) | `inlet`, `outlet` |
 | `slide_gate` | a gate under a bin's or supply's outlet: open or closed, a rated flow when open | `capacity_kg_s`, `travel_s`, `from`, `to` | `open` DO (held), `opened` DI, `closed` DI, `plugged` DI | `inlet`, `outlet` |
 
 A `bin`'s level and weight are its own AI ports (decision 18: no `transmitter` reads a bin in
-5.7a). The `bucket_elevator` and `bulk_belt` rows are 5.7b's. Every `plugged` port is optional;
+5.7a). The `bucket_elevator` and `bulk_belt` rows are 5.7b's, as built (2026-11-22): a belt's
+travel time is `length / speed_mps`, not a parameter; its belt scale reads the load per metre
+over a 1 m span at `scale_at` (unset: mid-belt) times the belt's speed, and there is no
+totaliser (the PLC integrates the rate); both have a `motion` underspeed switch (the belt's
+added beyond the proposal's row, so a slipping belt can be told from a running one). The
+`slipping` fault (decision 16) makes either carry at `factor` of its speed (default 0.5) while
+`running` stays true and the underspeed switch drops. Every `plugged` port is optional;
 it reads true while the link is blocked (decision 3), by a full outlet or a `plugged` fault.
 Each type, when built,
 has the usual Done-when (PLAN 5.7 to 5.11): a unit test, a docstring spec, a section in

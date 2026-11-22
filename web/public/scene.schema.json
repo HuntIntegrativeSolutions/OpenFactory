@@ -846,6 +846,450 @@
       "title": "BoxEmitterIO",
       "type": "object"
     },
+    "BucketElevator": {
+      "additionalProperties": false,
+      "description": "Origin: the centre of the boot, its inlet. A bucket elevator lifting ``height`` m to its\nhead, its outlet (PLAN 5.7b, ADR-0006): it carries for ``travel_s``.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: a bin or a bulk_supply.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end: a bin, a bulk_discharge, or a carrier (screw_conveyor, bucket_elevator, bulk_belt).",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "capacity_kg_s": {
+          "default": 2.0,
+          "description": "Rated flow at full speed, kg/s.",
+          "exclusiveMinimum": 0,
+          "title": "Capacity Kg S",
+          "type": "number"
+        },
+        "type": {
+          "const": "bucket_elevator",
+          "title": "Type",
+          "type": "string"
+        },
+        "height": {
+          "default": 10.0,
+          "description": "Boot to head, m.",
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "number"
+        },
+        "travel_s": {
+          "default": 5.0,
+          "description": "Boot to head at rated speed, s.",
+          "exclusiveMinimum": 0,
+          "title": "Travel S",
+          "type": "number"
+        },
+        "width": {
+          "default": 0.5,
+          "description": "Casing width, m (drawing only).",
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/BucketElevatorIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type",
+        "io"
+      ],
+      "title": "BucketElevator",
+      "type": "object"
+    },
+    "BucketElevatorIO": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DoTagSpec"
+            }
+          ],
+          "description": "Run command",
+          "title": "Run",
+          "x-io-kind": "DO"
+        },
+        "running": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Running feedback",
+          "title": "Running",
+          "x-io-kind": "DI"
+        },
+        "motion": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Underspeed switch on the boot pulley: on at 80 % of rated speed or more",
+          "title": "Motion",
+          "x-io-kind": "DI"
+        },
+        "plugged": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Plug (choke) switch at its head",
+          "title": "Plugged",
+          "x-io-kind": "DI"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "title": "BucketElevatorIO",
+      "type": "object"
+    },
+    "BulkBelt": {
+      "additionalProperties": false,
+      "description": "Origin: the centre of the tail, its inlet. A belt conveyor carrying bulk ``length`` m along\nlocal +x at ``speed_mps`` (PLAN 5.7b, ADR-0006): it carries for ``length / speed_mps``, and its\nbelt scale at ``scale_at`` reads the load there times the belt's speed.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: a bin or a bulk_supply.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end: a bin, a bulk_discharge, or a carrier (screw_conveyor, bucket_elevator, bulk_belt).",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "capacity_kg_s": {
+          "default": 2.0,
+          "description": "Rated flow at full speed, kg/s.",
+          "exclusiveMinimum": 0,
+          "title": "Capacity Kg S",
+          "type": "number"
+        },
+        "type": {
+          "const": "bulk_belt",
+          "title": "Type",
+          "type": "string"
+        },
+        "length": {
+          "default": 10.0,
+          "description": "Tail to head, m.",
+          "exclusiveMinimum": 0,
+          "title": "Length",
+          "type": "number"
+        },
+        "width": {
+          "default": 0.65,
+          "description": "Belt width, m (drawing only).",
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        },
+        "speed_mps": {
+          "default": 1.0,
+          "description": "Belt speed at 100 %, m/s.",
+          "exclusiveMinimum": 0,
+          "title": "Speed Mps",
+          "type": "number"
+        },
+        "scale_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The belt scale's distance from the tail, m. Unset: mid-belt.",
+          "title": "Scale At"
+        },
+        "io": {
+          "$ref": "#/$defs/BulkBeltIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type",
+        "io"
+      ],
+      "title": "BulkBelt",
+      "type": "object"
+    },
+    "BulkBeltIO": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DoTagSpec"
+            }
+          ],
+          "description": "Run command",
+          "title": "Run",
+          "x-io-kind": "DO"
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AoTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Speed command",
+          "title": "Speed",
+          "x-io-kind": "AO",
+          "x-range": [
+            0.0,
+            100.0
+          ],
+          "x-units": "%"
+        },
+        "running": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Running feedback",
+          "title": "Running",
+          "x-io-kind": "DI"
+        },
+        "motion": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Underspeed switch on the tail pulley: on at 80 % of rated speed or more",
+          "title": "Motion",
+          "x-io-kind": "DI"
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Belt scale: the rate it carries",
+          "title": "Rate",
+          "x-io-kind": "AI",
+          "x-range-from": "rate_span",
+          "x-units": "kg/s"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "title": "BulkBeltIO",
+      "type": "object"
+    },
     "BulkDischarge": {
       "additionalProperties": false,
       "description": "Origin: where it takes. Material leaving the drawing (PLAN 5.7a, ADR-0006): a mixer, a\nmill, a bagger off the drawing.",
@@ -1541,6 +1985,8 @@
               "belt_conveyor",
               "bin",
               "box_emitter",
+              "bucket_elevator",
+              "bulk_belt",
               "bulk_discharge",
               "bulk_supply",
               "color_sensor",
@@ -4941,7 +5387,7 @@
           "type": "string"
         },
         "to": {
-          "description": "Downstream end: a bin, a bulk_discharge or a screw_conveyor.",
+          "description": "Downstream end: a bin, a bulk_discharge, or a carrier (screw_conveyor, bucket_elevator, bulk_belt).",
           "maxLength": 80,
           "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
           "title": "To",
@@ -5319,7 +5765,7 @@
           "type": "string"
         },
         "to": {
-          "description": "Downstream end: a bin, a bulk_discharge or a screw_conveyor.",
+          "description": "Downstream end: a bin, a bulk_discharge, or a carrier (screw_conveyor, bucket_elevator, bulk_belt).",
           "maxLength": 80,
           "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
           "title": "To",
@@ -5691,7 +6137,7 @@
           "type": "string"
         },
         "to": {
-          "description": "Downstream end: a bin, a bulk_discharge or a screw_conveyor.",
+          "description": "Downstream end: a bin, a bulk_discharge, or a carrier (screw_conveyor, bucket_elevator, bulk_belt).",
           "maxLength": 80,
           "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
           "title": "To",
@@ -7581,6 +8027,12 @@
           },
           {
             "$ref": "#/$defs/SlideGate"
+          },
+          {
+            "$ref": "#/$defs/BucketElevator"
+          },
+          {
+            "$ref": "#/$defs/BulkBelt"
           },
           {
             "$ref": "#/$defs/Scenery"

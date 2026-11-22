@@ -367,6 +367,8 @@ CC-BY GLTF models replace primitives where it helps readability.
 | `rotary_airlock` | run, speed (opt) | running, plugged | Feeder link under a bin: `capacity_kg_s` × speed, the same tick; blocked by a full outlet; trip and plugged-chute faults. | 5 (5.7a) |
 | `screw_conveyor` | run, speed (opt) | running, motion, plugged | Carrying link: plug flow over `travel_s`, holds at most `capacity_kg_s` × `travel_s`; blocked, it keeps its load and takes nothing in. | 5 (5.7a) |
 | `slide_gate` | open | opened, closed, plugged | Feeder link under a bin or supply: opens over `travel_s`, `capacity_kg_s` × opening. | 5 (5.7a) |
+| `bucket_elevator` | run | running, motion, plugged | Carrying link lifting `height` m in `travel_s`; `motion` an underspeed switch (80 %); trip, plugged-head and slipping-belt faults. | 5 (5.7b) |
+| `bulk_belt` | run, speed (opt) | running, motion, rate (AI, kg/s) | Carrying link: plug flow over `length / speed_mps`; its belt scale reads the load at `scale_at` times belt speed; trip and slipping faults. | 5 (5.7b) |
 | `scenery` | — | — | A body only: a box of `size` in `color`, or a mesh; no I/O, no physics, parts pass through. The body of the `driven_item` and `variable_item` library composites. | 5 (5.2c) |
 
 #### Milestone 1 behavior as built
@@ -4514,7 +4516,7 @@ trusts it.
       present as before. Docs: `docs/review.md`, the design note §8.
 
 #### Phase C: equipment found in a plant (order set by 5.0)
-- [ ] 5.7 Bulk solids. ADR first: material as a mass flow, not as parts. Then hopper and silo
+- [x] 5.7 Bulk solids. ADR first: material as a mass flow, not as parts. Then hopper and silo
       (level, load cell), screw conveyor, bucket elevator, rotary airlock, a belt carrying bulk.
       *ADR written (2026-11-20), status proposed:* [ADR-0006](adr/ADR-0006-bulk-solids-mass-flow.md),
       bulk solids as a mass flow in a separate solids network (no heads; feeders in
@@ -4573,8 +4575,35 @@ trusts it.
         bulk types (W217). Batches now 250.08 kg, first at 36.9 s, then every 48.1 s. Run under
         OpenPLC v3 (`b5d4135`, native build): 60 s one batch of 250.28 kg; 300 s six batches of
         250.32 to 250.44 kg; all checks pass.
-  - [ ] 5.7b `bucket_elevator`, `bulk_belt` (with its `rate` belt scale) and the slipping-belt
+  - [x] 5.7b `bucket_elevator`, `bulk_belt` (with its `rate` belt scale) and the slipping-belt
         fault, to the same ADR.
+        *Done (2026-11-22, ruling 4):* `components/bucket_elevator.py` (a carrier lifting
+        `height` m in `travel_s`; `motion` an underspeed switch, on at 80 % of rated speed;
+        `plugged` a choke switch at the head; faults trip, plugged, slipping) and
+        `components/bulk_belt.py` (a carrier of `length / speed_mps` travel; its `rate` belt
+        scale the load per metre over a 1 m span at `scale_at` times belt speed, kg/s, no
+        totaliser; an added `motion` underspeed switch; faults trip, slipping, drift). The
+        `slipping` fault (`factor`, default 0.5) carries at that fraction of speed with
+        `running` true. Schema, exported JSON Schema, `docs/components.md`, §5's table, the
+        ADR's table as built, lint (E105 to E109 and W218 cover them), bodies for W217, viewer
+        builders (an elevator's casing with its load up the leg, a belt's ridge and its weigh
+        idler; slipping in alarm yellow; `bulk.test.ts`), `describe()`. The scene
+        `silo-batch-weigh` gains an intake line (chosen over a new scene: the bulk checks fail a
+        do-nothing program only through `batch_within`, which this scene already has): a feed
+        gate onto an 8 m belt with a scale and an 8 m elevator to the silo, started downstream
+        first and stopped upstream first with an allowance for what is on them. The silo starts
+        at 1,200 kg, so a program that never feeds it fails `never_empty` (212.4 s) and one
+        with no allowance fails `never_full` (272.4 s) at 300 s; both pass at 60 s. Lockfiles
+        appended to, nothing moved. 60 s: 1 batch of 250.08 kg; 300 s: 6 batches of 250.08 kg,
+        the silo 1,077.9 to 5,854.9 kg; no link blocked on any tick. Under OpenPLC v3
+        (`b5d4135`, native build, 100 ms polling): 60 s one batch of 250.40 kg; 300 s six of
+        250.24 to 250.40 kg, the silo 1,075.9 to 5,857.1 kg. Mass balance over 300 s: the unit
+        line 9.0e-12 kg of 830 kg, the scene 1.0e-9 kg of 8,747 kg (1.1e-13). Tick time on the
+        scene (stand-in scan and step, 60 s three times): 287 µs with the network stepped, 228
+        µs without. A carrier's ring costs 2.7 µs a tick at 250 slots and 3.0 µs at 1,500, so it
+        stays a list. Tests (`tests/unit/test_bulk_carriers.py`, `test_bulk_scenes.py`) were
+        written first and failed first, at load (the types did not exist); the viewer tests were
+        written after the builders.
   - [ ] 5.7c Later (ruling 2): bulk into a liquid tank, a powder dosed into a mix tank as an
         ingredient by mass. Not started before the owner orders it.
   - [ ] 5.7d Later (ruling 4): bagging and any bulk-to-parts type (a bag filler making cartons).

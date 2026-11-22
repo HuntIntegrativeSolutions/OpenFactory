@@ -289,3 +289,116 @@ export const slideGate: Builder = (g) => {
     },
   };
 };
+
+/**
+ * Bucket elevator (PLAN 5.7b): origin at the centre of the boot, its inlet. A casing `height` m
+ * tall with a boot and a head, the up-leg's load as stacked segments (one per slot group, each
+ * as deep as its fill), and a motor at the head: green while it runs, alarm yellow while it
+ * runs slipping (its speed switch would drop).
+ */
+export const bucketElevator: Builder = (g) => {
+  const group = new THREE.Group();
+  group.name = g.id;
+  chutes(group, g);
+  const height = num(g, "height", 10);
+  const w = num(g, "width", 0.5);
+  const body = placed(g);
+  const casing = new THREE.Mesh(new THREE.BoxGeometry(w, height + 0.3, w), shellMaterial());
+  casing.position.y = (height - 0.3) / 2;
+  casing.name = "casing";
+  const head = box([w * 1.6, 0.5, w], NEUTRAL.frame, [w * 0.3, height + 0.25, 0]);
+  const boot = box([w * 1.2, 0.4, w * 1.1], NEUTRAL.frame, [0, -0.1, 0]);
+  const motor = asStatus(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 20), new THREE.MeshStandardMaterial({ color: ISA101.stopped, roughness: 0.5, metalness: 0.3 })));
+  motor.rotation.x = Math.PI / 2;
+  motor.position.set(0, height + 0.25, w / 2 + 0.15);
+  motor.name = "motor";
+  body.add(casing, head, boot, motor);
+  const segments = 16;
+  const fillMat = new THREE.MeshStandardMaterial({ color: MATERIAL, roughness: 0.9, metalness: 0 });
+  const leg: THREE.Mesh[] = [];
+  for (let i = 0; i < segments; i++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(1, (height / segments) * 0.9, w * 0.6), fillMat);
+    seg.position.y = (i + 0.5) * (height / segments);
+    seg.visible = false;
+    seg.name = "load";
+    leg.push(seg);
+    body.add(seg);
+  }
+  const lamp = plugLamp(new THREE.Vector3(-w * 0.5, height + 0.6, 0));
+  body.add(lamp);
+  group.add(body);
+  return {
+    id: g.id,
+    type: g.type,
+    object: group,
+    labelAnchor: new THREE.Vector3(g.position[0], g.position[1] + height + 0.8, g.position[2]),
+    pickable: [casing],
+    update(state) {
+      setColor(motor, state.slipping ? ISA101.alarmMedium : state.running ? ISA101.running : ISA101.stopped);
+      const load = Array.isArray(state.load) ? (state.load as number[]) : [];
+      leg.forEach((seg, i) => {
+        const fill = Math.min(Math.max(Number(load[i] ?? 0), 0), 1);
+        seg.visible = fill > 1e-3;
+        seg.scale.x = Math.max(fill * w * 0.45, 1e-4);
+        seg.position.x = -w / 2 + (fill * w * 0.45) / 2 + 0.02;
+      });
+      setColor(lamp, state.plugged ? ISA101.alarmMedium : ISA101.stopped);
+    },
+  };
+};
+
+/**
+ * Bulk belt (PLAN 5.7b): origin at the centre of the tail at the belt's top surface, running
+ * `length` along local +x. A troughed belt on a frame, the load as a ridge along it (one segment
+ * per slot group), the belt scale's weigh idler as a marker under the belt at `scale_at`, and a
+ * drive at the head: green while it runs, alarm yellow while it slips.
+ */
+export const bulkBelt: Builder = (g) => {
+  const group = new THREE.Group();
+  group.name = g.id;
+  chutes(group, g);
+  const length = num(g, "length", 10);
+  const width = num(g, "width", 0.65);
+  const body = placed(g);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(length, 0.03, width), new THREE.MeshStandardMaterial({ color: NEUTRAL.slat, roughness: 0.9 }));
+  belt.position.set(length / 2, -0.015, 0);
+  belt.name = "belt";
+  const frame = box([length, 0.07, width + 0.06], NEUTRAL.frame, [length / 2, -0.065, 0]);
+  const drive = asStatus(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 20), new THREE.MeshStandardMaterial({ color: ISA101.stopped, roughness: 0.5, metalness: 0.3 })));
+  drive.rotation.x = Math.PI / 2;
+  drive.position.set(length, -0.1, width / 2 + 0.2);
+  drive.name = "drive";
+  const scale = box([0.12, 0.06, width + 0.1], NEUTRAL.structure, [num(g, "scale_at", length / 2), -0.13, 0]);
+  scale.name = "scale";
+  body.add(belt, frame, drive, scale);
+  const segments = 16;
+  const fillMat = new THREE.MeshStandardMaterial({ color: MATERIAL, roughness: 0.9, metalness: 0 });
+  const ridge: THREE.Mesh[] = [];
+  for (let i = 0; i < segments; i++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry((length / segments) * 0.96, 1, width * 0.6), fillMat);
+    seg.position.x = (i + 0.5) * (length / segments);
+    seg.visible = false;
+    seg.name = "load";
+    ridge.push(seg);
+    body.add(seg);
+  }
+  group.add(body);
+  return {
+    id: g.id,
+    type: g.type,
+    object: group,
+    labelAnchor: new THREE.Vector3(g.position[0], g.position[1] + 0.5, g.position[2]),
+    pickable: [belt],
+    update(state) {
+      setColor(drive, state.slipping ? ISA101.alarmMedium : state.running ? ISA101.running : ISA101.stopped);
+      const load = Array.isArray(state.load) ? (state.load as number[]) : [];
+      ridge.forEach((seg, i) => {
+        const fill = Math.min(Math.max(Number(load[i] ?? 0), 0), 1);
+        seg.visible = fill > 1e-3;
+        const h = Math.max(fill * 0.12, 1e-4);
+        seg.scale.y = h;
+        seg.position.y = h / 2;
+      });
+    },
+  };
+};

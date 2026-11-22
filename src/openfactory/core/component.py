@@ -50,6 +50,9 @@ injecting replaces the current one. The kinds (:data:`FAULT_KINDS`) and their pa
   outlet is plugged, so the link is blocked and its ``plugged`` switch reads true; a bulk
   feeder's motor trips, so it stops and its ``running`` feedback goes false while ``run`` is on.
   The types apply them.
+- ``slipping`` (PLAN 5.7b, ADR-0006 decision 16): an elevator's or a bulk belt's belt slips on its
+  drive pulley, so it carries at ``factor`` of its speed (default 0.5) while ``running`` stays
+  true; its underspeed switch drops below 80 %. The types apply it.
 
 Faults on DI/AI outputs are applied in :meth:`Component.write`, before the raw value is kept;
 ``jammed`` and ``slow`` reach the type's motion through :attr:`Component.speed_factor`. The fault's
@@ -77,7 +80,7 @@ from openfactory.core.world import World
 
 FAULT_KINDS = (
     "stuck_on", "stuck_off", "jammed", "slow", "misaligned", "noisy", "drift", "signal_fail",
-    "bridge", "plugged", "trip",
+    "bridge", "plugged", "trip", "slipping",
 )  # fmt: skip
 #: Parameters each fault kind accepts, with their defaults.
 FAULT_PARAMS: dict[str, dict[str, Any]] = {
@@ -92,6 +95,7 @@ FAULT_PARAMS: dict[str, dict[str, Any]] = {
     "bridge": {},
     "plugged": {},
     "trip": {},
+    "slipping": {"factor": 0.5},
 }
 
 
@@ -271,9 +275,9 @@ class Component(ABC):
                     f"{self.id}: {kind} needs a DI port ({', '.join(di_ports) or 'none'}), "
                     f"not {port!r}"
                 )
-        elif kind == "slow" and not 0 < float(values["factor"]) < 1:
+        elif kind in ("slow", "slipping") and not 0 < float(values["factor"]) < 1:
             raise ValueError(
-                f"{self.id}: slow factor must be between 0 and 1, not {values['factor']}"
+                f"{self.id}: {kind} factor must be between 0 and 1, not {values['factor']}"
             )
         elif kind == "noisy" and (float(values["rate"]) <= 0 or float(values["duration_s"]) <= 0):
             raise ValueError(f"{self.id}: noisy rate and duration_s must be positive")

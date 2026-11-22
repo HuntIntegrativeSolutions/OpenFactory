@@ -49,3 +49,44 @@ def test_no_plug_switch_is_ever_true_in_normal_running(path: Path):
                 count[lid] = count.get(lid, 0) + 1
     report = {lid: f"blocked on {count[lid]} ticks, first at {first[lid]:.2f} s" for lid in first}
     assert report == {}
+
+
+# -- the intake line teaches something only if a wrong program fails (PLAN 5.7b) ---------------
+
+
+def graded(path: Path, script: Path, seconds: float) -> dict[str, bool]:
+    from openfactory.checks import evaluate
+
+    scene = parse_scene(path.read_text(encoding="utf-8"), path.parent)
+    loaded = build(scene)
+    plc = ScriptPlc(script, loaded.io)
+    for _ in range(round(seconds / DT)):
+        plc.scan(loaded.time)
+        loaded.step(DT)
+    return {r.name.split(":")[0]: r.passed for r in evaluate(scene.checks, loaded)}
+
+
+def variant(tmp_path: Path, old: str, new: str) -> Path:
+    src = (REPO / "examples" / "pyplc" / "silo-batch-weigh.py").read_text(encoding="utf-8")
+    assert src.count(old) == 1, old
+    out = tmp_path / "variant.py"
+    out.write_text(src.replace(old, new), encoding="utf-8")
+    return out
+
+
+SCENE = REPO / "scenes" / "silo-batch-weigh.yaml"
+
+
+def test_a_program_that_never_runs_the_intake_empties_the_silo(tmp_path):
+    gate = 'io["SG_01_OPEN_DO"] = '
+    script = variant(tmp_path, gate + "intake", gate + "False and intake")
+    assert graded(SCENE, script, 300.0)["never_empty SILO_01"] is False
+
+
+def test_a_program_that_stops_the_intake_with_no_preact_overfills_the_silo(tmp_path):
+    script = variant(tmp_path, "INTAKE_PREACT_KG = 330.0", "INTAKE_PREACT_KG = 0.0")
+    assert graded(SCENE, script, 300.0)["never_full SILO_01"] is False
+
+
+def test_the_stand_in_passes_every_check_at_300_s():
+    assert all(graded(SCENE, REPO / "examples" / "pyplc" / "silo-batch-weigh.py", 300.0).values())
