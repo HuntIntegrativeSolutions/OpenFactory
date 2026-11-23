@@ -271,3 +271,25 @@ def test_each_side_drops_its_design_drop_at_its_design_flow() -> None:
     r = design_resistance(3.0, 30.0)  # 3 m³/h at 30 kPa
     side = Resistance("S", "A", "B", r=r)
     assert side.loss(3.0 / 3600) == pytest.approx(0.3 * BAR_HEAD, rel=1e-12)
+
+
+def test_ingredient_fractions_close_a_loop_with_no_tank_exactly():
+    """PLAN 5.8b: fractions are solved as temperatures are, so a recirculation with no tank in
+    it, fed from outside, mixes exactly (the passes before 5.8b only approached it)."""
+    from openfactory.core.flownet import FixedHead, Junction, Resistance, mix_scalars
+
+    a = FixedHead("SUP_A", 0.0, fractions={"syrup": 1.0})
+    j1, j2 = Junction("J_1", 0.0), Junction("J_2", 0.0)
+    feed = Resistance("FEED", "SUP_A", "J_1", flow=1.0)
+    loop = Resistance("LOOP", "J_1", "J_2", flow=3.0)
+    back = Resistance("BACK", "J_2", "J_1", flow=2.0)
+    out = Resistance("OUT", "J_2", "DR", flow=1.0)
+    drain = FixedHead("DR", 0.0)
+    for lk, s, e in ((feed, a, j1), (loop, j1, j2), (back, j2, j1), (out, j2, drain)):
+        lk.start, lk.end = (s, None), (e, None)
+    j1.fractions = {"syrup": 0.0}
+    j2.fractions = {"syrup": 0.0}
+    weights = {id(lk): abs(lk.flow) for lk in (feed, loop, back, out)}
+    got = mix_scalars([j1, j2], [feed, loop, back, out], weights, lambda n: n.fractions)
+    assert got[id(j1)] == {"syrup": 1.0}
+    assert got[id(j2)] == {"syrup": 1.0}

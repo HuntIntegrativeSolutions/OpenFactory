@@ -895,33 +895,11 @@ class Network:
         return {id(lk): source(lk).temperature for lk in self.links if lk.flow != 0.0}
 
     def _mix(self) -> dict[int, dict[str, float]]:
-        """Ingredient fractions of what each junction passes on: the flow-weighted mix of what
-        enters it (a few passes, in order, for junctions fed by junctions). Temperatures are
-        :meth:`solve_temperatures`'s."""
-        out: dict[int, dict[str, float]] = {id(j): dict(j.fractions) for j in self.junctions}
-
-        def source(end: tuple[Node, str | None]) -> dict[str, float]:
-            node = end[0]
-            if isinstance(node, Junction):
-                return out[id(node)]
-            return node.fractions
-
-        links = self.links
-        for _ in range(len(self.junctions) + 1):
-            for j in self.junctions:
-                q_sum, frac = 0.0, {}  # type: ignore[var-annotated]
-                for lk in links:
-                    if lk.end[0] is j and lk.flow > 0:  # type: ignore[index]
-                        q, fr = lk.flow, source(lk.start)  # type: ignore[arg-type]
-                    elif lk.start[0] is j and lk.flow < 0:  # type: ignore[index]
-                        q, fr = -lk.flow, source(lk.end)  # type: ignore[arg-type]
-                    else:
-                        continue
-                    q_sum += q
-                    for name, x in fr.items():
-                        frac[name] = frac.get(name, 0.0) + q * x
-                if q_sum > 0:
-                    out[id(j)] = {k: v / q_sum for k, v in frac.items()}
+        """Ingredient fractions of what each junction passes on (PLAN 5.8b: in the solve, as
+        temperatures are): the flow-weighted mean of what enters it, a passive scalar that every
+        link passes on unchanged. See :func:`mix_scalars`."""
+        weights = {id(lk): abs(lk.flow) for lk in self.links if lk.flow != 0.0}
+        out = mix_scalars(self.junctions, self.links, weights, lambda n: n.fractions)
         for j in self.junctions:
             j.fractions = out[id(j)]
         return out
@@ -1018,6 +996,81 @@ class Network:
 
     def total_volume(self) -> float:
         return sum(t.volume for t in self.tanks)
+
+
+def mix_scalars(
+    junctions: Sequence[Junction],
+    links: Sequence[Link],
+    weights: dict[int, float],
+    read: Any,
+) -> dict[int, dict[str, float]]:
+    """Passive scalars (ingredient fractions, a humidity ratio) at every junction for the current
+    flows (PLAN 5.8b, ADR-0007 decisions 1 and 4): each junction that flow enters is the
+    ``weights``-weighted mean of what its feeds carry, a feed carrying its inlet node's values
+    (``read(node)``, a dict) unchanged. Taken as the temperatures are: strongly connected parts
+    in flow order; a part of one junction summed in scene order (link by link, then name by
+    name, exactly as the mixing passes before 5.8b summed it, so the bits are the same); a loop
+    fed from outside by dense elimination, name by name; a loop only itself feeds, and a
+    junction no flow enters, keeps what it had. Returns each junction's values by ``id``."""
+    feeds: dict[int, list[Link]] = {id(j): [] for j in junctions}
+    for lk in links:
+        if lk.flow == 0.0:
+            continue
+        out = lk.end[0] if lk.flow > 0 else lk.start[0]  # type: ignore[index]
+        if id(out) in feeds:
+            feeds[id(out)].append(lk)
+
+    def inlet(lk: Link) -> Node:
+        return lk.start[0] if lk.flow > 0 else lk.end[0]  # type: ignore[index]
+
+    by_key = {id(j): j for j in junctions if feeds[id(j)]}
+    solved: dict[int, dict[str, float]] = {}
+
+    def value(node: Any) -> dict[str, float]:
+        return solved.get(id(node), read(node))  # type: ignore[no-any-return]
+
+    edges = {k: [id(inlet(lk)) for lk in feeds[k] if id(inlet(lk)) in by_key] for k in by_key}
+    for part in _strong_parts(list(by_key), edges):
+        if len(part) == 1 and part[0] not in edges[part[0]]:
+            key = part[0]
+            q_sum, mixed = 0.0, {}  # type: ignore[var-annotated]
+            for lk in feeds[key]:
+                q = weights[id(lk)]
+                q_sum += q
+                for name, x in value(inlet(lk)).items():
+                    mixed[name] = mixed.get(name, 0.0) + q * x
+            if q_sum > 0:
+                solved[key] = {k: v / q_sum for k, v in mixed.items()}
+            else:
+                solved[key] = read(by_key[key])
+            continue
+        inside = {k: i for i, k in enumerate(part)}
+        outside = [lk for k in part for lk in feeds[k] if id(inlet(lk)) not in inside]
+        if not outside:  # a loop only itself feeds: it keeps what it had
+            for k in part:
+                solved[k] = read(by_key[k])
+            continue
+        names: dict[str, None] = {}
+        for lk in outside:
+            names.update(dict.fromkeys(value(inlet(lk))))
+        result: dict[int, dict[str, float]] = {k: {} for k in part}
+        for name in names:
+            n = len(part)
+            a = [[0.0] * n for _ in range(n)]
+            b = [0.0] * n
+            for k, i in inside.items():
+                for lk in feeds[k]:
+                    w = weights[id(lk)]
+                    a[i][i] += w
+                    src = inlet(lk)
+                    if id(src) in inside:
+                        a[i][inside[id(src)]] -= w
+                    else:
+                        b[i] += w * value(src).get(name, 0.0)
+            for k, x in zip(part, _solve_dense(a, b), strict=True):
+                result[k][name] = x
+        solved.update(result)
+    return {id(j): solved.get(id(j), read(j)) for j in junctions}
 
 
 def _strong_parts(keys: list[int], edges: dict[int, list[int]]) -> list[list[int]]:
