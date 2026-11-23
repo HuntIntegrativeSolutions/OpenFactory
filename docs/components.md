@@ -917,7 +917,7 @@ An open element (`stuck_off`) adds no heat whatever the command; `drift` and `no
 
 Origin: the centre of the frame's foot. A heat exchanger between two streams (PLAN 5.8a,
 ADR-0007 decision 8): liquid to liquid (a plate exchanger), or, with a side in the
-[air network](#air) (PLAN 5.8b), liquid to air (a coil in a duct) or air to air (a recuperator).
+air network (PLAN 5.8b), liquid to air (a coil in a duct) or air to air (a recuperator).
 A side is in the air network when an end names an air item; its `C` is `ṁ·(cp_a + w·cp_v)` and
 it drops `design_drop_pa` (default 150) at `design_flow_m3h` of standard air. It has two sides, `hot` and `cold`, each a link of the flow network
 with its own `from` and `to`: a tank's nozzle, a supply, drain or junction, or another link that
@@ -958,7 +958,7 @@ Origin: where it is drawn. A generic 4-20 mA-style transmitter of one process va
 names a tank's `level` (m), `temperature` (°C) or `fraction.<ingredient>` (%), a link's `flow`
 (m³/h, positive from its `from` to its `to`: a pipe, valve or pump), a junction's or consumer
 drain's `pressure` (bar, gauge; an open drain is always at 0), or a heat exchanger side's outlet
-`temperature` or `flow` (`HX_01.cold.temperature`). On the [air network](#air): a duct's,
+`temperature` or `flow` (`HX_01.cold.temperature`). On the air network (PLAN 5.8b): a duct's,
 damper's, fan's or air junction's `temperature`, `pressure` (Pa, gauge; a link's at its `to`
 end), `flow` (m³/h at actual conditions) or `humidity` (%RH), and an air side's temperature, flow
 or humidity. `pv` reads it over `range` in
