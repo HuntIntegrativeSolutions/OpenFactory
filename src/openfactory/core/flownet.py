@@ -1122,17 +1122,21 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
     air network's humidity is solved first (:meth:`AirNetwork.mix_humidity`), since its
     capacity rates ``ṁ·(cp_a + w·cp_v)`` weigh its mixing; liquid weighs by volume flow.
     Returns the temperature each flowing link delivers at its outlet, by ``id(link)``."""
-    for net in nets:
-        if isinstance(net, AirNetwork):
-            net.mix_humidity()
-    junctions = [j for net in nets for j in net.junctions]
-    links = [lk for net in nets for lk in net.links]
-    exchangers: list[HeatExchanger] = []
-    for net in nets:
-        for ex in net.exchangers:
-            if ex not in exchangers:
-                exchangers.append(ex)
-    ambient = {id(lk): _Ambient(net.ambient) for net in nets for lk in net.links if _lossy(lk)}
+    airs = [net for net in nets if isinstance(net, AirNetwork)]
+    for net in airs:
+        net.mix_humidity()
+    if len(nets) == 1:  # the usual case: one network, its own lists
+        junctions, links, exchangers = nets[0].junctions, nets[0].links, nets[0].exchangers
+    else:
+        junctions = [j for net in nets for j in net.junctions]
+        links = [lk for net in nets for lk in net.links]
+        exchangers = []
+        for net in nets:
+            for ex in net.exchangers:
+                if ex not in exchangers:
+                    exchangers.append(ex)
+    lossy = [lk for net in airs for lk in net.links if _lossy(lk)]  # only air links lose heat
+    ambient = {id(lk): _Ambient(net.ambient) for net in airs for lk in net.links if _lossy(lk)}
     feeds: dict[int, list[Link]] = {id(j): [] for j in junctions}
     for lk in links:
         if lk.flow == 0.0:
@@ -1146,10 +1150,12 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
 
     def source(lk: Link) -> Any:
         """What a flowing link delivers: its own outlet (a side, a lossy duct) or its inlet's."""
-        return lk if isinstance(lk, HeatExchangerSide) or _lossy(lk) else inlet(lk)
+        if isinstance(lk, HeatExchangerSide) or id(lk) in ambient:
+            return lk
+        return lk.start[0] if lk.flow > 0 else lk.end[0]  # type: ignore[index]
 
     def weight(lk: Link) -> float:
-        if getattr(lk, "fluid", "liquid") == "air":
+        if airs and getattr(lk, "fluid", "liquid") == "air":
             return abs(lk.flow) * air_cp(lk.humidity)  # type: ignore[attr-defined]
         return abs(lk.flow)
 
@@ -1169,8 +1175,8 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
             terms[id(side)] = [(1.0 - x, inlet(side))]
             if x > 0.0:
                 terms[id(side)].append((x, inlet(other)))
-    for lk in links:
-        if _lossy(lk) and lk.flow != 0.0:
+    for lk in lossy:
+        if lk.flow != 0.0:
             x = 1.0 - math.exp(-lk.ua / capacity_rate(lk))  # type: ignore[attr-defined]
             unknowns[id(lk)] = lk
             terms[id(lk)] = [(1.0 - x, inlet(lk)), (x, ambient[id(lk)])]
@@ -1227,9 +1233,10 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
             t_in = inlet(ex.hot).temperature
             ex.duty_w = capacity_rate(ex.hot) * (t_in - ex.hot.temperature)
     delivered = {id(lk): source(lk).temperature for lk in links if lk.flow != 0.0}
-    for lk in links:  # an air link carries what it delivers (transmitters read it)
-        if lk.flow != 0.0 and isinstance(lk, AirResistance | Fan):
-            lk.temperature = delivered[id(lk)]
+    for net in airs:  # an air link carries what it delivers (transmitters read it)
+        for lk in net.links:
+            if lk.flow != 0.0 and not isinstance(lk, HeatExchangerSide):
+                lk.temperature = delivered[id(lk)]  # type: ignore[attr-defined]
     return delivered
 
 
@@ -1335,13 +1342,17 @@ def mix_scalars(
         return lk.start[0] if lk.flow > 0 else lk.end[0]  # type: ignore[index]
 
     by_key = {id(j): j for j in junctions if feeds[id(j)]}
+    if not by_key:  # nothing flows into any junction: each keeps what it had
+        return {id(j): read(j) for j in junctions}
     solved: dict[int, dict[str, float]] = {}
 
     def value(node: Any) -> dict[str, float]:
         return solved.get(id(node), read(node))  # type: ignore[no-any-return]
 
     edges = {k: [id(inlet(lk)) for lk in feeds[k] if id(inlet(lk)) in by_key] for k in by_key}
-    for part in _strong_parts(list(by_key), edges):
+    # no junction fed by another (the common case): each is its own part, in any order
+    parts = [[k] for k in by_key] if not any(edges.values()) else _strong_parts(list(by_key), edges)
+    for part in parts:
         if len(part) == 1 and part[0] not in edges[part[0]]:
             key = part[0]
             q_sum, mixed = 0.0, {}  # type: ignore[var-annotated]
