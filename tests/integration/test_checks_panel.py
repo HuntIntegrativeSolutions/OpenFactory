@@ -150,8 +150,11 @@ def test_a_settled_failure_shows_at_once(tmp_path):
         assert (tall["state"], tall["label"], tall["color"]) == ("failed", "FAIL", ALARM_RED)
         assert now["none_lost"]["state"] == "pending"  # undecided until it is graded
         assert graded is False
-        failed = sum(r["state"] == "failed" for r in listed)
-        assert failed >= 1 and f"{failed} failed" in header_text, (failed, header_text)
+        # exactly one: under this program no other check can fail in the whole run (the
+        # headless `openfactory test` of it fails only parts_reached REM_02), so no poll can
+        # show two
+        assert sum(r["state"] == "failed" for r in listed) == 1, listed
+        assert "1 failed" in header_text, header_text
         header = page.locator("#checks-panel-header")
         page.screenshot(path=str(out / "checks-4.1i-failed.png"))
         header.click()  # folds the list: the header is all a trainee can press
