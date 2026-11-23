@@ -228,6 +228,11 @@ def _named_ends(cfg: Any) -> set[str]:
         value = getattr(cfg, key, None)
         if isinstance(value, str) and value:
             out.add(value.partition(".")[0])
+    for role in ("hot", "cold"):  # a heat exchanger's sides (PLAN 5.8a)
+        side = getattr(cfg, role, None)
+        for value in (getattr(side, "from_", None), getattr(side, "to", None)):
+            if isinstance(value, str) and value:
+                out.add(value.partition(".")[0])
     return out
 
 

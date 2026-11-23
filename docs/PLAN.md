@@ -369,6 +369,7 @@ CC-BY GLTF models replace primitives where it helps readability.
 | `slide_gate` | open | opened, closed, plugged | Feeder link under a bin or supply: opens over `travel_s`, `capacity_kg_s` × opening. | 5 (5.7a) |
 | `bucket_elevator` | run | running, motion, plugged | Carrying link lifting `height` m in `travel_s`; `motion` an underspeed switch (80 %); trip, plugged-head and slipping-belt faults. | 5 (5.7b) |
 | `bulk_belt` | run, speed (opt) | running, motion, rate (AI, kg/s) | Carrying link: plug flow over `length / speed_mps`; its belt scale reads the load at `scale_at` times belt speed; trip and slipping faults. | 5 (5.7b) |
+| `heat_exchanger` | — | — | Two links of the flow network, `hot` and `cold`, with their own ends: heat and no liquid passes, by effectiveness-NTU at a fixed UA (`counterflow` or `parallel`); each side a resistance from its design point; outlets solved with the network's temperatures (ADR-0007); `fouled` fault; transmitters read `HX.hot.temperature`. | 5 (5.8a) |
 | `scenery` | — | — | A body only: a box of `size` in `color`, or a mesh; no I/O, no physics, parts pass through. The body of the `driven_item` and `variable_item` library composites. | 5 (5.2c) |
 
 #### Milestone 1 behavior as built
@@ -4630,7 +4631,7 @@ trusts it.
       rule and start at ambient (decision 1), the dryer zone's implicit update (decision 10),
       one scene-level `ambient_c` (decision 18) and a lint warning on a burner's rise above
       500 K (decision 9). Built in three parts (ruling 4), each with the usual Done-when below.
-  - [ ] 5.8a Temperature through the links, and the liquid-to-liquid `heat_exchanger`
+  - [x] 5.8a Temperature through the links, and the liquid-to-liquid `heat_exchanger`
         (decisions 1, 8, 14 and 18). Done when:
         - the energy solve in `core/flownet.py` finds link outlet and junction temperatures in
           one elimination, with the no-flow rule, and junctions start at the scene's
@@ -4652,6 +4653,53 @@ trusts it.
         - the takeoff, scaffold, layout and authoring guide learn `heat_exchanger`;
         - tick time is measured on the new scene and on `tank-level-pid`, before and after the
           solve.
+        *Done (2026-11-22, third set):*
+        - The energy solve is `Network.solve_temperatures` in `core/flownet.py`: Tarjan's strongly
+          connected parts in flow order; a part of one unknown is summed as the old mixing
+          summed it, and a loop goes to dense elimination. A loop that only itself feeds keeps
+          its temperatures.
+        - Energy is counted at every tank, supply, drain and demand, and balances every tick to
+          rounding.
+        - Scene-level `ambient_c` (default 20) is added; a heater's own `ambient_c` must agree
+          with it.
+        - With the solve wired in, every shipped scene recorded the same bytes at 60 s. Adding
+          `ambient_c` puts one key in each recording's header (the parsed scene), so the kits
+          were rebuilt. Their frames are identical: the header differs and the run is the same,
+          which is not a renewal under §9 rule 13.
+        - `components/heat_exchanger.py`: sides `HX.hot` and `HX.cold`, each a resistance from
+          `design_flow_m3h` and `design_drop_kpa`; `ua_w_per_k`; `counterflow` or `parallel`
+          (a reversed side swaps them); the `fouled` fault (`factor`).
+        - Transmitters read a side's `temperature` or `flow`. Schema, JSON Schema,
+          `docs/components.md`, §5, templates, references, lint's ends and W217 body,
+          `describe()`.
+        - The viewer draws a frame, a plate pack, guide bars, four connection stubs and each
+          side's run in and out, with fouled plates in alarm yellow (`heat.test.ts`). Its
+          screenshot was looked at.
+        - The scene `hx-temperature-loop` has a stand-in, an OpenPLC program, lockfiles, a guide
+          and a kit, and passes 6 of 6 checks at 60 s and at 300 s. Under the stand-in the outlet
+          is within 0.5 °C of 40 °C at 40.5 s; the buffer tank holds 39.60 to 40.00 °C.
+        - A do-nothing program fails `max_starts` and `temperature_within TK_02` (31.48 °C) at
+          300 s.
+        - Under OpenPLC v3 (`b5d4135`, native build in a scratch copy, 100 ms polling), the
+          program passes 6 of 6 at 60 s and at 300 s, with the buffer tank at 39.60 to 40.00 °C
+          and 39.71 to 40.00 °C.
+        - The takeoff names a side as a line end, with one row in and one out of each; scaffold
+          joins a side directly, with no pipe; layout stands the exchanger on the process line;
+          the authoring guide has "Heat exchangers" (UA from duty and LMTD).
+        - Tests:
+          - `test_flownet_energy.py`, `test_heat_exchanger.py` (its three ambient tests were
+            written after the ambient code and passed at once), `test_takeoff_hx.py` and
+            `heat.test.ts` were written first and failed first.
+          - The authoring guide's two tests failed first.
+          - Registering the type in templates and in the transmitter's error text came after
+            the code.
+        - Tick time (stand-in scan and step, mean over 60 s, three runs interleaved on a loaded
+          machine, load about 4):
+          - `tank-level-pid` before the solve (a worktree of `7ffe98c`): 363, 325 and 337 µs.
+          - `tank-level-pid` after: 383, 400 and 244 µs, of which `solve_temperatures` took
+            24 to 39 µs. The difference is inside the noise.
+          - `hx-temperature-loop`: 556, 579 and 599 µs, of which the solve took 68 to 73 µs. It
+            has no "before", since it cannot load without the exchanger.
   - [ ] 5.8b The air network: `air_inlet`, `air_outlet`, `air_junction`, `duct`, `fan`,
         `damper`, and the air side of a heat exchanger (decisions 2 to 7). Done when:
         - air mass balances every tick to rounding;

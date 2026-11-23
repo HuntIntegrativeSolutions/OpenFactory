@@ -111,6 +111,8 @@ class Removal:
 @dataclass
 class World:
     seed: int = 0
+    #: The scene's ambient temperature, °C (ADR-0007 decision 18; the loader sets it).
+    ambient_c: float = 20.0
     parts: dict[str, Part] = field(default_factory=dict)
     spawned: int = 0
     removed: Counter[str] = field(default_factory=Counter)

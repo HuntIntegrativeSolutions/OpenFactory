@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import yaml
@@ -87,6 +88,8 @@ from openfactory.takeoff import (
 
 OUTCOMES = ("placed", "assumed", "laid out", "stand-in", "unplaced", "not connected")
 NODE_TYPES = ("tank", "supply", "drain", "junction")
+#: A heat exchanger (PLAN 5.8a): two links, its sides, each named ``HX.hot`` or ``HX.cold``.
+EXCHANGER = "heat_exchanger"
 LINK_TYPES = ("pipe", "valve_onoff", "valve_control", "pump")
 CONVEYOR_LIKE = (*RAIL_CONVEYORS, "turntable", "lift")
 #: The comment on everything layout placed (PLAN 5.5, ruling 3).
@@ -242,31 +245,43 @@ def plan_connections(model: Takeoff) -> Plan:
             return Outcome(c.row, "assumed", f"{c.from_} -> {c.to}")
         return Outcome(c.row, "placed")
 
+    def is_link(e: Equipment) -> bool:
+        return e.type in LINK_TYPES or e.type == EXCHANGER
+
+    def key(e: Equipment, port: str) -> str:
+        """A link's entry in ``links``: its tag, or an exchanger's side (``HX-1.hot``)."""
+        return f"{e.tag}.{port}" if e.type == EXCHANGER else e.tag
+
     for c in model.connections:
         a, ap = end(c.from_)
         b, bp = end(c.to)
-        a_ref = ids[a.tag] + (f".{ap}" if ap and a.type == "tank" else "")
-        b_ref = ids[b.tag] + (f".{bp}" if bp and b.type == "tank" else "")
+        a_ref = ids[a.tag] + (f".{ap}" if ap and a.type in ("tank", EXCHANGER) else "")
+        b_ref = ids[b.tag] + (f".{bp}" if bp and b.type in ("tank", EXCHANGER) else "")
+        ka, kb = key(a, ap), key(b, bp)
         if a.type in CONVEYOR_LIKE and b.type in CONVEYOR_LIKE:
             plan.conveyor_links.append((ids[a.tag], ids[b.tag], c.row))
             plan.outcomes[c.row] = made(c)
             continue
-        process = NODE_TYPES + LINK_TYPES
+        process = (*NODE_TYPES, *LINK_TYPES, EXCHANGER)
         if a.type not in process or b.type not in process:
             why = f"a {a.type} to a {b.type} is not a link of the flow network or a conveyor"
             plan.unconnected.append((c, why))
             plan.outcomes[c.row] = Outcome(c.row, "not connected", f"({why})")
             continue
-        if b.type in LINK_TYPES and "from" not in links.get(b.tag, {}):
-            links.setdefault(b.tag, {})["from"] = a_ref
-            if a.type in LINK_TYPES:
-                links.setdefault(a.tag, {}).setdefault("to", ids[b.tag])
+        if is_link(b) and "from" not in links.get(kb, {}):
+            links.setdefault(kb, {})["from"] = a_ref
+            if is_link(a):
+                links.setdefault(ka, {}).setdefault("to", b_ref)
             plan.outcomes[c.row] = made(c)
             continue
-        if a.type in LINK_TYPES and "to" in links.get(a.tag, {}):
-            why = f"{a.tag} already has its downstream end"
+        if is_link(a) and "to" in links.get(ka, {}):
+            why = f"{ka} already has its downstream end"
             plan.unconnected.append((c, why))
             plan.outcomes[c.row] = Outcome(c.row, "not connected", f"({why})")
+            continue
+        if a.type == EXCHANGER:  # a side is itself a resistance: it joins the node directly
+            links.setdefault(ka, {})["to"] = b_ref
+            plan.outcomes[c.row] = made(c)
             continue
         pid = f"PIPE_{101 + len(plan.pipes)}"
         plan.pipes.append({
@@ -395,7 +410,9 @@ def scaffold(loaded: Loaded) -> Scaffold:
             for io in rows_io:
                 outcomes[io.row] = Outcome(io.row, "stand-in", f"-> {io.port}")
             continue
-        missing = _missing(e, set(e.params) | set(links.get(e.tag, {})))
+        sides = {r: {**links.get(f"{e.tag}.{r}", {}), **(e.params.get(r) or {})}
+                 for r in ("hot", "cold")} if e.type == EXCHANGER else {}  # fmt: skip
+        missing = _missing(e, set(e.params) | set(links.get(e.tag, {})) | set(sides))
         note = _sheet_note(e) or "no sheet"
         if e.mount is not None:
             note = (f"on {e.mount.conveyor}, {_num(_along(e, model))} m from the infeed, "
@@ -416,7 +433,10 @@ def scaffold(loaded: Loaded) -> Scaffold:
         for key, val in links.get(e.tag, {}).items():
             out.append(f"    {key}: {flow(val)}")
         for key, val in e.params.items():
-            out.append(f"    {key}: {flow(resolve_tags(val, ids))}")
+            if key not in sides:
+                out.append(f"    {key}: {flow(resolve_tags(val, ids))}")
+        for role, side in sides.items():
+            out.append(f"    {role}: {flow(side)}")
         for name in missing:
             out.append("    " + comment(f"{name}: no default; give it from the drawing "
                                         f"(takeoff {e.row})"))  # fmt: skip
@@ -499,7 +519,6 @@ def _drawn_position(
 
 def row_config(e: Equipment, ids: dict[str, str]) -> Any:
     """What layout reads of a row: its type's defaults and its parameters."""
-    from types import SimpleNamespace
 
     from pydantic_core import PydanticUndefined
 
@@ -534,6 +553,10 @@ def _lay_out(
     for e in model.equipment:
         cfg = row_config(e, ids)
         link = plan.links.get(e.tag, {})
+        if e.type == EXCHANGER:  # each side's ends, for layout's flow order
+            for role in ("hot", "cold"):
+                ends = plan.links.get(f"{e.tag}.{role}", {})
+                setattr(cfg, role, SimpleNamespace(from_=ends.get("from"), to=ends.get("to")))
         local = None
         if e.type == "unknown":
             size = [float(e.params.get(k, 1.0)) for k in ("length", "height", "width")]

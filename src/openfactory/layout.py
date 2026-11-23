@@ -83,7 +83,8 @@ MAX_STEPS = 50
 
 NODE_TYPES = ("tank", "supply", "drain", "junction")
 LINK_TYPES = ("valve_onoff", "valve_control", "pump")
-PROCESS = (*NODE_TYPES, *LINK_TYPES)
+#: A heat exchanger (PLAN 5.8a) stands on the floor on the process line, in flow order.
+PROCESS = (*NODE_TYPES, *LINK_TYPES, "heat_exchanger")
 BELTS = ("belt_conveyor", "roller_conveyor")
 CONVEYORS = (*BELTS, "turntable", "lift")
 RAIL_DEVICES = ("photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm")
@@ -237,6 +238,13 @@ class _Plant:
                     self._edge(i.from_, i.id)
                 if i.to:
                     self._edge(i.id, i.to)
+            if i.type == "heat_exchanger":  # each side joins its ends through the exchanger
+                for role in ("hot", "cold"):
+                    side = getattr(i.cfg, role, None)
+                    if getattr(side, "from_", None):
+                        self._edge(side.from_, f"{i.id}.{role}")
+                    if getattr(side, "to", None):
+                        self._edge(f"{i.id}.{role}", side.to)
         for p in pipes:
             if p.from_ in self.by_id or p.from_.partition(".")[0] in self.by_id:
                 self._edge(p.from_, p.to)
@@ -362,6 +370,8 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
             return TANK_Y_M
         if item.type == "pump":
             return LINE_Y_M
+        if item.type == "heat_exchanger":
+            return 0.0
         tanks, pump = plant.line_group(item.id)
         names = {t for t, _ in tanks}
         tops = all(not _is_low(plant.by_id[t], n) for t, n in tanks)

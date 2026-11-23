@@ -1,0 +1,455 @@
+{
+  "tags": [
+    {
+      "name": "_types_",
+      "tagType": "Folder",
+      "tags": [
+        {
+          "name": "OF_Heater",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_On": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Temp": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Heater on command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "On",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_On}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Tank temperature",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Temp",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Temp}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Pump",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Tank",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Level": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_LoSw": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Temp": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Low level switch (on at lo_level)",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "LoSw",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_LoSw}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Level",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Level",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Level}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Liquid temperature",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Temp",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Temp}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Transmitter",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Process value",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Pv",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Pv}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_ValveControl",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Position": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_PositionFb": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Float4",
+              "documentation": "Position command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Position",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Position}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Position feedback",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "PositionFb",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_PositionFb}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HX_TEMPERATURE_LOOP",
+      "tagType": "Folder",
+      "tags": [
+        {
+          "documentation": "Hot Water Tank",
+          "name": "TK_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "TK_01"
+            },
+            "Tag_Level": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_LoSw": {
+              "dataType": "String",
+              "value": "TK_01_LSL_DI"
+            },
+            "Tag_Temp": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "enabled": false,
+              "name": "Level"
+            },
+            {
+              "enabled": false,
+              "name": "Temp"
+            }
+          ],
+          "typeId": "OF_Tank"
+        },
+        {
+          "documentation": "Hot Water Tank Immersion Heater",
+          "name": "EH_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "EH_01"
+            },
+            "Tag_On": {
+              "dataType": "String",
+              "value": "EH_01_ON_DO"
+            },
+            "Tag_Temp": {
+              "dataType": "String",
+              "value": "TK_01_TT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 100.0,
+              "engLow": 0.0,
+              "engUnit": "°C",
+              "name": "Temp"
+            }
+          ],
+          "typeId": "OF_Heater"
+        },
+        {
+          "documentation": "Hot Water Circulation Pump",
+          "name": "P_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "P_01"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "P_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "P_01_RUN_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_Pump"
+        },
+        {
+          "documentation": "Hot Water Temperature Control Valve",
+          "name": "TV_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "TV_01"
+            },
+            "Tag_Position": {
+              "dataType": "String",
+              "value": "TV_01_POS_AO"
+            },
+            "Tag_PositionFb": {
+              "dataType": "String",
+              "value": "TV_01_ZT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 100.0,
+              "engLow": 0.0,
+              "engUnit": "%",
+              "name": "Position"
+            },
+            {
+              "engHigh": 100.0,
+              "engLow": 0.0,
+              "engUnit": "%",
+              "name": "PositionFb"
+            }
+          ],
+          "typeId": "OF_ValveControl"
+        },
+        {
+          "documentation": "Process Water Buffer Tank",
+          "name": "TK_02",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "TK_02"
+            },
+            "Tag_Level": {
+              "dataType": "String",
+              "value": "TK_02_LT_AI"
+            },
+            "Tag_LoSw": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Temp": {
+              "dataType": "String",
+              "value": "TK_02_TT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "enabled": false,
+              "name": "LoSw"
+            },
+            {
+              "engHigh": 1.5,
+              "engLow": 0.0,
+              "engUnit": "m",
+              "name": "Level"
+            },
+            {
+              "engHigh": 100.0,
+              "engLow": 0.0,
+              "engUnit": "°C",
+              "name": "Temp"
+            }
+          ],
+          "typeId": "OF_Tank"
+        },
+        {
+          "documentation": "Process Water Exchanger Outlet Temperature Transmitter",
+          "name": "TT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "TT_01"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "HX_01_TT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 100.0,
+              "engLow": 0.0,
+              "engUnit": "°C",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "documentation": "Process Water Flow Transmitter",
+          "name": "FT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "FT_01"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "HX_01_FT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 3.0,
+              "engLow": 0.0,
+              "engUnit": "m³/h",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "accessRights": "Read_Only",
+          "dataType": "Boolean",
+          "documentation": "OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops",
+          "enabled": true,
+          "historyEnabled": false,
+          "name": "SIM_HEARTBEAT",
+          "opcItemPath": "nsu=urn:openfactory:sim;s=SIM_HEARTBEAT_DI",
+          "opcServer": "OpenFactory",
+          "tagType": "AtomicTag",
+          "valueSource": "opc"
+        }
+      ]
+    }
+  ],
+  "version": "8.3.0"
+}

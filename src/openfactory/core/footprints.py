@@ -122,6 +122,9 @@ def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR09
         return [(-0.07, 0.07, -0.07, 0.07, -0.07, 0.07)]
     if type_name == "heater":
         return [(-0.17, 0.17, -0.02, 0.02, -0.17, 0.17)]
+    if type_name == "heat_exchanger":
+        hw, hd = g(cfg, "width") / 2, g(cfg, "depth") / 2
+        return [(-hw, hw, 0.0, g(cfg, "height"), -hd, hd)]
     if type_name in ("valve_onoff", "valve_control"):
         actuator = 0.14 if type_name == "valve_onoff" else 0.24
         return [(-0.1, 0.1, -0.06, 0.08 + actuator, -0.1, 0.1)]

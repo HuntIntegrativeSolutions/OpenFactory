@@ -330,3 +330,82 @@ export const vfdMotor: Builder = (g) => {
     },
   };
 };
+
+/**
+ * Heat exchanger (PLAN 5.8a, ADR-0007 decision 16): origin at the centre of the frame's foot. A
+ * plate pack between a fixed cover (local −z, where the four connections are) and a pressure
+ * plate, on two guide bars, and each side's runs through the core's `hot_points` and
+ * `cold_points` (scene coordinates). Neutral greys: temperatures are values and labels, not
+ * colours; fouled plates turn alarm yellow.
+ */
+export const heatExchanger: Builder = (g) => {
+  const width = num(g, "width", 0.4);
+  const height = num(g, "height", 1);
+  const depth = num(g, "depth", 0.6);
+  const root = new THREE.Group();
+  root.name = g.id;
+  const body = placed(g);
+  body.name = "body";
+  const plate = 0.05; // the cover's and the pressure plate's thickness
+  for (const z of [-depth / 2 + plate / 2, depth / 2 - plate / 2]) {
+    body.add(box([width, height, plate], NEUTRAL.frame, [0, height / 2, z]));
+  }
+  const pack = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.86, height * 0.9, depth * 0.55),
+    new THREE.MeshStandardMaterial({ color: NEUTRAL.structure, roughness: 0.6, metalness: 0.4 }),
+  );
+  pack.name = "plates";
+  pack.position.set(0, height / 2, -depth / 2 + plate + depth * 0.275);
+  body.add(pack);
+  // the plates' edges, so the pack reads as plates and not a block
+  const ribs: THREE.Vector3[] = [];
+  const n = 12;
+  for (let i = 1; i < n; i++) {
+    const z = pack.position.z - depth * 0.275 + (i / n) * depth * 0.55;
+    ribs.push(new THREE.Vector3(-width * 0.43, height * 0.05, z), new THREE.Vector3(-width * 0.43, height * 0.95, z));
+    ribs.push(new THREE.Vector3(width * 0.43, height * 0.05, z), new THREE.Vector3(width * 0.43, height * 0.95, z));
+  }
+  body.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(ribs), new THREE.LineBasicMaterial({ color: NEUTRAL.slat })));
+  for (const y of [height * 0.97, height * 0.03]) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, depth, 12), new THREE.MeshStandardMaterial({ color: NEUTRAL.frame }));
+    bar.rotation.x = Math.PI / 2;
+    bar.position.set(0, y, 0);
+    body.add(bar);
+  }
+  // the four connections on the fixed cover (local −z), each a stub out to where its run starts
+  // (components/heat_exchanger.py: hot in high and hot out low on the left, cold the other way)
+  const stubLength = 0.12;
+  for (const [x, y] of [[-width / 4, 0.8], [-width / 4, 0.2], [width / 4, 0.2], [width / 4, 0.8]]) {
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, stubLength, 12), new THREE.MeshStandardMaterial({ color: NEUTRAL.frame }));
+    nozzle.name = "connection";
+    nozzle.rotation.x = Math.PI / 2;
+    nozzle.position.set(x, y * height, -depth / 2 - stubLength / 2);
+    body.add(nozzle);
+  }
+  root.add(body);
+  for (const side of ["hot", "cold"]) {
+    const raw = Array.isArray(g[`${side}_points`]) ? (g[`${side}_points`] as number[][]) : [];
+    const group = new THREE.Group();
+    group.name = `${side}-runs`;
+    const pts = raw.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+    // [from end, inlet, outlet, to end]: the run in and the run out; between the two
+    // connections the stream is inside the plates, not a pipe
+    const inRun = new THREE.Group(), outRun = new THREE.Group();
+    runs(inRun, pts.slice(0, 2), 0.025);
+    runs(outRun, pts.slice(2, 4), 0.025);
+    for (const run of [inRun, outRun]) {
+      for (const segment of [...run.children]) group.add(segment);
+    }
+    root.add(group);
+  }
+  return {
+    id: g.id,
+    type: g.type,
+    object: root,
+    labelAnchor: new THREE.Vector3(g.position[0], g.position[1] + height + 0.12, g.position[2]),
+    pickable: [pack],
+    update(state) {
+      showStatus(pack, state.fouled ? ISA101.alarmMedium : null);
+    },
+  };
+};

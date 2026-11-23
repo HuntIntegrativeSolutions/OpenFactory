@@ -200,7 +200,7 @@ Faults: `drift`, `noisy`, `stuck_on`, `stuck_off`, `signal_fail`
 
 Batch Mixing Tank Immersion Heater. Position [0.0, 0.65, 0.0].
 
-Parameters: `rotation_deg` 0.0, `tank` "TK_01", `rated_kw` 45.0, `min_level` 0.08, `ua_w_per_k` 15.0, `ambient_c` 20.0
+Parameters: `rotation_deg` 0.0, `tank` "TK_01", `rated_kw` 45.0, `min_level` 0.08, `ua_w_per_k` 15.0
 
 | Port | Kind | Tag | What it is |
 |---|---|---|---|

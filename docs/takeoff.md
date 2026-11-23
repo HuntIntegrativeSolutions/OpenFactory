@@ -76,6 +76,11 @@ The whole sample is `docs/samples/wash-skid/wash-skid.takeoff.yaml`.
   `IO-4`), never reused. An equipment row has the tag on the drawing, a built-in `type` (or
   `unknown`), an ISA-5.1 style `description` and the type's `params` as read. Its scene id is
   the tag with `-` as `_` unless `id:` says otherwise.
+- **Heat exchangers** (PLAN 5.8a). A `heat_exchanger` row's two sides are line ends of
+  connection rows, named `HX-1.hot` and `HX-1.cold`: one row into each side and one out
+  (`{from: TV-1, to: HX-1.hot}`, `{from: HX-1.hot, to: TK-1.top}`). Each side's design point
+  goes in `params` (`hot: {design_flow_m3h: 3, design_drop_kpa: 30}`), and its ends come from
+  its rows. Scaffold joins a side to what its rows name directly, with no pipe.
 - **Bulk items** (PLAN 5.7b). The bulk-solids types (`bin`, `bulk_supply`, `bulk_discharge`,
   `rotary_airlock`, `screw_conveyor`, `slide_gate`, `bucket_elevator`, `bulk_belt`) are takeoff
   types. A link names what it takes from and drops into in its own `params`, by tag
@@ -155,7 +160,9 @@ type does not have, of the wrong type, or one of `id`, `type`, `description`, `p
 scene tag or `plc_tag`; a `ref` to a sheet not in `drawings`; an unknown type (write `unknown` for
 an item with no type yet); a connection
 end that is not an equipment tag, a connection row on a bulk item, or a port its type does not have (a tank's `bottom`, `top` and
-nozzles, a link's pipe ports); an I/O row on a missing item or port, or whose `signal` is not the
+nozzles, a link's pipe ports, a heat exchanger's `hot` and `cold`); a connection end on a heat
+exchanger that names no side; a heat exchanger side with no row into it or out of it, or with a
+second one; an I/O row on a missing item or port, or whose `signal` is not the
 port's kind; a `plc_tag` outside the grammar; a scene tag that is not a valid tag (give
 `scene_tag:`); `range` on a discrete signal; more than one of `layout`, `mount` and `at`; a
 `layout` or `mount` on a sheet not in `drawings` or with no `frame`; a frame with another unit or

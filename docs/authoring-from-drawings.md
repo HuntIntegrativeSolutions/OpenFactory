@@ -176,6 +176,7 @@ from and drops into in its own `params`, `from` and `to`, by tag. See "Bulk item
 | `valve_control` | a control valve | | `position` AO, `position_fb` AI | `inlet`, `outlet` |
 | `pump` | a pump | | `run` DO, `speed` AO, `running` DI, `flow` AI | `suction`, `discharge` |
 | `heater` | a heater in a tank | `tank` | `on` DO, `power` AO, `temp` AI | |
+| `heat_exchanger` | a plate or shell-and-tube heat exchanger between two liquid streams | `hot`, `cold` (each side's ends come from its connection rows) | | `hot`, `cold`, one line into each and one out |
 | `transmitter` | a transmitter: level, flow, pressure, temperature | `measures`, `range` | `pv` AI | |
 | `vfd_motor` | a variable-speed drive on a pump or belt | `drives` | `run` DO, `speed` AO, `reset` DO, `running` DI, `speed_fb` AI, `fault` DI | |
 | `pushbutton` | a push button | | `pressed` DI | |
@@ -205,15 +206,43 @@ and a positioner (`LV`, `FV`, `PV`, `TV`, a diaphragm actuator) is a `valve_cont
 opened and closed by a discrete output (`XV`, a solenoid) is a `valve_onoff`; `P` a `pump`;
 `TK` or `T` a `tank`; `LT`, `FT`, `PT`, `TT` a `transmitter`; `CV` a conveyor (belt unless the
 drawing says rollers); `PE` a `photo_eye`; a cylinder (`CYL`) that pushes off a belt a `pusher`;
-a motor (`M`) on a tank top an agitator, `unknown`.
+a motor (`M`) on a tank top an agitator, `unknown`; `HX` or `E` (a plate or shell-and-tube
+exchanger) a `heat_exchanger`.
 
 Parameters that name another row use its tag: a transmitter's `measures` is
 `<TAG>.level`, `<TAG>.temperature`, `<TAG>.flow` (on a pump or valve: the flow through it) or
-`<TAG>.pressure` (on a junction); a heater's `tank` and a drive's `drives` are the tag. The
+`<TAG>.pressure` (on a junction), or on a heat exchanger a side's outlet,
+`<TAG>.hot.temperature` or `<TAG>.cold.flow`; a heater's `tank` and a drive's `drives` are the tag. The
 units of the common parameters: lengths in metres, `speed_mps` in m/s, `stroke` in metres,
 `extend_time_s` in seconds, `pressure_bar` in bar, `design_flow_m3h` in m³/h, `design_head_m`
 in metres, a valve's `kv` in m³/h at 1 bar; a tank's `diameter`, `height`, `initial_level`,
 `hi_level` and `lo_level` in metres. Write a value the drawing gives in other units in these.
+
+### Heat exchangers
+
+A heat exchanger has two sides, `hot` and `cold`, each a line through it that never meets the
+other. Name a side in a connection row as a line end: `{from: TV-1, to: HX-1.hot}` brings the
+hot water in, `{from: HX-1.hot, to: TK-1.top}` takes it out. Each side needs exactly one line
+in and one line out; `check` says which is missing or doubled. The scaffold joins each side to
+what its rows name directly (a side is itself a resistance, so no pipe is made for it).
+
+Read its numbers off the exchanger's data sheet, which gives each side's flow, inlet and outlet
+temperatures and pressure drop at the design duty:
+
+- `hot: {design_flow_m3h: ..., design_drop_kpa: ...}` and the same for `cold`, in the row's
+  `params`: each side's design flow, m³/h, and its pressure drop at that flow, kPa (a sheet in
+  bar: × 100; in psi: × 6.895). The hot side is the one the sheet's duty leaves.
+- `ua_w_per_k`, the overall conductance. Sheets rarely print it. Work it out from the design
+  duty and the log mean temperature difference: `UA = Q / LMTD`, Q in W (a duty in kW × 1000),
+  `LMTD = (ΔT1 − ΔT2) / ln(ΔT1 / ΔT2)`, with ΔT1 = hot in − cold out and ΔT2 = hot out − cold in
+  for `counterflow`. Example: 35 kW, hot 75 to 45 °C, cold 15 to 40 °C: ΔT1 = 35, ΔT2 = 30,
+  LMTD = 32.4 K, UA = 35,000 / 32.4 = 1,080 W/K. If the sheet gives U and an area, UA = U × A.
+- `arrangement`: `counterflow` (the usual plate exchanger, the streams entering at opposite
+  ends) or `parallel` (both entering at the same end). A sheet that says neither is
+  counterflow; mark the row `assumed` and ask.
+
+A sheet's numbers carry a fouling margin: the model passes heat at the UA given, clean. Note
+any fouling factor the sheet prints in the row's `questions`.
 
 ### Bulk items
 

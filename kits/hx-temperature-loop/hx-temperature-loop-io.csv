@@ -1,0 +1,13 @@
+tag,io_type,dtype,description,component,address,modbus_address,modbus_encoding,units,range_min,range_max,transform
+P_01_RUN_DI,DI,bool,Hot Water Circulation Pump — Running feedback,P_01,,DI:0,bit,,,,
+TK_01_LSL_DI,DI,bool,Hot Water Tank — Low level switch (on at lo_level),TK_01,,DI:1,bit,,,,
+SIM_HEARTBEAT_DI,DI,bool,"OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops",,,DI:2,bit,,,,
+EH_01_ON_DO,DO,bool,Hot Water Tank Immersion Heater — Heater on command,EH_01,,CO:0,bit,,,,
+P_01_RUN_DO,DO,bool,Hot Water Circulation Pump — Run command,P_01,,CO:1,bit,,,,
+HX_01_FT_AI,AI,float32,Process Water Flow Transmitter — Process value,FT_01,,IR:0-1,float32 high word first,m³/h,0,3,
+HX_01_TT_AI,AI,float32,Process Water Exchanger Outlet Temperature Transmitter — Process value,TT_01,,IR:2-3,float32 high word first,°C,0,100,
+TK_01_TT_AI,AI,float32,Hot Water Tank Immersion Heater — Tank temperature,EH_01,,IR:4-5,float32 high word first,°C,0,100,
+TK_02_LT_AI,AI,float32,Process Water Buffer Tank — Level,TK_02,,IR:6-7,float32 high word first,m,0,1.5,
+TK_02_TT_AI,AI,float32,Process Water Buffer Tank — Liquid temperature,TK_02,,IR:8-9,float32 high word first,°C,0,100,
+TV_01_ZT_AI,AI,float32,Hot Water Temperature Control Valve — Position feedback,TV_01,,IR:10-11,float32 high word first,%,0,100,
+TV_01_POS_AO,AO,float32,Hot Water Temperature Control Valve — Position command,TV_01,,HR:0-1,float32 high word first,%,0,100,

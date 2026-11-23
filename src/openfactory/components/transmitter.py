@@ -4,12 +4,13 @@ Behavior spec
 -------------
 A generic 4-20 mA-style transmitter of one process value, ``measures``: a tank's ``level`` (m),
 ``temperature`` (°C) or ``fraction.<ingredient>`` (%), a link's ``flow`` (m³/h: a pipe, valve or
-pump, positive from its ``from`` to its ``to``), or a junction's (or consumer drain's)
-``pressure`` (bar, gauge). ``pv`` (AI) reads it over ``range`` in ``units`` (default by quantity),
-so under ``int16_scaled`` raw 0 to 32767 spans the range as 4 to 20 mA would. ``lag_s`` is a
-first-order filter; ``noise`` adds Gaussian noise of that fraction of the span, drawn from the
-transmitter's own seeded generator so a run replays and no other random draw shifts. It reads
-the value the network left this tick.
+pump, positive from its ``from`` to its ``to``), a junction's (or consumer drain's) ``pressure``
+(bar, gauge), or a heat exchanger side's outlet ``temperature`` or ``flow``
+(``HX_01.cold.temperature``, PLAN 5.8a). ``pv`` (AI) reads it over ``range`` in ``units`` (default
+by quantity), so under ``int16_scaled`` raw 0 to 32767 spans the range as 4 to 20 mA would.
+``lag_s`` is a first-order filter; ``noise`` adds Gaussian noise of that fraction of the span, drawn
+from the transmitter's own seeded generator so a run replays and no other random draw shifts. It
+reads the value the network left this tick.
 
 Faults: ``drift`` and ``noisy`` (as for any AI), ``stuck_on``/``stuck_off`` (pv reads the top or
 the bottom of its range), ``signal_fail`` (the loop fails and pv reads the NAMUR NE 43 failure
@@ -41,6 +42,13 @@ class Transmitter(Component):
     def flow_built(self, by_id: dict[str, Any]) -> None:
         name, quantity, *rest = self.config.measures.split(".")  # type: ignore[attr-defined]
         target = by_id[name]
+        if target.type == "heat_exchanger":  # HX_01.cold.temperature: that side's outlet
+            side = target.side(quantity)
+            if rest[0] == "temperature":
+                self._read = lambda: side.temperature
+            else:
+                self._read = lambda: side.flow * 3600
+            return
         if quantity == "level":
             self._read = lambda: target.node.level
         elif quantity == "temperature":
@@ -82,6 +90,8 @@ class Transmitter(Component):
     def describe(cls, state: dict[str, Any], geometry: dict[str, Any]) -> str:
         """One sentence for ``openfactory look`` (PLAN 5.14b; :meth:`Component.describe`)."""
         source, quantity, *rest = str(geometry["measures"]).split(".")
+        if quantity in ("hot", "cold"):  # a heat exchanger's side
+            source, quantity, rest = f"{source} {quantity} side", rest[0], []
         units = {"level": "m", "temperature": "degC", "fraction": "%", "flow": "m3/h"}
         unit = units.get(quantity, "bar")
         what = f"{source} {quantity}" + (f" {rest[0]}" if rest else "")

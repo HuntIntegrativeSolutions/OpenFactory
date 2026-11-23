@@ -323,6 +323,46 @@ Each type, when built, has the usual Done-when (PLAN 5.7 to 5.11): a unit test, 
 spec, a section in [the component reference](../components.md), and a shipped scene that passes
 its checks at 60 s and 300 s.
 
+### As built: 5.8a (2026-11-22)
+
+- **The energy solve** is `Network.solve_temperatures` in `core/flownet.py`, run in each
+  sub-step of a tick where the volumes advance, so a split tick solves again. Its unknowns are:
+  - every junction that flow enters;
+  - every heat exchanger side that flows.
+  A plain link passes its inlet's temperature on by substitution. The dependency graph is split
+  into strongly connected parts (Tarjan, iterative) and taken in flow order. A part of one
+  junction is summed exactly as the mixing before 5.8a summed it, so every shipped scene
+  recorded the same bytes at 60 s with the solve wired in.
+- **Ingredient fractions** still go through the mixing passes of ADR-0005. They are a passive
+  scalar no exchanger changes, and leaving them alone keeps every recording's bytes. Moving
+  them into the solve waits for 5.8b's humidity ratio, which needs it.
+- **Energy accounts:** a tank's `heat_added` and `overflow_heat`, and a supply's, drain's or
+  demand's `heat_delivered` and `heat_received`. These are J above 0 °C, in no state, so no
+  recording carries them. With them the tanks' enthalpy balances every tick to rounding
+  (`tests/unit/test_flownet_energy.py`).
+- **Naming a side:** a side's network id is `HX_01.hot` or `HX_01.cold`. A link joins it by
+  that name (`to: HX_01.hot`), and the side names the link back (`hot: {from: TV_01, ...}`),
+  as two links do (ADR-0005 decision 3). The resolver looks up a whole id before splitting at
+  the dot.
+- **A side flowing backwards** meets the other stream the other way round, so with one side
+  reversed counterflow is solved as parallel flow, and the reverse.
+- **A side's design point** is `design_flow_m3h` and `design_drop_kpa`; 5.8b's air sides will
+  take `design_drop_pa`.
+- **Transmitters** read `HX.hot.temperature`, `HX.cold.temperature`, and also a side's `flow`.
+- **The viewer** draws a frame, a plate pack on two guide bars, four connection stubs on the
+  fixed cover, and each side's run in and run out. The plates turn alarm yellow while
+  `fouled`.
+- **Lint** needs nothing new for liquid-to-liquid:
+  - the schema refuses a side's end on its own exchanger, an end with no side named, a join
+    one side does not name back, and a transmitter with or without a side where the target
+    has none or needs one;
+  - W217 has the exchanger's body;
+  - E102, E103 and W211 see its sides as the resistances they are.
+- **The takeoff** names a side as a line end (`HX-1.hot`) and checks for one row in and one row
+  out of each side. Scaffold joins a side to what its rows name with no pipe, since a side is
+  itself a resistance. Layout stands the exchanger on the floor on the process line, in flow
+  order.
+
 ## Options rejected, and why
 
 - **Compressible air with pressure dynamics** (air stored in ducts and chambers, solved in time).

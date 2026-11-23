@@ -83,8 +83,9 @@ def test_a_new_component_of_every_type_loads(type_name, tmp_path):
         with pytest.raises(Exception, match=empty):
             loads(text, tmp_path)  # the preview's E100 names the field to fill in
     elif entry["note"]:
-        assert type_name in {"junction", "bin"}
-        why = "no link connects" if type_name == "junction" else "names no declared material"
+        assert type_name in {"junction", "bin", "heat_exchanger"}
+        why = {"junction": "no link connects", "bin": "names no declared material",
+               "heat_exchanger": "hot.from"}[type_name]  # fmt: skip
         with pytest.raises(Exception, match=why):
             loads(text, tmp_path)
     else:

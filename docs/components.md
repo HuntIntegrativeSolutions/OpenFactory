@@ -891,7 +891,7 @@ A jammed pump is seized (no flow, `running` honest); `slow` is a worn impeller (
 Origin: the element's centre, inside its tank. An immersion heater in one `tank`. While `on` it
 delivers `power` (unbound: 100 %) of `rated_kw` into the liquid, if the level covers the element
 (`min_level`); uncovered, it adds no heat. The tank loses `ua_w_per_k` × (its temperature −
-`ambient_c`) to ambient on the same heater's account. The tank is well mixed, so its temperature
+the scene's `ambient_c`) to ambient on the same heater's account. The tank is well mixed, so its temperature
 rises at `(P − UA·(T − Ta)) / (ρ·cp·V)`, and inflows mix in at their own temperatures. `temp`
 reads the tank's temperature. The power set in a tick heats from the next, like any actuator.
 
@@ -901,7 +901,7 @@ reads the tank's temperature. The power set in a tick heats from the next, like 
 | `rated_kw` | 6.0 | Power at 100 %, kW |
 | `min_level` | 0.3 | Level below which the element is uncovered and adds no heat, m |
 | `ua_w_per_k` | 15 | The tank's heat loss to ambient, W/K |
-| `ambient_c` | 20 | Ambient temperature, °C |
+| `ambient_c` | unset | Deprecated (ADR-0007 decision 18): the scene's `ambient_c` is the one ambient. Set, it must equal the scene's |
 
 | Port | Kind | Required | Meaning |
 |---|---|---|---|
@@ -913,12 +913,49 @@ Faults: `stuck_off`, `drift`, `noisy`.
 An open element (`stuck_off`) adds no heat whatever the command; `drift` and `noisy` act on
 `temp`.
 
+### `heat_exchanger`
+
+Origin: the centre of the frame's foot. A plate heat exchanger between two liquid streams (PLAN
+5.8a, ADR-0007 decision 8). It has two sides, `hot` and `cold`, each a link of the flow network
+with its own `from` and `to`: a tank's nozzle, a supply, drain or junction, or another link that
+names the side back (a pipe whose `to` is `HX_01.hot`, with `hot: {from: PIPE_01, ...}`). No
+liquid passes between the sides. Heat passes by the effectiveness-NTU method with a fixed overall
+conductance: `Q = ε·C_min·(T_hot,in − T_cold,in)`, `C = ρ·cp·q` of each side, `ε` from
+`NTU = UA / C_min`, the capacity ratio and the `arrangement` (Shah and Sekulić, *Fundamentals of
+Heat Exchanger Design*, Wiley, 2003). Heat goes from whichever side is hotter; a side flowing
+backwards meets the other the other way round, so `counterflow` then acts as `parallel`. Each
+outlet temperature is solved with every other temperature of the network each tick
+(ADR-0007 decision 1), so a recirculating loop through it with no tank in it is exact. A side
+with no flow passes no heat and keeps the temperature it last had. Each side drops its
+`design_drop_kpa` at its `design_flow_m3h`, quadratic in flow. It holds no liquid and no heat.
+
+No ports: a `transmitter` reads a side's outlet temperature or flow
+(`measures: HX_01.cold.temperature`, `HX_01.hot.flow`). Its state gives each side's flow and
+outlet temperature and the heat it passes, kW.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `ua_w_per_k` | 5000 | Overall conductance UA when clean, W/K |
+| `arrangement` | `counterflow` | `counterflow` or `parallel`, each stream from its `from` |
+| `hot` | required | The hot side: `from`, `to`, `design_flow_m3h` (3), `design_drop_kpa` (30) |
+| `cold` | required | The cold side, as `hot` |
+| `width` | 0.4 | Frame width across the plates (local x), m |
+| `height` | 1.0 | Frame height, m |
+| `depth` | 0.6 | Plate pack and frame length (local z), m |
+
+The four connections are on the fixed cover (local −z): hot in high and hot out low on the left,
+cold in low and cold out high on the right, so the streams pass in counterflow as drawn.
+
+Faults: `fouled`.
+`fouled` (`factor`, default 0.5) passes heat at that fraction of the clean UA.
+
 ### `transmitter`
 
 Origin: where it is drawn. A generic 4-20 mA-style transmitter of one process value: `measures`
 names a tank's `level` (m), `temperature` (°C) or `fraction.<ingredient>` (%), a link's `flow`
-(m³/h, positive from its `from` to its `to`: a pipe, valve or pump), or a junction's or consumer
-drain's `pressure` (bar, gauge; an open drain is always at 0). `pv` reads it over `range` in
+(m³/h, positive from its `from` to its `to`: a pipe, valve or pump), a junction's or consumer
+drain's `pressure` (bar, gauge; an open drain is always at 0), or a heat exchanger side's outlet
+`temperature` or `flow` (`HX_01.cold.temperature`). `pv` reads it over `range` in
 `units` (default by quantity), so under `int16_scaled` raw 0 to 32767 spans the range as 4 to
 20 mA does. `lag_s` filters it; `noise` adds Gaussian noise of that fraction of the span, drawn
 from the transmitter's own seeded generator, so a run replays. Tag it by ISA-5.1 function, as the

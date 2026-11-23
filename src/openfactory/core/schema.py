@@ -441,6 +441,12 @@ class SceneMeta(StrictModel):
     author: str | None = None
     seed: int = Field(0, description="Seed for all random behavior (emitter jitter, part choice).")
     units: Literal["meters"] = "meters"
+    ambient_c: float = Field(
+        20.0,
+        description="Ambient temperature, °C: the one ambient of the scene. Every loss to ambient "
+        "(a heater's tank) and every junction's starting temperature use it (ADR-0007 decision "
+        "18).",
+    )
     friction: float = Field(
         0.8,
         gt=0,
@@ -1317,8 +1323,54 @@ class Heater(ComponentBase):
         0.3, ge=0, description="Level below which the element is uncovered and adds no heat, m."
     )
     ua_w_per_k: float = Field(15.0, ge=0, description="The tank's heat loss to ambient, W/K.")
-    ambient_c: float = Field(20.0, description="Ambient temperature, °C.")
+    ambient_c: float | None = Field(
+        None,
+        description="Deprecated (ADR-0007 decision 18): the scene's ambient_c is the one ambient. "
+        "Unset, the scene's is used; set, it must equal the scene's.",
+    )
     io: HeaterIO
+
+
+class ExchangerSide(StrictModel):
+    """One side of a heat exchanger (PLAN 5.8a, ADR-0007 decision 8): a link of the flow network
+    with its own ends, named ``HX.hot`` or ``HX.cold`` by a link joined to it."""
+
+    from_: LinkEnd = Field(
+        alias="from", description="Upstream end: TANK.nozzle, a supply, drain, junction, or link."
+    )
+    to: LinkEnd = Field(description="Downstream end, as `from`.")
+    design_flow_m3h: PositiveFloat = Field(3.0, description="Design flow through this side, m³/h.")
+    design_drop_kpa: PositiveFloat = Field(
+        30.0, description="Pressure drop across this side at its design flow, kPa."
+    )
+
+
+class HeatExchangerIO(IOModel):
+    """No ports: transmitters read its outlets (``measures: HX_01.cold.temperature``)."""
+
+
+class HeatExchanger(ComponentBase):
+    """Origin: the centre of the frame's foot. A plate heat exchanger between two liquid streams
+    that passes heat and no liquid (PLAN 5.8a, ADR-0007 decision 8)."""
+
+    type: Literal["heat_exchanger"]
+    ua_w_per_k: PositiveFloat = Field(5000.0, description="Overall conductance UA when clean, W/K.")
+    arrangement: Literal["counterflow", "parallel"] = Field(
+        "counterflow", description="How the two streams pass each other, each from its `from`."
+    )
+    hot: ExchangerSide = Field(description="The hot side: {from, to, design_flow_m3h, ...}.")
+    cold: ExchangerSide = Field(description="The cold side, as `hot`.")
+    width: PositiveFloat = Field(0.4, description="Frame width across the plates (local x), m.")
+    height: PositiveFloat = Field(1.0, description="Frame height, m.")
+    depth: PositiveFloat = Field(0.6, description="Plate pack and frame length (local z), m.")
+    io: HeatExchangerIO = Field(default_factory=HeatExchangerIO)
+
+    def side(self, role: str) -> ExchangerSide:
+        return self.hot if role == "hot" else self.cold
+
+
+#: An exchanger's sides, as a link end names them (``HX_01.hot``).
+EXCHANGER_SIDES = ("hot", "cold")
 
 
 #: What a transmitter can measure, and its default units (PLAN 3.2).
@@ -1332,9 +1384,9 @@ MEASURE_UNITS = {
 #: Which component types offer each quantity.
 MEASURE_ON = {
     "level": {"tank"},
-    "temperature": {"tank"},
+    "temperature": {"tank", "heat_exchanger"},
     "fraction": {"tank"},
-    "flow": {"pipe", "valve_onoff", "valve_control", "pump"},
+    "flow": {"pipe", "valve_onoff", "valve_control", "pump", "heat_exchanger"},
     "pressure": {"junction", "drain"},
 }
 
@@ -1357,11 +1409,13 @@ class Transmitter(ComponentBase):
     measures: Annotated[
         str,
         StringConstraints(
-            pattern=r"^[A-Z][A-Z0-9_]*\.(level|temperature|flow|pressure|fraction\.[a-z][a-z0-9_]*)$"
+            pattern=r"^[A-Z][A-Z0-9_]*\.((hot|cold)\.)?"
+            r"(level|temperature|flow|pressure|fraction\.[a-z][a-z0-9_]*)$"
         ),
     ] = Field(
         description="What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, "
-        "LINK.flow, or JUNCTION.pressure (a consumer drain's too)."
+        "LINK.flow, JUNCTION.pressure (a consumer drain's too), or a heat exchanger side's "
+        "outlet temperature or flow, HX.hot.temperature or HX.cold.flow."
     )
     range: tuple[float, float] = Field(description="[lo, hi]: the span of pv (4 to 20 mA).")
     units: Annotated[str, StringConstraints(min_length=1, max_length=16)] | None = Field(
@@ -1381,7 +1435,13 @@ class Transmitter(ComponentBase):
 
     def quantity(self) -> str:
         """``level``, ``temperature``, ``fraction``, ``flow`` or ``pressure``."""
-        return self.measures.split(".")[1]
+        parts = self.measures.split(".")
+        return parts[2] if parts[1] in EXCHANGER_SIDES else parts[1]
+
+    def side(self) -> str | None:
+        """``hot`` or ``cold`` when it reads a heat exchanger's side, else None."""
+        part = self.measures.split(".")[1]
+        return part if part in EXCHANGER_SIDES else None
 
     @property
     def units_text(self) -> str:
@@ -1725,6 +1785,7 @@ PROCESS_TYPES = frozenset(
         "valve_control",
         "pump",
         "heater",
+        "heat_exchanger",
     }
 )
 #: Process types that are links of the flow network (``from``/``to``).
@@ -1778,6 +1839,7 @@ Component = Annotated[
     | ValveControl
     | Pump
     | Heater
+    | HeatExchanger
     | Transmitter
     | VfdMotor
     | Bin
@@ -1822,6 +1884,7 @@ COMPONENT_MODELS: dict[str, type[ComponentBase]] = {
         ValveControl,
         Pump,
         Heater,
+        HeatExchanger,
         Transmitter,
         VfdMotor,
         Bin,
@@ -2020,6 +2083,7 @@ SceneComponent = Annotated[
     | Annotated[ValveControl, Tag("valve_control")]
     | Annotated[Pump, Tag("pump")]
     | Annotated[Heater, Tag("heater")]
+    | Annotated[HeatExchanger, Tag("heat_exchanger")]
     | Annotated[Transmitter, Tag("transmitter")]
     | Annotated[VfdMotor, Tag("vfd_motor")]
     | Annotated[Bin, Tag("bin")]
@@ -2517,6 +2581,15 @@ class Scene(StrictModel):
                         f"{comp.id}.measures: {name} is {what}; {quantity} is measured on a "
                         f"{offered}"
                     )
+                exchanger = target.type == "heat_exchanger"
+                if exchanger != (comp.side() is not None):  # type: ignore[attr-defined]
+                    raise ValueError(
+                        f"{comp.id}.measures: {name} is a heat exchanger; name a side "
+                        f"({name}.hot.{quantity} or {name}.cold.{quantity})"
+                        if exchanger
+                        else f"{comp.id}.measures: {name} is a {target.type}, which has no "
+                        "hot or cold side"
+                    )
                 if quantity == "pressure" and target.type == "drain" and not target.has_demand():  # type: ignore[attr-defined]
                     raise ValueError(
                         f"{comp.id}.measures: {name} is an open drain, always at atmospheric "
@@ -2529,46 +2602,75 @@ class Scene(StrictModel):
                     raise ValueError(f"{comp.id}.tank: {comp.tank!r} is {what}, not a tank")  # type: ignore[attr-defined]
                 if comp.min_level > tank.height:  # type: ignore[attr-defined]
                     raise ValueError(f"{comp.id}: min_level is above {tank.id}'s height")
-            if comp.type not in LINK_TYPES:
+                own = comp.ambient_c  # type: ignore[attr-defined]
+                if own is not None and own != self.scene.ambient_c:
+                    raise ValueError(
+                        f"{comp.id}.ambient_c is {own:g} °C but the scene's ambient_c is "
+                        f"{self.scene.ambient_c:g} °C; a scene has one ambient (ADR-0007 decision "
+                        "18): set scene.ambient_c and remove the heater's"
+                    )
+            if comp.type in LINK_TYPES:
+                ends = [(comp.id, f"{comp.id}", comp)]
+            elif comp.type == "heat_exchanger":
+                ends = [(f"{comp.id}.{r}", f"{comp.id}.{r}", comp.side(r)) for r in EXCHANGER_SIDES]  # type: ignore[attr-defined]
+            else:
                 continue
-            for side, ref in (("from", comp.from_), ("to", comp.to)):  # type: ignore[attr-defined]
-                where = f"{comp.id}.{side}"
-                name, _, nozzle = ref.partition(".")
-                other = by_id.get(name)
-                if other is None:
-                    raise ValueError(f"{where}: {ref!r} names no component")
-                if other is comp:
-                    raise ValueError(f"{where}: a link cannot end on itself")
-                if other.type == "tank":
-                    nozzles = other.all_nozzles()  # type: ignore[attr-defined]
-                    if not nozzle:
-                        listed = ", ".join(f"{name}.{n}" for n in nozzles)
-                        raise ValueError(f"{where}: {name} is a tank; name a nozzle ({listed})")
-                    if nozzle not in nozzles:
-                        raise ValueError(
-                            f"{where}: {name} has no nozzle {nozzle!r} ({', '.join(nozzles)})"
-                        )
-                    continue
-                if nozzle:
-                    raise ValueError(f"{where}: {name} is a {other.type}, not a tank: no nozzles")
-                if other.type in BULK_TYPES:
-                    raise ValueError(
-                        f"{where}: {name} is a {other.type}, in the solids network (ADR-0006); "
-                        "a liquid link cannot join it"
-                    )
-                if other.type not in PROCESS_TYPES or other.type in ("heater", "transmitter"):
-                    raise ValueError(
-                        f"{where}: {name} is a {other.type}, not part of the flow network"
-                    )
-                if other.type in LINK_TYPES:
-                    back = other.from_ if side == "to" else other.to  # type: ignore[attr-defined]
-                    if back != comp.id:
-                        other_side = "from" if side == "to" else "to"
-                        raise ValueError(
-                            f"{where} names the link {name}, so {name}.{other_side} must name "
-                            f"{comp.id} (it names {back!r})"
-                        )
+            for me, label, link in ends:
+                self._link_ends(by_id, comp, me, label, link)
         return self
+
+    def _link_ends(self, by_id: dict[str, Any], comp: Any, me: str, label: str, link: Any) -> None:
+        """One link's ends (a link component, or a heat exchanger's side ``me``)."""
+        for side, ref in (("from", link.from_), ("to", link.to)):
+            where = f"{label}.{side}"
+            name, _, nozzle = ref.partition(".")
+            other = by_id.get(name)
+            if other is None:
+                raise ValueError(f"{where}: {ref!r} names no component")
+            if other is comp:
+                raise ValueError(f"{where}: a link cannot end on itself")
+            if other.type == "heat_exchanger":
+                if nozzle not in EXCHANGER_SIDES:
+                    raise ValueError(
+                        f"{where}: {name} is a heat exchanger; name a side ({name}.hot or "
+                        f"{name}.cold)"
+                    )
+                theirs = other.side(nozzle)
+                back = theirs.from_ if side == "to" else theirs.to
+                if back != me:
+                    other_side = "from" if side == "to" else "to"
+                    raise ValueError(
+                        f"{where} names {ref}, so {ref}.{other_side} must name {me} (it "
+                        f"names {back!r})"
+                    )
+                continue
+            if other.type == "tank":
+                nozzles = other.all_nozzles()  # type: ignore[attr-defined]
+                if not nozzle:
+                    listed = ", ".join(f"{name}.{n}" for n in nozzles)
+                    raise ValueError(f"{where}: {name} is a tank; name a nozzle ({listed})")
+                if nozzle not in nozzles:
+                    raise ValueError(
+                        f"{where}: {name} has no nozzle {nozzle!r} ({', '.join(nozzles)})"
+                    )
+                continue
+            if nozzle:
+                raise ValueError(f"{where}: {name} is a {other.type}, not a tank: no nozzles")
+            if other.type in BULK_TYPES:
+                raise ValueError(
+                    f"{where}: {name} is a {other.type}, in the solids network (ADR-0006); "
+                    "a liquid link cannot join it"
+                )
+            if other.type not in PROCESS_TYPES or other.type in ("heater", "transmitter"):
+                raise ValueError(f"{where}: {name} is a {other.type}, not part of the flow network")
+            if other.type in LINK_TYPES:
+                back = other.from_ if side == "to" else other.to  # type: ignore[attr-defined]
+                if back != me:
+                    other_side = "from" if side == "to" else "to"
+                    raise ValueError(
+                        f"{where} names the link {name}, so {name}.{other_side} must name "
+                        f"{me} (it names {back!r})"
+                    )
 
     def _plc_tags_unique(self) -> None:
         """PLAN 5.3a: no two points of a mapped scene reach the controller by the same name. A

@@ -50,6 +50,7 @@ PREFIX: dict[str, str] = {
     "distance_sensor": "DS",
     "diverter_arm": "DIV",
     "drain": "DR",
+    "heat_exchanger": "HX",
     "heater": "HTR",
     "junction": "J",
     "lift": "LIFT",
@@ -95,6 +96,7 @@ STARTERS: dict[str, dict[str, Any]] = {
     "pick_and_place": {"travel": 1.0, "stroke": 0.3},
     "pusher": {"stroke": 0.6, "extend_time_s": 0.5},
     "transmitter": {"range": [0.0, 2.0]},
+    "heat_exchanger": {"hot": {"from": "", "to": ""}, "cold": {"from": "", "to": ""}},
 }
 HEIGHT: dict[str, float] = {
     "photo_eye": 0.1,
@@ -134,6 +136,7 @@ REFERENCES: dict[str, list[tuple[str, tuple[str, ...], str]]] = {
 NOTES: dict[str, str] = {
     "junction": "connect a pipe to it before it loads",
     "bin": "name a material declared in the scene's materials: before it loads",
+    "heat_exchanger": "name each side's from and to (hot and cold) before it loads",
 }
 
 _KIND_SUFFIX = ("DI", "DO", "AI", "AO")

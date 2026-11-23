@@ -12,11 +12,14 @@ def end_point(
     by_id: dict[str, Any], me: Any, side: str, toward: tuple[float, float, float]
 ) -> list[float]:
     """Scene point of link ``me``'s ``side`` (``from`` or ``to``) end: a tank nozzle (on the tank,
-    facing ``toward``); another link, joined at the downstream link's origin (the other's for a
-    ``to`` end, ``me``'s own for a ``from`` end); or the named component's origin."""
+    facing ``toward``); a heat exchanger's side, at its inlet or outlet connection; another link,
+    joined at the downstream link's origin (the other's for a ``to`` end, ``me``'s own for a
+    ``from`` end); or the named component's origin."""
     ref = me.config.from_ if side == "from" else me.config.to
     name, _, nozzle = ref.partition(".")
     comp = by_id[name]
+    if comp.type == "heat_exchanger":  # a side's connection: its inlet if flow goes into it
+        return comp.port_point(nozzle, "inlet" if side == "to" else "outlet")  # type: ignore[no-any-return]
     if nozzle:
         return comp.nozzle_point(nozzle, toward)  # type: ignore[no-any-return]
     if comp.type in LINK_TYPES and side == "from":

@@ -17,11 +17,11 @@ written) that names one, as a :class:`Reference` with the ``path`` to it and wha
     item of ``never_overflow`` or ``never_dry``. A check left empty goes too, and ``checks:``
     itself when nothing is left in it (and ``connections:`` when its last entry goes);
 - **left to fix** (``action == "fix"``), because the component that holds it cannot work without
-  one and only the user knows the replacement: a link's ``from`` or ``to`` (a pipe, valve or
-  pump end, ``TK_01.outlet`` naming ``TK_01``), a heater's ``tank``, a transmitter's
-  ``measures``, a VFD's ``drives``, and an entry of an I/O binding's ``from`` (a DI combined from
-  another component's port). They stay as written; the preview's load error names each one
-  until it is changed.
+  one and only the user knows the replacement: a link's ``from`` or ``to`` (a pipe, valve or pump
+  end, ``TK_01.outlet`` naming ``TK_01``; a heat exchanger side's), a heater's ``tank``, a
+  transmitter's ``measures``, a VFD's ``drives``, and an entry of an I/O binding's ``from`` (a DI
+  combined from another component's port). They stay as written; the preview's load error names each
+  one until it is changed.
 
 :func:`remove_references` applies the removals to a :class:`~openfactory.core.migrate.Document`
 one at a time, re-reading the text after each, so every splice is exact and comments and order
@@ -122,6 +122,14 @@ def references(data: Any, ids: list[str] | set[str]) -> list[Reference]:
                     Reference(("components", cid, field), "fix",
                               f"{cid}.{field} names {comp[field]}")
                 )  # fmt: skip
+        for role in ("hot", "cold"):  # a heat exchanger's sides (PLAN 5.8a)
+            side = comp.get(role)
+            for field in ("from", "to"):
+                if isinstance(side, dict) and _named(side.get(field), names):
+                    out.append(
+                        Reference(("components", cid, role, field), "fix",
+                                  f"{cid}.{role}.{field} names {side[field]}")
+                    )  # fmt: skip
         io = comp.get("io")
         if isinstance(io, dict):
             for port, binding in io.items():

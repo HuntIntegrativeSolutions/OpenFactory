@@ -64,6 +64,8 @@ def test_the_type_table_is_the_codes():
         assert ports == tk.type_ports(kind), kind
         if kind == "tank":
             assert "`bottom`, `top`" in ends
+        elif kind == "heat_exchanger":  # PLAN 5.8a: a connection names a side
+            assert re.findall(r"`([a-z]+)`", ends) == ["hot", "cold"], ends
         else:
             assert re.findall(r"`([a-z]+)`", ends) == list(PIPE_PORT_NAMES.get(kind, ())), kind
 
@@ -86,3 +88,21 @@ def test_it_says_how_to_read_each_bulk_item():
         assert f"`{kind}`" in section, kind
     for word in ("capacity_kg_s", "travel_s", "material", "materials:", "t/h"):
         assert word in section, word
+
+
+def test_the_guide_says_how_to_read_a_heat_exchanger() -> None:
+    """PLAN 5.8a: how to read UA, each side's design point and which side is which off a data
+    sheet, and how a connection names a side."""
+    section = re.search(r"^### Heat exchangers\n(.*?)(?=^#)", TEXT, re.S | re.M)
+    assert section, "a '### Heat exchangers' section"
+    body = section.group(1)
+    for word in (
+        "ua_w_per_k",
+        "design_flow_m3h",
+        "design_drop_kpa",
+        "LMTD",
+        "HX-1.hot",
+        "counterflow",
+        "kW",
+    ):
+        assert word in body, word

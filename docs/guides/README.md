@@ -24,6 +24,7 @@ programs is a safety-rated program.
 | `plantpax-tank-level` | [PlantPAx tank level](plantpax-tank-level.md) | The PlantPAx demo plant: `tank-level-pid`'s loop plus a transfer pump started as the load step, controlled by OpenPLC or by `P_AIn`, `P_PIDE`, `P_ValveC` and `P_Motor` ([the L5X](../plantpax.md)) | supply, control valve, tank, level transmitter, consumer, transfer pump |
 | `inline-reject` | [Inline reject](inline-reject.md) | Built only in the scene editor: two belts snapped end to end, a photo eye above good boxes, and a pusher that knocks oversize ones off the side into a reject bin | belt conveyors, photo eye, pusher, emitter, removers |
 | `silo-batch-weigh` | [Silo batch weighing](silo-batch-weigh.md) | Bulk solids (PLAN 5.7a): an airlock and a screw fill a weigh hopper to a 250 kg batch with a fast and a slow feed and an in-flight allowance, then a gate empties it; the silo refills itself | silo and weigh hopper (bins), rotary airlock, screw conveyor, slide gates, bulk supply and discharge |
+| `hx-temperature-loop` | [Heat exchanger temperature loop](hx-temperature-loop.md) | Temperature through the flow network (PLAN 5.8a): a PI loop through OpenPLC's PID block holds process water at 40 °C leaving a plate heat exchanger by throttling its hot water; a heater keeps the hot-water tank hot | hot-water tank, heater, pump, control valve, plate heat exchanger, mains supply, hand valve, buffer tank, temperature and flow transmitters |
 
 Every scene runs the same three ways:
 

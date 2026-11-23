@@ -216,7 +216,7 @@ def build(
         importlib.import_module("openfactory.components")  # registers the built-in types
         registry = REGISTRY
     io = build_iotable(scene)
-    world = World(seed=scene.scene.seed)
+    world = World(seed=scene.scene.seed, ambient_c=scene.scene.ambient_c)
     configs = [resolve_defaults(c, scene) for c in scene.components]
     components = [registry.resolve(c.type)(c, io, world) for c in configs]
     world.conveyors = [c for c in components if c.type in CARRIER_TYPES]
@@ -230,7 +230,7 @@ def build(
     logic = LogicStage.build(io, components, scene.logic_drives()) if scene.logic_drives() else None
     if logic is not None:
         logic.prime()
-    flownet = build_flownet(components)
+    flownet = build_flownet(components, scene.scene.ambient_c)
     solidsnet = build_solidsnet(components)
     by_id = {c.id: c for c in components}
     for comp in components:
@@ -253,14 +253,15 @@ def build(
     )
 
 
-def build_flownet(components: list[Component]) -> Network | None:
+def build_flownet(components: list[Component], ambient: float = 20.0) -> Network | None:
     """The flow network of the components that have flow elements (``flow_nodes()`` and
-    ``flow_links()``, PLAN 3.2), in scene order; None when none has."""
+    ``flow_links()``, PLAN 3.2), in scene order; None when none has. Junctions start at
+    ``ambient`` (the scene's ``ambient_c``, ADR-0007 decision 18)."""
     nodes = [n for c in components for n in getattr(c, "flow_nodes", list)()]
     links = [lk for c in components for lk in getattr(c, "flow_links", list)()]
     if not nodes and not links:
         return None
-    net = Network.build(nodes, links)
+    net = Network.build(nodes, links, ambient=ambient)
     by_id = {c.id: c for c in components}
     for comp in components:
         built = getattr(comp, "flow_built", None)

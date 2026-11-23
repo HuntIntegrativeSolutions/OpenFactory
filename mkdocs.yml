@@ -72,6 +72,7 @@ nav:
       - guides/plantpax-tank-level.md
       - guides/inline-reject.md
       - guides/silo-batch-weigh.md
+      - guides/hx-temperature-loop.md
   - Reference:
       - scene-format.md
       - editor.md

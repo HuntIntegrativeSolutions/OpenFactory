@@ -646,7 +646,27 @@ def link_ports(row: Equipment) -> tuple[str, ...]:
 
     if row.type == "tank":
         return ("bottom", "top", *(row.params.get("nozzles") or {}))
+    if row.type == "heat_exchanger":
+        return ("hot", "cold")
     return PIPE_PORT_NAMES.get(row.type, ())
+
+
+def _check_exchangers(model: Takeoff, err: Any) -> None:
+    """Each side of a heat exchanger (PLAN 5.8a) has one connection into it and one out of it:
+    a side is a link of the flow network, with one ``from`` and one ``to``."""
+    for e in model.equipment:
+        if e.type != "heat_exchanger":
+            continue
+        for side in ("hot", "cold"):
+            name = f"{e.tag}.{side}"
+            into = [c for c in model.connections if c.to == name]
+            out_of = [c for c in model.connections if c.from_ == name]
+            for way, ends in (("into", into), ("out of", out_of)):
+                if not ends:
+                    err(e, f"{e.tag}'s {side} side has no connection {way} it")
+                for extra in ends[1:]:
+                    err(extra, f"{e.tag}'s {side} side already has a connection {way} it "
+                               f"({ends[0].row})")  # fmt: skip
 
 
 def check(loaded: Loaded) -> list[Finding]:
@@ -748,9 +768,13 @@ def check(loaded: Loaded) -> list[Finding]:
                 err(c, f"{tag} is a bulk item; bulk items are joined by their own from: and to:, "
                        "not by a connection row")  # fmt: skip
                 continue
+            if item.type == "heat_exchanger" and not port:
+                err(c, f"{tag} is a heat exchanger; name a side ({tag}.hot or {tag}.cold)")
+                continue
             if port and item.type in COMPONENT_MODELS and port not in link_ports(item):
                 ports = ", ".join(link_ports(item)) or "none"
                 err(c, f"connection end {end!r}: a {item.type} has no port {port!r} ({ports})")
+    _check_exchangers(model, err)
 
     for io in model.io:
         item = by_tag.get(io.equipment)

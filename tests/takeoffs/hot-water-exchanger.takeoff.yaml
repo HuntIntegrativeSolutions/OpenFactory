@@ -1,0 +1,37 @@
+# Test fixture (PLAN 5.8a, takeoff of the heat exchanger, 2026-11-22): a made-up hot-water loop
+# heating mains water through a plate exchanger, written for the tests and drawn from no customer
+# drawing. A pump draws from a heated tank through a control valve into the exchanger's hot side
+# and back to the tank's top; mains water passes its cold side into a second tank. A P&ID and an
+# exchanger data sheet only: every row is laid out. Not a shipped scene. Training and demo use
+# only. Not a safety-rated simulation.
+takeoff: "0.1"
+plant: {name: hot-water-exchanger, description: A test hot-water loop heating mains water.}
+drawings:
+  - {id: P-1, kind: pid, title: Test Hot Water Exchanger P&ID, rev: A}
+  - {id: DS-1, kind: other, title: Test Plate Exchanger Data Sheet, rev: A}
+equipment:
+  - {row: EQ-1, tag: TK-1, type: tank, description: Test Hot Water Tank,
+     params: {diameter: 1.0, height: 1.6, initial_level: 1.2, initial_temperature_c: 75},
+     ref: [{sheet: P-1}], confidence: read}
+  - {row: EQ-2, tag: P-1, type: pump, description: Test Hot Water Pump,
+     params: {design_flow_m3h: 3.0, design_head_m: 12.0}, ref: [{sheet: P-1}], confidence: read}
+  - {row: EQ-3, tag: TV-1, type: valve_control, description: Test Hot Water Control Valve,
+     params: {kv: 4}, ref: [{sheet: P-1}], confidence: read}
+  - {row: EQ-4, tag: HX-1, type: heat_exchanger, description: Test Plate Heat Exchanger,
+     params: {ua_w_per_k: 1500, hot: {design_flow_m3h: 3.0, design_drop_kpa: 30},
+              cold: {design_flow_m3h: 1.2, design_drop_kpa: 20}},
+     ref: [{sheet: P-1}, {sheet: DS-1}], confidence: read}
+  - {row: EQ-5, tag: SUP-1, type: supply, description: Test Mains Water,
+     params: {pressure_bar: 2.0, temperature_c: 15}, ref: [{sheet: P-1}], confidence: read}
+  - {row: EQ-6, tag: TK-2, type: tank, description: Test Warm Water Tank,
+     params: {diameter: 0.8, height: 1.5, initial_level: 0.5}, ref: [{sheet: P-1}], confidence: read}
+connections:
+  - {row: CN-1, from: TK-1.bottom, to: P-1.suction, line: 25-HW-1, ref: [{sheet: P-1}], confidence: read}
+  - {row: CN-2, from: P-1.discharge, to: TV-1, line: 25-HW-2, ref: [{sheet: P-1}], confidence: read}
+  - {row: CN-3, from: TV-1, to: HX-1.hot, line: 25-HW-3, ref: [{sheet: P-1}], confidence: read}
+  - {row: CN-4, from: HX-1.hot, to: TK-1.top, line: 25-HW-4, ref: [{sheet: P-1}], confidence: read}
+  - {row: CN-5, from: SUP-1, to: HX-1.cold, line: 20-CW-1, ref: [{sheet: P-1}], confidence: read}
+  - {row: CN-6, from: HX-1.cold, to: TK-2.top, line: 20-CW-2, ref: [{sheet: P-1}], confidence: read}
+io:
+  - {row: IO-1, equipment: P-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-2, equipment: TV-1, port: position, signal: AO, ref: [{sheet: P-1}], confidence: read}

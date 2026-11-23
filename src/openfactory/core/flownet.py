@@ -45,9 +45,29 @@ network is solved again for the rest of the tick. A tank above its height overfl
 holds and the excess is counted in :attr:`Tank.overflow`. So the change in all tank volumes
 equals the supplies' delivery minus the drains' receipt minus overflow, every tick, to rounding.
 
-Each tank is well mixed: its temperature and ingredient fractions take the inflows' (a supply's
-own, a tank's, or a junction's flow-weighted mix of what enters it) by an exact heat and volume
-balance, plus any heat a heater adds (:attr:`Tank.heat_w`). Properties are water's at 20 °C:
+Each tank is well mixed: its temperature and ingredient fractions take the inflows' by an exact
+heat and volume balance, plus any heat a heater adds (:attr:`Tank.heat_w`).
+
+**Temperature through the links** (PLAN 5.8a, ADR-0007 decision 1). With the flows of a solve
+fixed, :meth:`Network.solve_temperatures` finds every junction's temperature and every link's
+outlet temperature from the nodes that hold state (tanks, supplies, drains). A plain link passes
+its inlet's temperature on; a :class:`HeatExchanger`'s side leaves at a temperature linear in its
+own inlet's and the other side's (effectiveness-NTU, Shah and Sekulić, *Fundamentals of Heat
+Exchanger Design*, Wiley, 2003, doi:10.1002/9780470172605); a junction is the flow-weighted mean of
+what enters it. The relations are taken as a graph of what depends on what, split into strongly
+connected parts (Tarjan) and solved in flow order: a part of one unknown by substitution, summed
+in scene order exactly as the mixing before 5.8a summed it, so a network with no heat exchanger
+gives the same bits; a loop (a recirculation with no tank in it, or two streams coupled through
+an exchanger) by dense Gaussian elimination. The no-flow rule (ADR-0007 decision 1, ruled
+2026-11-22): a junction no flow enters and a link with no flow keep the temperature they last
+had, and so does a loop that only itself feeds (any one temperature satisfies it), so the
+elimination never meets a singular matrix. Junctions and exchanger sides start at the scene's
+ambient (``Network.build(..., ambient=)``). Links and junctions hold no liquid, so none of this
+stores energy: the enthalpy each tank, supply and drain gains or gives is counted
+(``heat_added``, ``heat_delivered``, ``heat_received``, ``overflow_heat``, J above 0 °C), and the
+tanks' enthalpy changes by exactly what those counters say, every tick, to rounding.
+
+Properties are water's at 20 °C:
 NIST Chemistry WebBook (SRD 69), density 998.21 kg/m³ and Cp 4.1841 kJ/(kg·K) at 0.101 MPa
 (IAPWS-95), read 2026-11-07.
 
@@ -60,12 +80,15 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from openfactory.core.kinematics import GRAVITY
 
 #: Water at 20 °C, 0.101 MPa (NIST SRD 69, IAPWS-95).
 DENSITY = 998.21  # kg/m³
 SPECIFIC_HEAT = 4184.1  # J/(kg·K)
+#: Heat capacity of a cubic metre of water, J/(m³·K).
+RHO_CP = DENSITY * SPECIFIC_HEAT
 #: Metres of water per bar (1e5 Pa / (ρ·g)), about 10.21.
 BAR_HEAD = 1e5 / (DENSITY * GRAVITY)
 #: Flow below which a resistance's loss turns linear (m³/s, 3.6 L/h).
@@ -110,6 +133,10 @@ class Tank:
     heat_sources: dict[str, float] = field(default_factory=dict)
     #: Liquid that overflowed the top, in total (m³).
     overflow: float = 0.0
+    #: Energy accounts (J; enthalpy above 0 °C): heat added (heaters, ``heat_w``) and the
+    #: enthalpy that overflowed, in total. Not in any state, so recordings do not carry them.
+    heat_added: float = 0.0
+    overflow_heat: float = 0.0
     known_head = True
 
     @property
@@ -147,6 +174,9 @@ class FixedHead:
     #: Liquid this node has delivered into the network (m³) and taken out of it (m³).
     delivered: float = 0.0
     received: float = 0.0
+    #: The enthalpy of what it delivered and of what it took (J, above 0 °C).
+    heat_delivered: float = 0.0
+    heat_received: float = 0.0
     #: An open drain: it takes liquid but never gives any back (a link would draw air).
     sink_only: bool = False
     known_head = True
@@ -170,6 +200,8 @@ class Junction:
     temperature: float = 20.0
     fractions: dict[str, float] = field(default_factory=dict)
     received: float = 0.0
+    #: The enthalpy of what its demand drew (J, above 0 °C).
+    heat_received: float = 0.0
     known_head = False
 
     @property
@@ -304,6 +336,97 @@ class _DemandLink(Link):
         return self._r() * (2 * q if q >= Q_LIN else Q_LIN)
 
 
+# --- the heat exchanger (PLAN 5.8a, ADR-0007 decision 8) ---------------------------------------
+
+
+#: Within this of a capacity ratio of 1, counterflow's effectiveness is taken at its limit.
+CR_BALANCED = 1e-7
+
+
+def effectiveness(ntu: float, cr: float, arrangement: str) -> float:
+    """Effectiveness of a two-stream exchanger at ``ntu`` = UA / C_min and capacity ratio ``cr``
+    = C_min / C_max (Shah and Sekulić 2003, the counterflow and parallel-flow relations):
+    counterflow ``(1 − e)/(1 − Cr·e)``, ``e = exp(−NTU·(1 − Cr))``, and ``NTU/(1 + NTU)`` at
+    ``Cr = 1``; parallel ``(1 − exp(−NTU·(1 + Cr)))/(1 + Cr)``."""
+    if ntu <= 0:
+        return 0.0
+    if arrangement == "parallel":
+        return (1 - math.exp(-ntu * (1 + cr))) / (1 + cr)
+    if abs(1 - cr) < CR_BALANCED:
+        return ntu / (1 + ntu)
+    e = math.exp(-ntu * (1 - cr))
+    return (1 - e) / (1 - cr * e)
+
+
+@dataclass(eq=False)
+class HeatExchangerSide(Resistance):
+    """One side of a :class:`HeatExchanger`: a resistance of the network whose outlet leaves at
+    ``temperature`` (°C), which the energy solve sets while it flows and keeps while it does
+    not. Its id is ``EXCHANGER.hot`` or ``EXCHANGER.cold``."""
+
+    exchanger: HeatExchanger | None = None
+    role: str = "hot"
+    temperature: float = 20.0
+
+
+@dataclass(eq=False)
+class HeatExchanger:
+    """Two sides that pass heat and no liquid (ADR-0007 decision 8): ``Q = ε·C_min·(T_hot,in −
+    T_cold,in)`` with ``ε`` from :func:`effectiveness` at ``NTU = factor·ua / C_min``,
+    ``C = ρ·cp·|q|``.
+    ``factor`` is 1 clean and less fouled. A side with no flow passes no heat. A side flowing
+    from its ``to`` end to its ``from`` end meets the other side the other way round, so one
+    reversed side turns ``counterflow`` into ``parallel`` and the reverse."""
+
+    id: str
+    ua: float
+    arrangement: str
+    hot: HeatExchangerSide
+    cold: HeatExchangerSide
+    factor: float = 1.0
+    #: Heat passed from the hot side to the cold in the last solve (W; negative if the cold side
+    #: was the hotter).
+    duty_w: float = 0.0
+
+    @classmethod
+    def make(
+        cls,
+        eid: str,
+        ua: float,
+        arrangement: str,
+        hot: tuple[str, str],
+        cold: tuple[str, str],
+        r_hot: float,
+        r_cold: float,
+        position: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    ) -> HeatExchanger:
+        sides = [
+            HeatExchangerSide(f"{eid}.{role}", a, b, position=position, r=r, role=role)
+            for role, (a, b), r in (("hot", hot, r_hot), ("cold", cold, r_cold))
+        ]
+        ex = cls(eid, ua, arrangement, sides[0], sides[1])
+        for side in sides:
+            side.exchanger = ex
+        return ex
+
+    def sides(self) -> list[HeatExchangerSide]:
+        return [self.hot, self.cold]
+
+    def shares(self) -> tuple[float, float]:
+        """``(x_hot, x_cold)``: each side's outlet is ``(1 − x)·T_own,in + x·T_other,in``, with
+        ``x = ε·C_min / C_own``; (0, 0) when either side has no flow."""
+        q_h, q_c = abs(self.hot.flow), abs(self.cold.flow)
+        if q_h == 0.0 or q_c == 0.0:
+            return 0.0, 0.0
+        c_h, c_c = RHO_CP * q_h, RHO_CP * q_c
+        c_min, c_max = min(c_h, c_c), max(c_h, c_c)
+        arrangement = self.arrangement
+        if (self.hot.flow < 0) != (self.cold.flow < 0):
+            arrangement = "parallel" if arrangement == "counterflow" else "counterflow"
+        eps = effectiveness(self.factor * self.ua / c_min, c_min / c_max, arrangement)
+        return min(eps * c_min / c_h, 1.0), min(eps * c_min / c_c, 1.0)
+
+
 # --- coefficients from data-sheet values ------------------------------------------------------
 
 
@@ -321,6 +444,13 @@ def valve_resistance(kv: float, relative_capacity: float) -> float:
         return math.inf
     k = kv * relative_capacity / 3600  # m³/s at a 1 bar drop
     return BAR_HEAD / (k * k)
+
+
+def design_resistance(flow_m3h: float, drop_kpa: float) -> float:
+    """``r`` (s²/m⁵) of a resistance that drops ``drop_kpa`` at ``flow_m3h``: a heat exchanger's
+    side from its design point (ADR-0007 decision 8)."""
+    q = flow_m3h / 3600
+    return drop_kpa * 1000 / (DENSITY * GRAVITY) / (q * q)
 
 
 def kv_from_cv(cv: float) -> float:
@@ -371,6 +501,11 @@ class Network:
         self.tanks = [n for n in self.nodes if isinstance(n, Tank)]
         self.fixed = [n for n in self.nodes if isinstance(n, FixedHead)]
         self.junctions = [n for n in self.nodes if isinstance(n, Junction)]
+        self.exchangers: list[HeatExchanger] = []
+        for lk in self.links:
+            ex = lk.exchanger if isinstance(lk, HeatExchangerSide) else None
+            if ex is not None and ex not in self.exchangers:
+                self.exchangers.append(ex)
         self.stats = FlowStats()
         self._demand_links: dict[str, _DemandLink] = {}
         self._outlets: dict[str, FixedHead] = {}
@@ -378,9 +513,11 @@ class Network:
     # -- building ---------------------------------------------------------------------------
 
     @classmethod
-    def build(cls, nodes: Iterable[Node], links: Iterable[Link]) -> Network:
+    def build(cls, nodes: Iterable[Node], links: Iterable[Link], ambient: float = 20.0) -> Network:
         """Resolve every link end: a node id, ``TANK.nozzle``, or another link's id (an implicit
-        junction ``A>B`` at B's position, where A.to names B and B.from names A)."""
+        junction ``A>B`` at B's position, where A.to names B and B.from names A); a heat
+        exchanger's side is a link named ``HX.hot`` or ``HX.cold``. Every junction and exchanger
+        side starts at ``ambient`` (°C, the scene's ``ambient_c``; ADR-0007 decision 18)."""
         nodes, links = list(nodes), list(links)
         by_node = {n.id: n for n in nodes}
         by_link = {lk.id: lk for lk in links}
@@ -397,6 +534,8 @@ class Network:
 
         def resolve(link: Link, ref: str, is_to: bool) -> tuple[Node, str | None]:
             name, _, nozzle = ref.partition(".")
+            if ref in by_link:  # a whole id first: an exchanger's side has a dot in it
+                name, nozzle = ref, ""
             if name in by_link:
                 other = by_link[name]
                 back = other.from_ref if is_to else other.to_ref
@@ -434,6 +573,11 @@ class Network:
             if link.start[0] is link.end[0] and link.start[1] == link.end[1]:
                 raise FlowNetError(f"{link.id}: both ends are {link.from_ref}")
         net = cls([*nodes, *implicit.values()], links)
+        for j in net.junctions:
+            j.temperature = ambient
+        for lk in links:
+            if isinstance(lk, HeatExchangerSide):
+                lk.temperature = ambient
         attached = {id(e[0]) for lk in links for e in (lk.start, lk.end)}  # type: ignore[index]
         for node in net.junctions:
             if id(node) not in attached:
@@ -659,60 +803,157 @@ class Network:
                     best = (t, node, height)
         return best
 
-    def _mix(self) -> dict[int, tuple[float, dict[str, float]]]:
-        """Temperature and fractions of what each junction passes on: the flow-weighted mix of
-        what enters it (a few passes, in order, for junctions fed by junctions)."""
-        out: dict[int, tuple[float, dict[str, float]]] = {
-            id(j): (j.temperature, dict(j.fractions)) for j in self.junctions
-        }
+    # -- temperatures (PLAN 5.8a, ADR-0007 decision 1) ------------------------------------------
 
-        def source(end: tuple[Node, str | None]) -> tuple[float, dict[str, float]]:
+    def solve_temperatures(self) -> dict[int, float]:
+        """Every junction's and exchanger side's temperature for the current flows (module
+        docstring, "Temperature through the links"). Returns the temperature each flowing link
+        delivers at its outlet, by ``id(link)``."""
+        feeds: dict[int, list[Link]] = {id(j): [] for j in self.junctions}
+        for lk in self.links:
+            if lk.flow == 0.0:
+                continue
+            out = lk.end[0] if lk.flow > 0 else lk.start[0]  # type: ignore[index]
+            if id(out) in feeds:
+                feeds[id(out)].append(lk)
+
+        def inlet(lk: Link) -> Node:
+            return lk.start[0] if lk.flow > 0 else lk.end[0]  # type: ignore[index]
+
+        def source(lk: Link) -> Any:
+            """What a flowing link delivers: its own outlet (a side) or its inlet's temperature."""
+            return lk if isinstance(lk, HeatExchangerSide) else inlet(lk)
+
+        # each unknown is the weighted sum of its terms over its divisor
+        unknowns: dict[int, Any] = {}
+        terms: dict[int, list[tuple[float, Any]]] = {}
+        for j in self.junctions:
+            if feeds[id(j)]:
+                unknowns[id(j)] = j
+                terms[id(j)] = [(abs(lk.flow), source(lk)) for lk in feeds[id(j)]]
+        for ex in self.exchangers:
+            x_hot, x_cold = ex.shares()
+            for side, other, x in ((ex.hot, ex.cold, x_hot), (ex.cold, ex.hot, x_cold)):
+                if side.flow == 0.0:
+                    continue
+                unknowns[id(side)] = side
+                terms[id(side)] = [(1.0 - x, inlet(side))]
+                if x > 0.0:
+                    terms[id(side)].append((x, inlet(other)))
+        solved: dict[int, float] = {}
+
+        def value(obj: Any) -> float:
+            return solved.get(id(obj), obj.temperature)
+
+        for part in _strong_parts(
+            list(unknowns),
+            {k: [id(o) for w, o in terms[k] if w != 0.0 and id(o) in unknowns] for k in unknowns},
+        ):
+            if len(part) == 1 and all(id(o) != part[0] for _, o in terms[part[0]]):
+                key = part[0]
+                obj = unknowns[key]
+                if isinstance(obj, Junction):  # the flow-weighted mean, as the mixing summed it
+                    q_sum, heat = 0.0, 0.0
+                    for q, o in terms[key]:
+                        q_sum += q
+                        heat += q * value(o)
+                    solved[key] = heat / q_sum
+                else:
+                    total = 0.0
+                    for w, o in terms[key]:
+                        total += w * value(o)
+                    solved[key] = total
+                continue
+            inside = {k: i for i, k in enumerate(part)}
+            fed = any(w != 0.0 and id(o) not in inside for k in part for w, o in terms[k])
+            if not fed:  # a loop only itself feeds: it keeps what it had (ADR-0007 decision 1)
+                for k in part:
+                    solved[k] = unknowns[k].temperature
+                continue
+            n = len(part)
+            a = [[0.0] * n for _ in range(n)]
+            b = [0.0] * n
+            for k, i in inside.items():
+                for w, o in terms[k]:
+                    a[i][i] += w if isinstance(unknowns[k], Junction) else 0.0
+                    if id(o) in inside:
+                        a[i][inside[id(o)]] -= w
+                    else:
+                        b[i] += w * value(o)
+                if not isinstance(unknowns[k], Junction):
+                    a[i][i] += 1.0
+            for k, t in zip(part, _solve_dense(a, b), strict=True):
+                solved[k] = t
+        for key, obj in unknowns.items():
+            obj.temperature = solved[key]
+        for ex in self.exchangers:
+            if ex.hot.flow == 0.0 or ex.cold.flow == 0.0:
+                ex.duty_w = 0.0
+            else:
+                t_in = inlet(ex.hot).temperature
+                ex.duty_w = RHO_CP * abs(ex.hot.flow) * (t_in - ex.hot.temperature)
+        return {id(lk): source(lk).temperature for lk in self.links if lk.flow != 0.0}
+
+    def _mix(self) -> dict[int, dict[str, float]]:
+        """Ingredient fractions of what each junction passes on: the flow-weighted mix of what
+        enters it (a few passes, in order, for junctions fed by junctions). Temperatures are
+        :meth:`solve_temperatures`'s."""
+        out: dict[int, dict[str, float]] = {id(j): dict(j.fractions) for j in self.junctions}
+
+        def source(end: tuple[Node, str | None]) -> dict[str, float]:
             node = end[0]
             if isinstance(node, Junction):
                 return out[id(node)]
-            return node.temperature, node.fractions
+            return node.fractions
 
         links = self.links
         for _ in range(len(self.junctions) + 1):
             for j in self.junctions:
-                q_sum, heat, frac = 0.0, 0.0, {}  # type: ignore[var-annotated]
+                q_sum, frac = 0.0, {}  # type: ignore[var-annotated]
                 for lk in links:
                     if lk.end[0] is j and lk.flow > 0:  # type: ignore[index]
-                        q, (t, fr) = lk.flow, source(lk.start)  # type: ignore[arg-type]
+                        q, fr = lk.flow, source(lk.start)  # type: ignore[arg-type]
                     elif lk.start[0] is j and lk.flow < 0:  # type: ignore[index]
-                        q, (t, fr) = -lk.flow, source(lk.end)  # type: ignore[arg-type]
+                        q, fr = -lk.flow, source(lk.end)  # type: ignore[arg-type]
                     else:
                         continue
                     q_sum += q
-                    heat += q * t
                     for name, x in fr.items():
                         frac[name] = frac.get(name, 0.0) + q * x
                 if q_sum > 0:
-                    out[id(j)] = (heat / q_sum, {k: v / q_sum for k, v in frac.items()})
+                    out[id(j)] = {k: v / q_sum for k, v in frac.items()}
         for j in self.junctions:
-            j.temperature, j.fractions = out[id(j)]
+            j.fractions = out[id(j)]
         return out
 
     def _advance(self, t: float, rate: dict[int, float]) -> None:
         """Move every tank and fixed node ``t`` seconds along the current flows."""
         if t <= 0:
             return
+        delivered = self.solve_temperatures()
         mixed = self._mix()
 
-        def source(end: tuple[Node, str | None]) -> tuple[float, dict[str, float]]:
+        def fractions(end: tuple[Node, str | None]) -> dict[str, float]:
             node = end[0]
             if isinstance(node, Junction):
                 return mixed[id(node)]
-            return node.temperature, node.fractions
+            return node.fractions
 
         inflow: dict[int, list[tuple[float, float, dict[str, float]]]] = {
             id(k): [] for k in self.tanks
         }
+        fixed = {id(n) for n in self.fixed}
         for lk in self.links:
-            if lk.flow > 0 and id(lk.end[0]) in inflow:  # type: ignore[index]
-                inflow[id(lk.end[0])].append((lk.flow, *source(lk.start)))  # type: ignore[arg-type,index]
-            elif lk.flow < 0 and id(lk.start[0]) in inflow:  # type: ignore[index]
-                inflow[id(lk.start[0])].append((-lk.flow, *source(lk.end)))  # type: ignore[arg-type,index]
+            if lk.flow == 0.0:
+                continue
+            src, dst = (lk.start, lk.end) if lk.flow > 0 else (lk.end, lk.start)  # type: ignore[assignment]
+            q = abs(lk.flow)
+            if id(dst[0]) in inflow:  # type: ignore[index]
+                inflow[id(dst[0])].append((q, delivered[id(lk)], fractions(src)))  # type: ignore[arg-type,index]
+            if id(src[0]) in fixed:  # type: ignore[index]
+                src[0].heat_delivered += RHO_CP * q * t * src[0].temperature  # type: ignore[index,union-attr]
+            if id(dst[0]) in fixed:  # type: ignore[index]
+                dst[0].heat_received += RHO_CP * q * t * delivered[id(lk)]  # type: ignore[index,union-attr]
         for tank in self.tanks:
             q_net = rate[id(tank)]
             q_in = sum(q for q, _, _ in inflow[id(tank)])
@@ -723,6 +964,7 @@ class Network:
             heat += sum(q * t * temp for q, temp, _ in inflow[id(tank)])
             power = tank.heat_w + sum(tank.heat_sources.values())
             heat += power * t / (DENSITY * SPECIFIC_HEAT)
+            tank.heat_added += power * t
             frac = {k: old * v - q_out * t * v for k, v in tank.fractions.items()}
             for q, _, fr in inflow[id(tank)]:
                 for k, v in fr.items():
@@ -734,6 +976,7 @@ class Network:
                 tank.fractions = {k: max(v / new, 0.0) for k, v in frac.items()}
             if new > tank.capacity:
                 tank.overflow += new - tank.capacity
+                tank.overflow_heat += RHO_CP * (new - tank.capacity) * tank.temperature
                 new = tank.capacity
             tank.volume = new
         for node in self.fixed:
@@ -744,7 +987,9 @@ class Network:
                 node.delivered -= q
         for link in self._demand_links.values():
             if link.flow > 0:
-                link.junction.received += link.flow * t  # type: ignore[union-attr]
+                j = link.junction
+                j.received += link.flow * t  # type: ignore[union-attr]
+                j.heat_received += RHO_CP * link.flow * t * j.temperature  # type: ignore[union-attr]
 
     def step(self, dt: float) -> None:
         """Advance the network ``dt`` seconds (module docstring, "Integration")."""
@@ -773,6 +1018,48 @@ class Network:
 
     def total_volume(self) -> float:
         return sum(t.volume for t in self.tanks)
+
+
+def _strong_parts(keys: list[int], edges: dict[int, list[int]]) -> list[list[int]]:
+    """Tarjan's strongly connected parts of the graph ``keys`` → ``edges`` (what each depends
+    on), each listed after every part it depends on; iterative, in a fixed order."""
+    index: dict[int, int] = {}
+    low: dict[int, int] = {}
+    on_stack: set[int] = set()
+    stack: list[int] = []
+    parts: list[list[int]] = []
+    for root in keys:
+        if root in index:
+            continue
+        work = [(root, 0)]
+        while work:
+            v, i = work.pop()
+            if i == 0:
+                index[v] = low[v] = len(index)
+                stack.append(v)
+                on_stack.add(v)
+            children = edges[v]
+            if i < len(children):
+                work.append((v, i + 1))
+                w = children[i]
+                if w not in index:
+                    work.append((w, 0))
+                elif w in on_stack:
+                    low[v] = min(low[v], index[w])
+                continue
+            if low[v] == index[v]:
+                part = []
+                while True:
+                    w = stack.pop()
+                    on_stack.discard(w)
+                    part.append(w)
+                    if w == v:
+                        break
+                parts.append(part[::-1])
+            if work:
+                parent = work[-1][0]
+                low[parent] = min(low[parent], low[v])
+    return parts
 
 
 def _solve_dense(a: list[list[float]], b: list[float]) -> list[float]:
