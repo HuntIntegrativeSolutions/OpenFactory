@@ -128,7 +128,7 @@ def test_air_mass_balances_at_every_junction_and_end_to_end_every_tick():
 
     run(loaded, 5.0, {"FAN_01_RUN_DO": True, "FAN_01_SPD_AO": 100.0}, each)
     assert net.links[0].flow > 0.1  # it moves air
-    assert worst[0] < 1e-6  # continuity to the solver's accuracy
+    assert worst[0] < 1e-12  # continuity, to rounding
     assert worst[1] < 1e-12  # what entered left, to rounding
     water_in = sum(n.water_delivered for n in net.fixed)
     water_out = sum(n.water_received for n in net.fixed)
@@ -380,3 +380,72 @@ def test_never_saturated_passes_air_that_is_heated_and_needs_an_air_network():
             "components": [{"id": "TK_01", "type": "tank", "description": "Tank",
                             "position": [0, 0, 0]}],
         })  # fmt: skip
+
+
+# --- air to air, and the air lint codes (written after the code) --------------------------------
+
+
+def test_a_recuperator_passes_heat_air_to_air_with_no_liquid_network():
+    comps = [
+        inlet("AI_01", 0, 60.0, 10.0), fan("FAN_01", "AI_01", "HX_01.hot", 1),
+        inlet("AI_02", 0, 0.0, 80.0),
+        {"id": "FAN_02", "type": "fan", "description": "Supply Fan", "position": [1, 1, 3],
+         "from": "AI_02", "to": "HX_01.cold", "design_flow_m3h": 2000,
+         "design_pressure_pa": 400, "io": {"run": "FAN_02_RUN_DO"}},
+        {"id": "HX_01", "type": "heat_exchanger", "description": "Plate Recuperator",
+         "position": [2, 0, 1.5], "ua_w_per_k": 600,
+         "hot": {"from": "FAN_01", "to": "AO_01", "design_flow_m3h": 2000, "design_drop_pa": 100},
+         "cold": {"from": "FAN_02", "to": "AO_02", "design_flow_m3h": 2000,
+                  "design_drop_pa": 100}},
+        outlet("AO_01", 4), outlet("AO_02", 4, 3),
+    ]  # fmt: skip
+    loaded = build(scene(comps))
+    assert loaded.flownet is None  # air alone: the air network solves its own energy
+    worst = [0.0]
+    air = loaded.airnet
+
+    def each(ld):
+        net = sum(n.heat_delivered - n.heat_received for n in air.fixed)
+        worst[0] = max(worst[0], abs(net) / max(sum(n.heat_delivered for n in air.fixed), 1.0))
+
+    run(loaded, 5.0, {"FAN_01_RUN_DO": True, "FAN_01_SPD_AO": 100.0, "FAN_02_RUN_DO": True}, each)
+    hx = loaded.component("HX_01").exchanger
+    hot_gave = fn.capacity_rate(hx.hot) * (60.0 - hx.hot.temperature)
+    cold_took = fn.capacity_rate(hx.cold) * (hx.cold.temperature - 0.0)
+    assert hot_gave > 5000  # it passes heat
+    assert cold_took == pytest.approx(hot_gave, rel=1e-9)
+    assert hx.duty_w == pytest.approx(hot_gave, rel=1e-12)
+    assert worst[0] < 1e-12  # what came in left, every tick
+
+
+def _lint(tmp_path, comps):
+    import yaml
+
+    from openfactory.lint import lint_scene
+
+    path = tmp_path / "air.yaml"
+    data = scene(comps).model_dump(by_alias=True, exclude_unset=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return [(f.code, f.message) for f in lint_scene(path)]
+
+
+def test_lint_e110_an_air_network_with_no_outlet(tmp_path):
+    comps = [inlet("AI_01", 0, 20.0), fan("FAN_01", "AI_01", "AJ_01", 1),
+             {"id": "AJ_01", "type": "air_junction", "description": "Dead End Plenum",
+              "position": [2, 1, 0]}]  # fmt: skip
+    found = [m for c, m in _lint(tmp_path, comps) if c == "E110"]
+    assert len(found) == 1 and "no air_outlet" in found[0], found
+    assert not [c for c, _ in _lint(tmp_path, series(20.0)) if c == "E110"]
+
+
+def test_lint_w219_a_fan_too_weak_for_its_run_but_not_on_a_branch(tmp_path):
+    weak = series(20.0)
+    weak[2].update({"diameter": 0.15, "length": 40.0})  # far too much drop for 2000 m3/h
+    found = [m for c, m in _lint(tmp_path, weak) if c == "W219"]
+    assert len(found) == 1 and found[0].startswith("FAN_01: shutoff pressure 532 Pa"), found
+    branched = [*weak[:2], {**weak[2], "to": "AJ_01"},
+                {"id": "AJ_01", "type": "air_junction", "description": "Plenum",
+                 "position": [3, 1, 0]},
+                duct("DU_02", "AJ_01", "AO_01", 4), duct("DU_03", "AJ_01", "AO_02", 4),
+                outlet("AO_01", 5), outlet("AO_02", 5, 1)]  # fmt: skip
+    assert not [c for c, _ in _lint(tmp_path, branched) if c == "W219"]  # a branch: not summed

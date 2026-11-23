@@ -93,8 +93,10 @@ With OpenPLC, follow [the quickstart](openplc-quickstart.md) for the container, 
 int16_scaled` (the commands are in the [guides index](README.md)). Run under OpenPLC v3 (commit
 `b5d4135`, the quickstart's pin, built natively and run directly with a hand-written Slave
 Device config polling every 100 ms) on 2026-11-22, the program passed all six checks at 60 s and
-at 300 s: the supply air held 29.86 to 29.99 °C from 45 s over 60 s, and 29.05 to 30.04 °C over
-300 s, through the air-flow step; the hot-water tank 75.00 to 75.97 °C.
+at 300 s: the supply air held 29.63 to 29.93 °C from 45 s over 60 s, and 29.07 to 30.05 °C over
+300 s, through the air-flow step; the hot-water tank 75.00 to 76.00 °C. The run is in real time
+over Modbus, so the numbers move a few hundredths from run to run (an earlier pair gave 29.86 to
+29.99 °C and 29.05 to 30.04 °C).
 
 ## Expected result
 
@@ -139,7 +141,14 @@ tank's enthalpy changes by what the heater gave less what the air took, to 5e-13
 - Jam the damper at 25 % (`--fault DMP_01=jammed --fault-at 30`): the step never comes, the
   flow stays at 3,381 m³/h, and the program cannot tell unless it compares `DMP_01_ZT_AI` with
   its command.
-- Set TR to 2 s and watch the step ring; set it to 60 s and it takes minutes to recover.
-- Cool the coil instead: set `TK_01.initial_temperature_c` to 5 and the inlet to 30 °C at
-  90 %RH. The air leaves above saturation, since OpenFactory keeps its water (it models no
-  condensation), and `never_saturated` fails naming the coil's air side.
+- Change the reset time. At TR 2 s the dip after the step is shallower, 29.32 °C, and the supply
+  air is back within 0.1 °C of 30 °C at 131 s instead of 158 s. At TR 60 s the loop has not
+  reached 30 °C by the step (29.01 °C at 120 s) and falls to 22.40 °C after it, failing
+  `value_within`: too little integral action for this disturbance.
+- Cool the coil instead. In a copy of the scene, set `TK_01`'s `initial_temperature_c` to 5 (a
+  chilled-water tank) and the intake to 30 °C at 90 %RH, and run it with the outputs forced
+  rather than the heating program, which would keep the valve shut at a 30 °C supply:
+  `uv run openfactory run copy.yaml --force FAN_01_RUN_DO=true --force P_01_RUN_DO=true
+  --force TV_01_POS_AO=100 --force DMP_01_POS_AO=100`. The air leaves the coil at 15.2 °C and
+  221 %RH, since OpenFactory keeps its water (it models no condensation), and the checks panel
+  shows `never_saturated` failed from 0.22 s, naming the coil's air side `HC_01.cold`.

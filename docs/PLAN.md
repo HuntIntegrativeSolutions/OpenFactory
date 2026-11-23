@@ -4740,7 +4740,8 @@ trusts it.
         - `tests/unit/test_airnet.py`: dry air and water balanced at every junction and end to
           end every tick; a fan's flow, pressure and power at two speeds (ratios 0.5, 0.25,
           0.125 to 1e-5); a 200 °C and a 20 °C duct at one speed move the same volume and mass
-          in their density ratio; a damper's characteristic; a coil heating air from a hot-water
+          in their density ratio; a damper's characteristic; a recuperator, air to air with no
+          liquid network; lint E110 and W219; a coil heating air from a hot-water
           loop with energy balanced across both networks every tick (residual under 1e-9 of the
           air's heat); no flow on either side; a duct's loss to ambient; transmitters; ends kept
           in their network; `never_saturated`.
@@ -4749,7 +4750,7 @@ trusts it.
           coil's hot water; at 120 s the damper steps from 25 % to 100 % (3,381 to 4,268 m³/h).
           6 of 6 checks at 60 s and 300 s under the stand-in (supply air 29.63 to 29.92 °C and
           29.06 to 30.02 °C from 45 s) and under OpenPLC v3 (`b5d4135`, native build, 100 ms
-          polling: 29.86 to 29.99 °C and 29.05 to 30.04 °C). A do-nothing program fails
+          polling: 29.63 to 29.93 °C and 29.07 to 30.05 °C). A do-nothing program fails
           `value_within` (20.00 °C) and `max_starts` at 60 s; a tenth of the gain fails
           `value_within` at 60 s and 300 s. Over 300 s: 377.079 kg of moist air in and out,
           worst gap 3.2e-12 kg; water 5.3e-15 kg of 1.618 kg; energy residual 4.7e-6 J of
