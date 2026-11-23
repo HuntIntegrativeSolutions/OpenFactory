@@ -369,7 +369,13 @@ CC-BY GLTF models replace primitives where it helps readability.
 | `slide_gate` | open | opened, closed, plugged | Feeder link under a bin or supply: opens over `travel_s`, `capacity_kg_s` × opening. | 5 (5.7a) |
 | `bucket_elevator` | run | running, motion, plugged | Carrying link lifting `height` m in `travel_s`; `motion` an underspeed switch (80 %); trip, plugged-head and slipping-belt faults. | 5 (5.7b) |
 | `bulk_belt` | run, speed (opt) | running, motion, rate (AI, kg/s) | Carrying link: plug flow over `length / speed_mps`; its belt scale reads the load at `scale_at` times belt speed; trip and slipping faults. | 5 (5.7b) |
-| `heat_exchanger` | — | — | Two links of the flow network, `hot` and `cold`, with their own ends: heat and no liquid passes, by effectiveness-NTU at a fixed UA (`counterflow` or `parallel`); each side a resistance from its design point; outlets solved with the network's temperatures (ADR-0007); `fouled` fault; transmitters read `HX.hot.temperature`. | 5 (5.8a) |
+| `heat_exchanger` | — | — | Two links, `hot` and `cold`, each in the liquid or (5.8b) the air network, with their own ends: heat and no liquid passes, by effectiveness-NTU at a fixed UA (`counterflow` or `parallel`); each side a resistance from its design point; outlets solved with the network's temperatures (ADR-0007); `fouled` fault; transmitters read `HX.hot.temperature`. | 5 (5.8a) |
+| `air_inlet` | — | — | Node of the air network (ADR-0007): outside air at 0 Pa gauge, at its temperature and humidity; gives air only. | 5 (5.8b) |
+| `air_outlet` | — | — | Node of the air network: air leaving to the atmosphere at 0 Pa; takes air only. | 5 (5.8b) |
+| `air_junction` | — | — | Node of the air network whose pressure is solved; mixes humidity by dry-air mass and temperature by capacity. | 5 (5.8b) |
+| `duct` | — | — | Air link: `(f·L/D + Σk)·ρv²/2`, round or rectangular, at its upstream density; optional loss to ambient. | 5 (5.8b) |
+| `fan` | run, speed (opt) | running, flow_sw | Air link: the pump's curve in Pa at standard air, scaled by inlet density; affinity laws by speed; trip and slipping faults. | 5 (5.8b) |
+| `damper` | position (AO, opt) | position_fb (AI), opened, closed | Air link: `open_k` on its face, a linear or equal-percentage capacity with leakage; strokes in `travel_s`; fail position; jammed fault. | 5 (5.8b) |
 | `scenery` | — | — | A body only: a box of `size` in `color`, or a mesh; no I/O, no physics, parts pass through. The body of the `driven_item` and `variable_item` library composites. | 5 (5.2c) |
 
 #### Milestone 1 behavior as built
@@ -4710,7 +4716,7 @@ trusts it.
         `max_starts`; a loop with a tenth of the gain fails it at 60 s (27.62 to 30.68 °C) and
         at 300 s (27.62 to 39.79 °C) while passing every other check. The scaffold's report
         names the transmitters a `value_within` could grade (a takeoff holds no checks).
-  - [ ] 5.8b The air network: `air_inlet`, `air_outlet`, `air_junction`, `duct`, `fan`,
+  - [x] 5.8b The air network: `air_inlet`, `air_outlet`, `air_junction`, `duct`, `fan`,
         `damper`, and the air side of a heat exchanger (decisions 2 to 7). Done when:
         - air mass balances every tick to rounding;
         - a fan's affinity laws by speed are tested;
@@ -4718,6 +4724,45 @@ trusts it.
         - a shipped scene with a coil in a duct, a fan and a damper exists, either a small new
           one or `hx-temperature-loop` extended;
         - everything else 5.8a lists is done for these types too.
+        *Done (2026-11-22, fourth set, ruling 3):*
+        - `AirNetwork` in `core/flownet.py`: a second instance of the solver, heads in Pa and
+          flows in kg of dry air per second; each link's density from its upstream air at the
+          start of the tick; one energy solve over both networks (`solve_energy`), humidity first
+          by dry-air mass (`mix_scalars`, which now mixes ingredient fractions too, in its own
+          commit, with every kit's bytes unchanged). The fan law scales a fan's pressure by its
+          inlet density, its curve at standard air (ADR-0007, "As built: 5.8b").
+        - `air_inlet`, `air_outlet`, `air_junction`, `duct`, `fan`, `damper`, and an air side on
+          `heat_exchanger` (`design_drop_pa`): schema, JSON Schema, `docs/components.md`, §5,
+          templates, snaps, footprints, `describe()`, viewer builders (`air.test.ts`; screenshots
+          of the scene and of a scaffolded air handler looked at). Transmitters read air
+          temperature, pressure (Pa), flow (m³/h actual) and humidity (%RH). The check
+          `never_saturated`; lint E110 and W219.
+        - `tests/unit/test_airnet.py`: dry air and water balanced at every junction and end to
+          end every tick; a fan's flow, pressure and power at two speeds (ratios 0.5, 0.25,
+          0.125 to 1e-5); a 200 °C and a 20 °C duct at one speed move the same volume and mass
+          in their density ratio; a damper's characteristic; a coil heating air from a hot-water
+          loop with energy balanced across both networks every tick (residual under 1e-9 of the
+          air's heat); no flow on either side; a duct's loss to ambient; transmitters; ends kept
+          in their network; `never_saturated`.
+        - The scene `air-heating-coil`: a fan draws 5 °C outside air through a damper and a
+          hot-water coil to a plenum and two rooms; a PI loop on the supply air throttles the
+          coil's hot water; at 120 s the damper steps from 25 % to 100 % (3,381 to 4,268 m³/h).
+          6 of 6 checks at 60 s and 300 s under the stand-in (supply air 29.63 to 29.92 °C and
+          29.06 to 30.02 °C from 45 s) and under OpenPLC v3 (`b5d4135`, native build, 100 ms
+          polling: 29.86 to 29.99 °C and 29.05 to 30.04 °C). A do-nothing program fails
+          `value_within` (20.00 °C) and `max_starts` at 60 s; a tenth of the gain fails
+          `value_within` at 60 s and 300 s. Over 300 s: 377.079 kg of moist air in and out,
+          worst gap 3.2e-12 kg; water 5.3e-15 kg of 1.618 kg; energy residual 4.7e-6 J of
+          9.22 MJ. Stand-in, OpenPLC program, lockfiles, guide, kit.
+        - The takeoff has the five air types as rows and a duct as a connection row sized from
+          its line number; an air-to-liquid connection is an error; layout puts the air items
+          on their own line. Sample `tests/takeoffs/air-handler.takeoff.yaml`.
+        - Every other shipped scene records the same bytes at 60 s (`build_kit --check`: 15
+          kits current; the hx kit's CONTEXT gains the optional `design_drop_pa` key).
+        - Tick time, µs per tick (stand-in scan and step, mean over 60 s, three runs
+          interleaved, load 4 to 5), before (`67c6bab`) and after: `tank-level-pid` 306, 394,
+          370 and 397, 341, 395; `hx-temperature-loop` 548, 566, 529 and 525, 454, 577;
+          `air-heating-coil` 710, 839, 788 (no before: it cannot load without the air types).
   - [ ] 5.8c `burner`, `dryer`, and moisture and temperature in the solids network (decisions
         9 to 11, amending ADR-0006), with the scene `grain-dryer`. Next round (ruling 4). Done
         when:

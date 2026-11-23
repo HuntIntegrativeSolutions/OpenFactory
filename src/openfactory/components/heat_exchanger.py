@@ -2,19 +2,23 @@
 
 Behavior spec
 -------------
-A plate heat exchanger between two liquid streams. It has two sides, ``hot`` and ``cold``, each a
+A heat exchanger between two streams: liquid to liquid (a plate exchanger), liquid to air (a coil
+in a duct) or air to air (a recuperator; PLAN 5.8b). It has two sides, ``hot`` and ``cold``, each a
 link of the flow network with its own ``from`` and ``to`` (a tank's nozzle, a supply, drain or
 junction, or another link that names the side back as ``HX_01.hot``). No liquid passes between
 the sides; heat does, by the effectiveness-NTU method with a fixed overall conductance
-``ua_w_per_k``: ``Q = ε·C_min·(T_hot,in − T_cold,in)``, with ``C = ρ·cp·q`` of each side's flow and
+``ua_w_per_k``: ``Q = ε·C_min·(T_hot,in − T_cold,in)``, with ``C = ρ·cp·q`` of a liquid side's
+flow and ``C = ṁ·(cp_a + w·cp_v)`` of an air side's, and
 ``ε`` from ``NTU = UA / C_min``, the capacity ratio and the ``arrangement``, ``counterflow`` or
 ``parallel`` (Shah and Sekulić, *Fundamentals of Heat Exchanger Design*, Wiley, 2003,
 doi:10.1002/9780470172605). The names are labels: heat goes from whichever side is hotter. A
 side flowing backwards meets the other the other way round (counterflow acts as parallel). With
 the flows of a tick fixed, each outlet temperature is linear in the two inlet temperatures, so
-the flow network's energy solve finds both with everything else (``core/flownet.py``); a side
-with no flow passes no heat and keeps the temperature it last had. Each side is a resistance that
-drops ``design_drop_kpa`` at ``design_flow_m3h``, quadratic in flow. It holds no liquid and no
+the energy solve finds both with everything else, across both networks (``core/flownet.py``); a
+side with no flow passes no heat and keeps the temperature it last had. A side is in the air
+network when an end names an air item. Each side is a resistance that drops ``design_drop_kpa``
+(a liquid side, default 30) or ``design_drop_pa`` (an air side, default 150, at standard air) at
+``design_flow_m3h``, quadratic in flow. It holds no liquid and no
 heat of its own: what one side gives the other takes, every tick.
 
 No ports: a ``transmitter`` reads a side's outlet temperature or flow
@@ -55,17 +59,28 @@ class HeatExchanger(Component):
             cfg.arrangement,  # type: ignore[attr-defined]
             hot=(cfg.hot.from_, cfg.hot.to),  # type: ignore[attr-defined]
             cold=(cfg.cold.from_, cfg.cold.to),  # type: ignore[attr-defined]
-            r_hot=flownet.design_resistance(cfg.hot.design_flow_m3h, cfg.hot.design_drop_kpa),  # type: ignore[attr-defined]
-            r_cold=flownet.design_resistance(cfg.cold.design_flow_m3h, cfg.cold.design_drop_kpa),  # type: ignore[attr-defined]
+            r_hot=0.0,
+            r_cold=0.0,
             position=pos,  # type: ignore[arg-type]
         )
+        for side in self.exchanger.sides():
+            spec = cfg.side(side.role)  # type: ignore[attr-defined]
+            if spec.network == "air":  # PLAN 5.8b: a coil in a duct, a recuperator
+                side.fluid = "air"
+                side.r_geom = flownet.air_design_resistance(spec.design_flow_m3h, spec.drop_pa())
+                side.set_air(1 / flownet.RHO_STD, 0.0)
+            else:
+                side.r = flownet.design_resistance(spec.design_flow_m3h, spec.drop_kpa())
         self.points: dict[str, list[list[float]]] = {}
 
     def side(self, role: str) -> flownet.HeatExchangerSide:
         return self.exchanger.hot if role == "hot" else self.exchanger.cold
 
     def flow_links(self) -> list[flownet.Link]:
-        return list(self.exchanger.sides())
+        return [s for s in self.exchanger.sides() if s.fluid == "liquid"]
+
+    def air_links(self) -> list[flownet.Link]:
+        return [s for s in self.exchanger.sides() if s.fluid == "air"]
 
     def port_point(self, role: str, end: str) -> list[float]:
         """Scene point of a connection: ``role`` ``hot`` or ``cold``, ``end`` ``inlet`` or
@@ -110,8 +125,8 @@ class HeatExchanger(Component):
     def state(self) -> dict[str, Any]:
         ex = self.exchanger
         return {
-            "hot_flow_m3h": ex.hot.flow * 3600,
-            "cold_flow_m3h": ex.cold.flow * 3600,
+            "hot_flow_m3h": flownet.flow_m3h(ex.hot),
+            "cold_flow_m3h": flownet.flow_m3h(ex.cold),
             "hot_out_c": ex.hot.temperature,
             "cold_out_c": ex.cold.temperature,
             "duty_kw": ex.duty_w / 1000,
@@ -136,13 +151,15 @@ class HeatExchanger(Component):
             "depth": cfg.depth,  # type: ignore[attr-defined]
             "hot_points": self.points.get("hot", []),
             "cold_points": self.points.get("cold", []),
+            # an air side (PLAN 5.8b), only when there is one, so liquid scenes keep their bytes
+            **{f"{s.role}_fluid": "air" for s in self.exchanger.sides() if s.fluid == "air"},
         }
 
 
 def _is_link(by_id: dict[str, Any], ref: str) -> bool:
-    from openfactory.core.schema import LINK_TYPES
+    from openfactory.core.schema import AIR_LINK_TYPES, LINK_TYPES
 
-    return by_id[ref.partition(".")[0]].type in (*LINK_TYPES, "heat_exchanger")
+    return by_id[ref.partition(".")[0]].type in (*LINK_TYPES, *AIR_LINK_TYPES, "heat_exchanger")
 
 
 class _SideView:

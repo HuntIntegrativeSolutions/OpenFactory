@@ -1339,10 +1339,32 @@ class ExchangerSide(StrictModel):
         alias="from", description="Upstream end: TANK.nozzle, a supply, drain, junction, or link."
     )
     to: LinkEnd = Field(description="Downstream end, as `from`.")
-    design_flow_m3h: PositiveFloat = Field(3.0, description="Design flow through this side, m³/h.")
-    design_drop_kpa: PositiveFloat = Field(
-        30.0, description="Pressure drop across this side at its design flow, kPa."
+    design_flow_m3h: PositiveFloat = Field(
+        3.0,
+        description="Design flow through this side, m³/h (an air side: at standard air, "
+        "1.2 kg/m³).",
     )
+    design_drop_kpa: PositiveFloat | None = Field(
+        None,
+        description="A liquid side's pressure drop at its design flow, kPa. Default 30.",
+    )
+    design_drop_pa: PositiveFloat | None = Field(
+        None,
+        description="An air side's pressure drop at its design flow, Pa (PLAN 5.8b). Default 150.",
+    )
+
+    #: The network its ends are in, set when the scene is validated: "liquid" or "air".
+    _network: str = PrivateAttr(default="liquid")
+
+    @property
+    def network(self) -> str:
+        return self._network
+
+    def drop_kpa(self) -> float:
+        return self.design_drop_kpa if self.design_drop_kpa is not None else 30.0
+
+    def drop_pa(self) -> float:
+        return self.design_drop_pa if self.design_drop_pa is not None else 150.0
 
 
 class HeatExchangerIO(IOModel):
@@ -1369,6 +1391,189 @@ class HeatExchanger(ComponentBase):
         return self.hot if role == "hot" else self.cold
 
 
+# --- the air network (PLAN 5.8b, ADR-0007 decisions 2 to 7) -----------------------------------
+
+
+class AirNodeIO(IOModel):
+    """No ports: a transmitter reads an air point (``measures: AJ_01.pressure``)."""
+
+
+class AirInlet(ComponentBase):
+    """Origin: the opening. Outside air into the air network, at atmospheric pressure (PLAN
+    5.8b, ADR-0007 decision 2)."""
+
+    type: Literal["air_inlet"]
+    temperature_c: float | None = Field(
+        None, description="Temperature of the air it gives, °C. Default: the scene's ambient_c."
+    )
+    humidity_pct: Annotated[float, Field(ge=0, le=100)] = Field(
+        50.0, description="Relative humidity of the air it gives, %RH."
+    )
+    io: AirNodeIO = Field(default_factory=AirNodeIO)
+
+
+class AirOutlet(ComponentBase):
+    """Origin: the opening. Air leaving to the atmosphere: a stack, an exhaust, a supply into a
+    room (PLAN 5.8b)."""
+
+    type: Literal["air_outlet"]
+    io: AirNodeIO = Field(default_factory=AirNodeIO)
+
+
+class AirJunction(ComponentBase):
+    """Origin: the tee or plenum. Where ducts meet; its pressure is solved (PLAN 5.8b)."""
+
+    type: Literal["air_junction"]
+    io: AirNodeIO = Field(default_factory=AirNodeIO)
+
+
+class _AirLink(_Link):
+    """A link of the air network (PLAN 5.8b): its ends are air inlets, outlets, junctions, other
+    air links, or the air side of a heat exchanger."""
+
+    from_: LinkEnd = Field(
+        alias="from", description="Upstream end: an air inlet, outlet, junction, or air link."
+    )
+    to: LinkEnd = Field(description="Downstream end, as `from`.")
+
+
+class _Section(StrictModel):
+    """A round section (``diameter``) or a rectangle (``width`` and ``height``)."""
+
+    diameter: PositiveFloat | None = Field(None, description="Round: inside diameter, m.")
+    width: PositiveFloat | None = Field(None, description="Rectangular: inside width, m.")
+    height: PositiveFloat | None = Field(None, description="Rectangular: inside height, m.")
+
+    def _check_section(self, cid: str) -> None:
+        if (self.diameter is None) == (self.width is None or self.height is None) or (
+            self.diameter is not None and (self.width is not None or self.height is not None)
+        ):
+            raise ValueError(f"{cid}: give diameter, or width and height, not both")
+
+    def area(self) -> float:
+        """Flow area, m²."""
+        if self.diameter is not None:
+            return math.pi * self.diameter**2 / 4
+        return self.width * self.height  # type: ignore[operator]
+
+    def hydraulic_diameter(self) -> float:
+        """4·A / perimeter, m: the diameter, or 2·w·h / (w + h)."""
+        if self.diameter is not None:
+            return self.diameter
+        return 2 * self.width * self.height / (self.width + self.height)  # type: ignore[operator]
+
+
+class DuctIO(IOModel):
+    """A duct has no ports: a transmitter reads its air (``measures: DU_01.temperature``)."""
+
+
+class Duct(_AirLink, _Section):
+    """Origin: anywhere along it (an implicit junction made with it downstream sits here). A duct
+    run: ``Δp = (f·L/D + Σk)·ρv²/2`` (PLAN 5.8b, ADR-0007 decision 6)."""
+
+    type: Literal["duct"]
+    length: PositiveFloat | None = Field(
+        None, description="Length, m. Default: the drawn length, its ends through `path`."
+    )
+    path: list[Vec3] = Field(
+        default_factory=list, description="Points it runs through, scene coordinates (viewer)."
+    )
+    friction_factor: PositiveFloat = Field(0.02, description="Darcy friction factor.")
+    fittings_k: float = Field(
+        0.0, ge=0, description="Summed loss coefficients of its bends and fittings."
+    )
+    ua_w_per_k: float = Field(0.0, ge=0, description="Heat loss to ambient, W/K.")
+    io: DuctIO = Field(default_factory=DuctIO)
+
+    @model_validator(mode="after")
+    def _section(self) -> Duct:
+        if self.diameter is None and self.width is None and self.height is None:
+            self.diameter = 0.3  # the default: a round 300 mm duct
+        self._check_section(self.id)
+        return self
+
+
+class FanIO(IOModel):
+    run: DoTag = port("DO", "Run command", required=True)
+    speed: AoTag | None = port("AO", "Speed command", range=(0.0, 100.0), units="%")
+    running: DiTag | None = port("DI", "Running feedback")
+    flow_sw: DiTag | None = port("DI", "Airflow switch")
+
+
+class Fan(_AirLink):
+    """Origin: the fan's centre. A fan or blower (PLAN 5.8b, ADR-0007 decision 5)."""
+
+    type: Literal["fan"]
+    design_flow_m3h: PositiveFloat = Field(
+        2000.0, description="Design flow, m³/h, at standard air (1.2 kg/m³)."
+    )
+    design_pressure_pa: PositiveFloat = Field(
+        500.0, description="Pressure it develops at its design flow, Pa, at standard air."
+    )
+    shutoff_pressure_pa: PositiveFloat | None = Field(
+        None, description="Pressure at no flow, Pa. Default 133 % of design_pressure_pa."
+    )
+    flow_sw_pa: PositiveFloat = Field(
+        50.0, description="The airflow switch is on while the fan develops more than this, Pa."
+    )
+    efficiency: Annotated[float, Field(gt=0, le=1)] = Field(
+        0.65, description="Air power over shaft power, for its power reading."
+    )
+    io: FanIO
+
+    @model_validator(mode="after")
+    def _curve(self) -> Fan:
+        shut = self.shutoff_pressure_pa
+        if shut is not None and shut <= self.design_pressure_pa:
+            raise ValueError(f"{self.id}: shutoff_pressure_pa must be above design_pressure_pa")
+        return self
+
+
+class DamperIO(IOModel):
+    position: AoTag | None = port("AO", "Position command", range=(0.0, 100.0), units="%")
+    position_fb: AiTag | None = port("AI", "Position feedback", range=(0.0, 100.0), units="%")
+    opened: DiTag | None = port("DI", "Open limit switch")
+    closed: DiTag | None = port("DI", "Closed limit switch")
+
+
+class Damper(_AirLink, _Section):
+    """Origin: the damper's frame. A control or shut-off damper (PLAN 5.8b, ADR-0007 decision
+    7); its face is ``diameter`` or ``width`` by ``height``."""
+
+    type: Literal["damper"]
+    open_k: PositiveFloat = Field(0.5, description="Loss coefficient fully open, on its face.")
+    leakage: Annotated[float, Field(gt=0, lt=1)] = Field(
+        0.02, description="Shut, the fraction of its open flow it passes at the same drop."
+    )
+    characteristic: Literal["linear", "equal_percentage"] = Field(
+        "linear", description="Inherent flow characteristic between shut and open."
+    )
+    rangeability: Annotated[float, Field(gt=1)] = Field(
+        50.0, description="Equal percentage: full capacity over the capacity just open."
+    )
+    travel_s: PositiveFloat = Field(15.0, description="Full stroke, s.")
+    opening: Annotated[float, Field(ge=0, le=100)] = Field(
+        100.0, description="Opening held while position is unbound (a hand damper), %."
+    )
+    fail: Literal["closed", "open", "last"] = Field(
+        "closed", description="Where it goes while the command reads below 0 % (float32 only)."
+    )
+    io: DamperIO = Field(default_factory=DamperIO)
+
+    @model_validator(mode="after")
+    def _section(self) -> Damper:
+        if self.diameter is None and self.width is None and self.height is None:
+            self.diameter = 0.3
+        self._check_section(self.id)
+        return self
+
+
+#: Air network types (PLAN 5.8b, ADR-0007 decisions 2 to 7).
+AIR_NODE_TYPES = frozenset({"air_inlet", "air_outlet", "air_junction"})
+AIR_LINK_TYPES = frozenset({"duct", "fan", "damper"})
+AIR_TYPES = AIR_NODE_TYPES | AIR_LINK_TYPES
+
+
 #: An exchanger's sides, as a link end names them (``HX_01.hot``).
 EXCHANGER_SIDES = ("hot", "cold")
 
@@ -1380,14 +1585,27 @@ MEASURE_UNITS = {
     "fraction": "%",
     "flow": "m³/h",
     "pressure": "bar",
+    "humidity": "%RH",
 }
+#: On an air point, pressure is in Pa (PLAN 5.8b, ADR-0007 decision 14).
+AIR_MEASURE_UNITS = {**MEASURE_UNITS, "pressure": "Pa"}
 #: Which component types offer each quantity.
 MEASURE_ON = {
     "level": {"tank"},
-    "temperature": {"tank", "heat_exchanger"},
+    "temperature": {"tank", "heat_exchanger", "duct", "damper", "fan", "air_junction"},
     "fraction": {"tank"},
-    "flow": {"pipe", "valve_onoff", "valve_control", "pump", "heat_exchanger"},
-    "pressure": {"junction", "drain"},
+    "flow": {
+        "pipe",
+        "valve_onoff",
+        "valve_control",
+        "pump",
+        "heat_exchanger",
+        "duct",
+        "damper",
+        "fan",
+    },  # fmt: skip
+    "pressure": {"junction", "drain", "duct", "damper", "fan", "air_junction"},
+    "humidity": {"heat_exchanger", "duct", "damper", "fan", "air_junction"},
 }
 
 
@@ -1410,12 +1628,15 @@ class Transmitter(ComponentBase):
         str,
         StringConstraints(
             pattern=r"^[A-Z][A-Z0-9_]*\.((hot|cold)\.)?"
-            r"(level|temperature|flow|pressure|fraction\.[a-z][a-z0-9_]*)$"
+            r"(level|temperature|flow|pressure|humidity|fraction\.[a-z][a-z0-9_]*)$"
         ),
     ] = Field(
         description="What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, "
         "LINK.flow, JUNCTION.pressure (a consumer drain's too), or a heat exchanger side's "
-        "outlet temperature or flow, HX.hot.temperature or HX.cold.flow."
+        "outlet temperature or flow, HX.hot.temperature or HX.cold.flow. On the air network "
+        "(PLAN 5.8b): a duct's, damper's, fan's or air junction's temperature, pressure (Pa, "
+        "gauge; a link's at its `to` end), flow (m³/h at actual conditions) or humidity (%RH), "
+        "and an air side's temperature, flow or humidity."
     )
     range: tuple[float, float] = Field(description="[lo, hi]: the span of pv (4 to 20 mA).")
     units: Annotated[str, StringConstraints(min_length=1, max_length=16)] | None = Field(
@@ -1443,9 +1664,12 @@ class Transmitter(ComponentBase):
         part = self.measures.split(".")[1]
         return part if part in EXCHANGER_SIDES else None
 
+    #: Whether it reads the air network, set when the scene is validated (PLAN 5.8b).
+    _air: bool = PrivateAttr(default=False)
+
     @property
     def units_text(self) -> str:
-        return self.units or MEASURE_UNITS[self.quantity()]
+        return self.units or (AIR_MEASURE_UNITS if self._air else MEASURE_UNITS)[self.quantity()]
 
 
 class VfdMotorIO(IOModel):
@@ -1840,6 +2064,12 @@ Component = Annotated[
     | Pump
     | Heater
     | HeatExchanger
+    | AirInlet
+    | AirOutlet
+    | AirJunction
+    | Duct
+    | Fan
+    | Damper
     | Transmitter
     | VfdMotor
     | Bin
@@ -1885,6 +2115,12 @@ COMPONENT_MODELS: dict[str, type[ComponentBase]] = {
         Pump,
         Heater,
         HeatExchanger,
+        AirInlet,
+        AirOutlet,
+        AirJunction,
+        Duct,
+        Fan,
+        Damper,
         Transmitter,
         VfdMotor,
         Bin,
@@ -2084,6 +2320,12 @@ SceneComponent = Annotated[
     | Annotated[Pump, Tag("pump")]
     | Annotated[Heater, Tag("heater")]
     | Annotated[HeatExchanger, Tag("heat_exchanger")]
+    | Annotated[AirInlet, Tag("air_inlet")]
+    | Annotated[AirOutlet, Tag("air_outlet")]
+    | Annotated[AirJunction, Tag("air_junction")]
+    | Annotated[Duct, Tag("duct")]
+    | Annotated[Fan, Tag("fan")]
+    | Annotated[Damper, Tag("damper")]
     | Annotated[Transmitter, Tag("transmitter")]
     | Annotated[VfdMotor, Tag("vfd_motor")]
     | Annotated[Bin, Tag("bin")]
@@ -2278,6 +2520,12 @@ class Checks(StrictModel):
         "and the run reaches after_s (PLAN 5.8b).",
     )
 
+    never_saturated: bool = Field(
+        False,
+        description="No air stream is ever above 100 %RH (PLAN 5.8b, ADR-0007 decision 4: air "
+        "keeps its water, with no condensation).",
+    )
+
     never_empty: list[ComponentId] = Field(
         default_factory=list,
         description="Bins that are never empty from start to end (PLAN 5.7a, ADR-0006).",
@@ -2306,6 +2554,7 @@ class Checks(StrictModel):
             or self.fractions_within
             or self.temperature_within
             or self.value_within
+            or self.never_saturated
         )
 
     def reached(self) -> dict[str, list[str]]:
@@ -2591,10 +2840,37 @@ class Scene(StrictModel):
         """Every process link's ``from`` and ``to`` names a node of the flow network, a tank's
         nozzle, or another link that names it back (PLAN 3.2, ADR-0005)."""
         by_id = {c.id: c for c in self.components}
+        # each exchanger side is in the air network when an end names an air item (PLAN 5.8b)
+        for comp in self.components:
+            if comp.type == "heat_exchanger":
+                for role in EXCHANGER_SIDES:
+                    side = comp.side(role)  # type: ignore[attr-defined]
+                    names = [ref.partition(".")[0] for ref in (side.from_, side.to)]
+                    air = any(getattr(by_id.get(n), "type", None) in AIR_TYPES for n in names)
+                    side._network = "air" if air else "liquid"
         for comp in self.components:
             if comp.type == "transmitter":
                 name = comp.measures.split(".")[0]  # type: ignore[attr-defined]
                 target, quantity = by_id.get(name), comp.quantity()  # type: ignore[attr-defined]
+                side_name = comp.side()  # type: ignore[attr-defined]
+                if target is not None and target.type == "heat_exchanger" and side_name:
+                    comp._air = target.side(side_name).network == "air"  # type: ignore[attr-defined]
+                else:
+                    comp._air = target is not None and target.type in AIR_TYPES  # type: ignore[attr-defined]
+                if quantity == "humidity" and not comp._air:  # type: ignore[attr-defined]
+                    raise ValueError(
+                        f"{comp.id}.measures: humidity is measured on the air network (a duct, "
+                        "damper, fan, air junction or an exchanger's air side)"
+                    )
+                if (
+                    target is not None
+                    and target.type == "heat_exchanger"
+                    and quantity == "pressure"
+                ):
+                    raise ValueError(
+                        f"{comp.id}.measures: a heat exchanger's side has no pressure of its own; "
+                        "measure a junction beside it"
+                    )
                 if target is None or target.type not in MEASURE_ON[quantity]:
                     what = f"a {target.type}" if target is not None else "no component"
                     offered = ", ".join(sorted(MEASURE_ON[quantity]))
@@ -2630,7 +2906,7 @@ class Scene(StrictModel):
                         f"{self.scene.ambient_c:g} °C; a scene has one ambient (ADR-0007 decision "
                         "18): set scene.ambient_c and remove the heater's"
                     )
-            if comp.type in LINK_TYPES:
+            if comp.type in LINK_TYPES or comp.type in AIR_LINK_TYPES:
                 ends = [(comp.id, f"{comp.id}", comp)]
             elif comp.type == "heat_exchanger":
                 ends = [(f"{comp.id}.{r}", f"{comp.id}.{r}", comp.side(r)) for r in EXCHANGER_SIDES]  # type: ignore[attr-defined]
@@ -2642,6 +2918,10 @@ class Scene(StrictModel):
 
     def _link_ends(self, by_id: dict[str, Any], comp: Any, me: str, label: str, link: Any) -> None:
         """One link's ends (a link component, or a heat exchanger's side ``me``)."""
+        air = comp.type in AIR_LINK_TYPES or getattr(link, "network", "liquid") == "air"
+        if air:
+            self._air_ends(by_id, comp, me, label, link)
+            return
         for side, ref in (("from", link.from_), ("to", link.to)):
             where = f"{label}.{side}"
             name, _, nozzle = ref.partition(".")
@@ -2682,9 +2962,62 @@ class Scene(StrictModel):
                     f"{where}: {name} is a {other.type}, in the solids network (ADR-0006); "
                     "a liquid link cannot join it"
                 )
+            if other.type in AIR_TYPES:
+                raise ValueError(
+                    f"{where}: {name} is a {other.type}, in the air network (ADR-0007); a "
+                    "liquid link cannot join it"
+                )
             if other.type not in PROCESS_TYPES or other.type in ("heater", "transmitter"):
                 raise ValueError(f"{where}: {name} is a {other.type}, not part of the flow network")
             if other.type in LINK_TYPES:
+                back = other.from_ if side == "to" else other.to  # type: ignore[attr-defined]
+                if back != me:
+                    other_side = "from" if side == "to" else "to"
+                    raise ValueError(
+                        f"{where} names the link {name}, so {name}.{other_side} must name "
+                        f"{me} (it names {back!r})"
+                    )
+
+    def _air_ends(self, by_id: dict[str, Any], comp: Any, me: str, label: str, link: Any) -> None:
+        """An air link's ends (PLAN 5.8b, ADR-0007 decision 12): air inlets, outlets, junctions,
+        other air links that name it back, or an exchanger's air side that names it back."""
+        for side, ref in (("from", link.from_), ("to", link.to)):
+            where = f"{label}.{side}"
+            name, _, nozzle = ref.partition(".")
+            other = by_id.get(name)
+            if other is None:
+                raise ValueError(f"{where}: {ref!r} names no component")
+            if other is comp:
+                raise ValueError(f"{where}: a link cannot end on itself")
+            if other.type == "heat_exchanger":
+                if nozzle not in EXCHANGER_SIDES:
+                    raise ValueError(
+                        f"{where}: {name} is a heat exchanger; name a side ({name}.hot or "
+                        f"{name}.cold)"
+                    )
+                theirs = other.side(nozzle)
+                if theirs.network != "air":
+                    raise ValueError(f"{where}: {ref} is a liquid side; an air link cannot join it")
+                back = theirs.from_ if side == "to" else theirs.to
+                if back != me:
+                    other_side = "from" if side == "to" else "to"
+                    raise ValueError(
+                        f"{where} names {ref}, so {ref}.{other_side} must name {me} (it "
+                        f"names {back!r})"
+                    )
+                continue
+            if other.type not in AIR_TYPES:
+                network = (
+                    "the solids network" if other.type in BULK_TYPES
+                    else "the liquid network" if other.type in PROCESS_TYPES
+                    else "no network"
+                )  # fmt: skip
+                raise ValueError(
+                    f"{where}: {name} is a {other.type}, in {network}; an air link cannot join it"
+                )
+            if nozzle:
+                raise ValueError(f"{where}: {name} is a {other.type}: it has no nozzles")
+            if other.type in AIR_LINK_TYPES:
                 back = other.from_ if side == "to" else other.to  # type: ignore[attr-defined]
                 if back != me:
                     other_side = "from" if side == "to" else "to"
@@ -2783,6 +3116,8 @@ class Scene(StrictModel):
             ("never_full", self.checks.never_full, "bin"),
             ("batch_within", list(self.checks.batch_within), "bin"),
         )
+        if self.checks.never_saturated and not any(c.type in AIR_TYPES for c in self.components):
+            raise ValueError("checks.never_saturated: the scene has no air network")
         for key, ids, kind in process:
             for cid in ids:
                 if types.get(cid) != kind:

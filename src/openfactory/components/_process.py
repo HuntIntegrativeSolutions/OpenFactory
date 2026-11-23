@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from openfactory.core.schema import LINK_TYPES
+from openfactory.core.schema import AIR_LINK_TYPES, LINK_TYPES
 
 
 def end_point(
@@ -22,7 +22,7 @@ def end_point(
         return comp.port_point(nozzle, "inlet" if side == "to" else "outlet")  # type: ignore[no-any-return]
     if nozzle:
         return comp.nozzle_point(nozzle, toward)  # type: ignore[no-any-return]
-    if comp.type in LINK_TYPES and side == "from":
+    if (comp.type in LINK_TYPES or comp.type in AIR_LINK_TYPES) and side == "from":
         return [float(v) for v in me.config.position]
     return [float(v) for v in comp.config.position]
 

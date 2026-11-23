@@ -81,6 +81,12 @@ The whole sample is `docs/samples/wash-skid/wash-skid.takeoff.yaml`.
   (`{from: TV-1, to: HX-1.hot}`, `{from: HX-1.hot, to: TK-1.top}`). Each side's design point
   goes in `params` (`hot: {design_flow_m3h: 3, design_drop_kpa: 30}`), and its ends come from
   its rows. Scaffold joins a side to what its rows name directly, with no pipe.
+- **Air items** (PLAN 5.8b). `air_inlet`, `air_outlet`, `air_junction`, `fan` and `damper` are
+  takeoff types joined by connection rows, as process items are; a duct run is a connection
+  row, and scaffold makes it a `duct` sized from its line number (`500x400-SA-1` a 0.5 m by
+  0.4 m rectangle, `315-SA-3` round). A coil is a `heat_exchanger` with one side in each
+  network; its air side takes `design_drop_pa`. A connection between an air item and a liquid
+  one is an error: they meet only through a heat exchanger.
 - **Bulk items** (PLAN 5.7b). The bulk-solids types (`bin`, `bulk_supply`, `bulk_discharge`,
   `rotary_airlock`, `screw_conveyor`, `slide_gate`, `bucket_elevator`, `bulk_belt`) are takeoff
   types. A link names what it takes from and drops into in its own `params`, by tag

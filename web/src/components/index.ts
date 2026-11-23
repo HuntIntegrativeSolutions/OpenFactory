@@ -19,6 +19,7 @@ import {
   selectorSwitch,
   stopper,
 } from "./devices";
+import { airInlet, airJunction, airOutlet, damper, duct, fan } from "./air";
 import { bin, bucketElevator, bulkBelt, bulkDischarge, bulkSupply, rotaryAirlock, screwConveyor, slideGate } from "./bulk";
 import { drain, heatExchanger, heater, junction, pipe, pump, supply, tank, transmitter, valveControl, valveOnoff, vfdMotor } from "./process";
 import type { BuildContext, Builder, ComponentView } from "./types";
@@ -51,6 +52,12 @@ export const BUILDERS: Record<string, Builder> = {
   pump,
   heater,
   heat_exchanger: heatExchanger,
+  air_inlet: airInlet,
+  air_outlet: airOutlet,
+  air_junction: airJunction,
+  duct,
+  fan,
+  damper,
   transmitter,
   vfd_motor: vfdMotor,
   bin,
@@ -76,6 +83,8 @@ export function buildComponent(g: ComponentGeometry, ctx: BuildContext): Compone
 const PROCESS_DEPTH: Record<string, number> = {
   tank: 0, supply: 0.3, drain: 0.3, junction: 0, pump: 0.17, valve_onoff: 0, valve_control: 0,
   heater: 0, transmitter: 0, vfd_motor: 0, heat_exchanger: 0,
+  // the air network (PLAN 5.8b): hoods, plenums, fans and dampers are drawn about their centres
+  air_inlet: 0.25, air_outlet: 0.25, air_junction: 0.2, fan: 0.35, damper: 0, duct: 0,
   // bulk solids (PLAN 5.7a): a bin stands on its outlet, a discharge's stub hangs 0.4 m
   bin: 0, bulk_supply: 0, bulk_discharge: 0.4, rotary_airlock: 0, screw_conveyor: 0, slide_gate: 0,
   bucket_elevator: 0.3, bulk_belt: 0.1,

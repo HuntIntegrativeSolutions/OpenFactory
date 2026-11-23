@@ -61,7 +61,7 @@ OVERLAP_M = 1e-3
 
 #: Types the viewer draws on the scene's axes whatever their rotation (a link's body).
 UNTURNED = frozenset({"valve_onoff", "valve_control", "pump", "pipe", "rotary_airlock",
-                      "slide_gate"})  # fmt: skip
+                      "slide_gate", "duct"})  # fmt: skip
 #: Slices a bin's cone and a carrier's incline are bounded in.
 BULK_SLICES = 4
 
@@ -98,6 +98,12 @@ def _incline(length: float, slope_deg: float, radius: float, tail: float = 0.0,
     if tail > 0:
         out.append(piece(length, length + tail, tail_radius))
     return out
+
+
+def air_face(cfg: Any) -> float:
+    """A duct's or damper's largest across, m: its diameter, or the larger of width and height."""
+    d = getattr(cfg, "diameter", None)
+    return float(d) if d is not None else float(max(cfg.width, cfg.height))
 
 
 def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR0912 - one table
@@ -173,8 +179,17 @@ def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR09
         return [(-half, half, -0.05, 0.05, -0.02, 0.0)]
     if type_name in ("distance_sensor", "color_sensor"):
         return [(-0.03, 0.03, -0.03, 0.03, -0.03, 0.03)]
-    if type_name == "pipe":
+    if type_name in ("pipe", "duct"):
         return []
+    if type_name in ("air_inlet", "air_outlet"):  # a hood over the opening (PLAN 5.8b)
+        return [(-0.25, 0.25, -0.25, 0.25, -0.12, 0.12)]
+    if type_name == "air_junction":
+        return [(-0.2, 0.2, -0.2, 0.2, -0.2, 0.2)]
+    if type_name == "fan":  # the scroll housing and its motor behind (local +z)
+        return [(-0.35, 0.35, -0.35, 0.35, -0.2, 0.2), (-0.12, 0.12, -0.12, 0.12, 0.2, 0.5)]
+    if type_name == "damper":
+        half = air_face(cfg) / 2 + 0.04
+        return [(-0.06, 0.06, -half, half, -half, half)]
     if type_name == "bin":
         return _bin(cfg)
     if type_name == "screw_conveyor":

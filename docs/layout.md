@@ -89,6 +89,7 @@ byte for byte. Items are taken in row order; nothing is random or iterated in ha
 | Conveyors | End to end along their connections, heading 0, one row per chain, 2.0 m behind the process line |
 | A photo eye, pusher, stopper, sensor or arm with no `mount` | On a belt's left rail, spread evenly in row order; the belt whose tag shares its loop number (PE-201 on CV-201), else the first belt |
 | A box emitter; a part remover | At the infeed of a belt nothing feeds; past the discharge of a belt that feeds nothing |
+| Air items (PLAN 5.8b): inlets, dampers, fans, plenums, outlets, and a coil (an exchanger with an air side) | Their own line along +x in flow order, 2.5 m beside (scene +z) the process line, 1.2 m up (a coil stands on the floor in its duct); ducts are routed as pipes are, at their larger side |
 | Bulk items (PLAN 5.7b) | Along the solids network, each under or beside what it names: see "Bulk items" below |
 | Anything else (a stand-in, a panel device, scenery) | A row 2.0 m behind the conveyors and bulk items, on the floor |
 

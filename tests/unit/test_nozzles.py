@@ -122,7 +122,20 @@ def test_each_process_type_has_its_pipe_ports():
         "valve_onoff",
         "valve_control",
         "pump",
+        # the air network (PLAN 5.8b): its nodes and links, by the same rule
+        "air_inlet",
+        "air_outlet",
+        "air_junction",
+        "duct",
+        "fan",
+        "damper",
     }
+    air = load_scene(REPO / "scenes" / "air-heating-coil.yaml")
+    found = {c.type: [(p.name, p.role) for p in pipe_ports(c)] for c in air.components}
+    assert found["air_inlet"] == [("outlet", "out")]
+    assert found["air_outlet"] == [("inlet", "in")]
+    assert found["air_junction"] == [("node", "both")]
+    assert found["fan"] == found["damper"] == found["duct"] == [("inlet", "in"), ("outlet", "out")]
     fixed = parse_scene(
         with_nozzles(PID, "      bottom: {height: 0, bearing_deg: 90}\n"), REPO / "scenes"
     )

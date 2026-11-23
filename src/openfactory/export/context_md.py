@@ -384,8 +384,15 @@ def context_md(scene: Scene, scene_path: str | Path) -> str:
         lines += ["None.", ""]
     else:
         checks = scene.checks.model_dump(mode="json", exclude_none=True)
-        # a check a scene does not use is an empty mapping or list: leave it out
-        lines += [f"- `{k}`: {_value(v)}" for k, v in checks.items() if v not in ({}, [])]
+        # a check a scene does not use is an empty mapping or list: leave it out; so is a check
+        # added later at its default (never_saturated, PLAN 5.8b), so older contexts keep their
+        # bytes
+        unused = {"never_saturated": False}
+        lines += [
+            f"- `{k}`: {_value(v)}"
+            for k, v in checks.items()
+            if v not in ({}, []) and not (k in unused and v is unused[k])
+        ]
         lines.append("")
     return "\n".join(lines)
 

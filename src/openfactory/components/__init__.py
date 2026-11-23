@@ -1,6 +1,9 @@
 """Built-in component types. Importing this package registers them with the default registry."""
 
 from openfactory.components import (
+    air_inlet,
+    air_junction,
+    air_outlet,
     belt_conveyor,
     bin,
     box_emitter,
@@ -10,9 +13,12 @@ from openfactory.components import (
     bulk_supply,
     color_sensor,
     counter_display,
+    damper,
     distance_sensor,
     diverter_arm,
     drain,
+    duct,
+    fan,
     heat_exchanger,
     heater,
     junction,
@@ -42,6 +48,9 @@ from openfactory.components import (
 )
 
 __all__ = [
+    "air_inlet",
+    "air_junction",
+    "air_outlet",
     "belt_conveyor",
     "bin",
     "box_emitter",
@@ -51,9 +60,12 @@ __all__ = [
     "bulk_supply",
     "color_sensor",
     "counter_display",
+    "damper",
     "distance_sensor",
     "diverter_arm",
     "drain",
+    "duct",
+    "fan",
     "heat_exchanger",
     "heater",
     "junction",

@@ -89,6 +89,9 @@ from openfactory.takeoff import (
 
 OUTCOMES = ("placed", "assumed", "laid out", "stand-in", "unplaced", "not connected")
 NODE_TYPES = ("tank", "supply", "drain", "junction")
+#: The air network (PLAN 5.8b): its nodes and links; a connection between air items is a duct.
+AIR_NODES = ("air_inlet", "air_outlet", "air_junction")
+AIR_LINKS = ("fan", "damper", "duct")
 #: A heat exchanger (PLAN 5.8a): two links, its sides, each named ``HX.hot`` or ``HX.cold``.
 EXCHANGER = "heat_exchanger"
 LINK_TYPES = ("pipe", "valve_onoff", "valve_control", "pump")
@@ -226,6 +229,16 @@ def _line_diameter(line: str | None) -> float | None:
     return int(m.group(1)) / 1000 if m else None
 
 
+def _duct_size(line: str | None) -> dict[str, float]:
+    """A duct's size from its line number, in millimetres: ``400x300-SA-101`` a 0.4 m by 0.3 m
+    rectangle, ``315-SA-101`` a 0.315 m round duct; none given, the duct's default."""
+    m = re.match(r"^(\d+)[xX×](\d+)-", line or "")
+    if m:
+        return {"width": int(m.group(1)) / 1000, "height": int(m.group(2)) / 1000}
+    d = _line_diameter(line)
+    return {"diameter": d} if d else {}
+
+
 @dataclass
 class Plan:
     """What the connection rows become (:func:`plan_connections`)."""
@@ -255,7 +268,10 @@ def plan_connections(model: Takeoff) -> Plan:
         return Outcome(c.row, "placed")
 
     def is_link(e: Equipment) -> bool:
-        return e.type in LINK_TYPES or e.type == EXCHANGER
+        return e.type in LINK_TYPES or e.type in AIR_LINKS or e.type == EXCHANGER
+
+    def is_air(e: Equipment) -> bool:
+        return e.type in AIR_NODES or e.type in AIR_LINKS
 
     def key(e: Equipment, port: str) -> str:
         """A link's entry in ``links``: its tag, or an exchanger's side (``HX-1.hot``)."""
@@ -271,9 +287,14 @@ def plan_connections(model: Takeoff) -> Plan:
             plan.conveyor_links.append((ids[a.tag], ids[b.tag], c.row))
             plan.outcomes[c.row] = made(c)
             continue
-        process = (*NODE_TYPES, *LINK_TYPES, EXCHANGER)
-        if a.type not in process or b.type not in process:
-            why = f"a {a.type} to a {b.type} is not a link of the flow network or a conveyor"
+        process = (*NODE_TYPES, *LINK_TYPES, EXCHANGER, *AIR_NODES, *AIR_LINKS)
+        mixed = EXCHANGER not in (a.type, b.type) and is_air(a) != is_air(b)
+        if a.type not in process or b.type not in process or mixed:
+            why = (
+                f"a {a.type} to a {b.type} joins the air network to the liquid one"
+                if mixed
+                else f"a {a.type} to a {b.type} is not a link of the flow network or a conveyor"
+            )
             plan.unconnected.append((c, why))
             plan.outcomes[c.row] = Outcome(c.row, "not connected", f"({why})")
             continue
@@ -292,12 +313,15 @@ def plan_connections(model: Takeoff) -> Plan:
             links.setdefault(ka, {})["to"] = b_ref
             plan.outcomes[c.row] = made(c)
             continue
-        pid = f"PIPE_{101 + len(plan.pipes)}"
+        air = is_air(a) or is_air(b)
+        n = 101 + sum(1 for p in plan.pipes if p["air"] == air)
+        pid = f"DUCT_{n}" if air else f"PIPE_{n}"
         plan.pipes.append({
             "id": pid, "row": c.row, "line": c.line, "from": a_ref, "to": b_ref,
-            "a": a.tag, "b": b.tag, "diameter": _line_diameter(c.line), "sheet": _sheet_note(c),
+            "a": a.tag, "b": b.tag, "diameter": None if air else _line_diameter(c.line),
+            "sheet": _sheet_note(c), "air": air, "size": _duct_size(c.line) if air else {},
         })  # fmt: skip
-        if a.type in LINK_TYPES:
+        if a.type in LINK_TYPES or a.type in AIR_LINKS:
             links.setdefault(a.tag, {})["to"] = pid
         plan.outcomes[c.row] = made(c)
     return plan
@@ -579,7 +603,7 @@ def _lay_out(
         ))  # fmt: skip
     mounted = {ids[e.tag] for e in model.equipment if e.mount is not None}
     items = [i for i in items if i.id not in mounted or i.fixed]  # deferred mounts come after
-    pipes = [Pipe(p["id"], p["from"], p["to"], p["diameter"] or 0.05) for p in plan.pipes]
+    pipes = [Pipe(p["id"], p["from"], p["to"], _bore(p)) for p in plan.pipes]
     links = [(a, b) for a, b, _ in plan.conveyor_links]
     return lay_out(items, pipes, links, tallest_part(model))
 
@@ -682,15 +706,24 @@ def _standin(ctype: str, e: Equipment, rows: list[IoRow]) -> list[str]:
     return out
 
 
+def _bore(pipe: dict[str, Any]) -> float:
+    """What layout routes a pipe or duct as: its diameter, or a duct's larger side."""
+    size = pipe.get("size") or {}
+    if pipe.get("air"):
+        return float(size.get("diameter") or max(size.get("width", 0.3), size.get("height", 0.3)))
+    return float(pipe["diameter"] or 0.05)
+
+
 def _pipe_lines(pipe: dict[str, Any]) -> list[str]:
+    name = pipe["line"] or pipe["id"]
     lines = [
         f"  - id: {pipe['id']}  "
         + comment(
             f"takeoff {pipe['row']} (line {pipe['line'] or 'not numbered'}"
             f"{', ' + pipe['sheet'] if pipe['sheet'] else ''})"
         ),  # fmt: skip
-        "    type: pipe",
-        f"    description: {flow('Line ' + (pipe['line'] or pipe['id']))}",
+        f"    type: {'duct' if pipe.get('air') else 'pipe'}",
+        f"    description: {flow(('Duct ' if pipe.get('air') else 'Line ') + name)}",
         f"    position: {flow(pipe['position'])}",
         "    laid_out: true  " + comment(f"{LAID_OUT}: {pipe.get('note') or 'routed'}"),
         f"    from: {flow(pipe['from'])}",
@@ -698,6 +731,8 @@ def _pipe_lines(pipe: dict[str, Any]) -> list[str]:
     ]
     if pipe["diameter"]:
         lines.append(f"    diameter: {flow(pipe['diameter'])}")
+    for key, value in (pipe.get("size") or {}).items():
+        lines.append(f"    {key}: {flow(value)}")
     if pipe.get("path"):
         lines.append(f"    path: {flow(pipe['path'])}")
     return lines

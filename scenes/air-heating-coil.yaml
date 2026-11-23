@@ -1,0 +1,185 @@
+# OpenFactory example scene — training and demo use only. Not a safety-rated simulation.
+# PLAN 5.8b (ADR-0007): a supply-air temperature loop closed through a hot-water heating coil. A
+# fan draws outside air through an outside-air damper and the coil's air side and pushes it down a
+# supply duct to a plenum that splits it between two rooms. A pump circulates hot water from a
+# heated tank through the coil's hot side, throttled by a control valve. The PLC holds the supply
+# air at 30 °C with a PI loop on the valve and keeps the hot-water tank at 72 to 76 °C with its
+# heater. At 120 s the program opens the damper from 25 % to 100 % (the occupied period begins):
+# the air flow steps up, the disturbance the loop must reject.
+# Guide: docs/guides/air-heating-coil.md. PLC programs: examples/openplc/air-heating-coil.st
+# (OpenPLC, its PID function block) and examples/pyplc/air-heating-coil.py (stand-in script).
+openfactory: "0.1"
+scene:
+  name: air-heating-coil
+  description: A PI loop in the PLC holds supply air at 30 °C through a hot-water heating coil while the air flow steps up.
+  author: HIS Controls
+  seed: 29
+  units: meters
+  ambient_c: 20
+plc:
+  protocol: modbus_tcp
+checks:                            # PLAN 5.8b: `openfactory test` grades a program against these
+  duration_s: 60
+  value_within:                    # the loop graded where it is measured
+    TT_01: {band: [28, 32], after_s: 45}  # supply air, through the air-flow step at 120 s
+  temperature_within:
+    TK_01: {band: [65, 80], after_s: 0}   # the hot water kept hot
+  never_overflow: [TK_01]
+  never_dry: [P_01]
+  max_starts: {P_01: 2}            # the circulation pump starts once and keeps running
+  never_saturated: true            # no air stream above 100 %RH
+components:
+  # --- the hot-water loop ---------------------------------------------------------------------
+  - id: TK_01
+    type: tank
+    description: Hot Water Tank
+    position: [0, 0, -2.0]
+    diameter: 1.0
+    height: 1.6
+    initial_level: 1.2
+    initial_temperature_c: 75
+    hi_level: 1.5
+    io:
+      lo_sw: TK_01_LSL_DI
+  - id: EH_01
+    type: heater
+    description: Hot Water Tank Immersion Heater
+    position: [0, 0.3, -2.0]
+    tank: TK_01
+    rated_kw: 45
+    min_level: 0.25
+    ua_w_per_k: 15
+    io:
+      on: EH_01_ON_DO
+      temp: TK_01_TT_AI
+  - id: P_01
+    type: pump
+    description: Hot Water Circulation Pump
+    position: [1.2, 0.2, -2.0]
+    from: TK_01.bottom
+    to: TV_01
+    design_flow_m3h: 3.0
+    design_head_m: 12.0
+    io:
+      run: P_01_RUN_DO
+      running: P_01_RUN_DI
+  - id: TV_01
+    type: valve_control
+    description: Heating Coil Hot Water Control Valve
+    position: [2.2, 0.5, -2.0]
+    from: P_01
+    to: HC_01.hot
+    kv: 4
+    characteristic: equal_percentage
+    stroke_s: 10
+    lag_s: 0.5
+    fail: closed
+    io:
+      position: {tag: TV_01_POS_AO, initial: 0}
+      position_fb: TV_01_ZT_AI
+  # --- the air handler --------------------------------------------------------------------------
+  - id: AI_01
+    type: air_inlet
+    description: Outside Air Intake
+    position: [0, 1.2, 0]
+    temperature_c: 5
+    humidity_pct: 80
+  - id: DMP_01
+    type: damper
+    description: Outside Air Damper
+    position: [1.2, 1.2, 0]
+    from: AI_01
+    to: HC_01.cold
+    width: 0.4
+    height: 0.3
+    characteristic: linear
+    travel_s: 15
+    io:
+      position: {tag: DMP_01_POS_AO, initial: 0}
+      position_fb: DMP_01_ZT_AI
+      closed: DMP_01_ZSC_DI
+  - id: HC_01
+    type: heat_exchanger
+    description: Supply Air Hot Water Heating Coil
+    position: [2.6, 0.6, 0]
+    rotation_deg: 90
+    ua_w_per_k: 1500
+    arrangement: counterflow
+    width: 0.6
+    height: 1.2
+    depth: 0.4
+    hot: {from: TV_01, to: TK_01.top, design_flow_m3h: 3.0, design_drop_kpa: 25}
+    cold: {from: DMP_01, to: FAN_01, design_flow_m3h: 3000, design_drop_pa: 120}
+  - id: FAN_01
+    type: fan
+    description: Supply Air Fan
+    position: [4.0, 1.2, 0]
+    from: HC_01.cold
+    to: DU_01
+    design_flow_m3h: 3000
+    design_pressure_pa: 450
+    flow_sw_pa: 150
+    io:
+      run: FAN_01_RUN_DO
+      running: FAN_01_RUN_DI
+      flow_sw: FAN_01_FSL_DI
+  - id: DU_01
+    type: duct
+    description: Supply Air Main Duct
+    position: [5.0, 1.2, 0]
+    from: FAN_01
+    to: AJ_01
+    width: 0.5
+    height: 0.4
+    fittings_k: 0.5
+  - id: AJ_01
+    type: air_junction
+    description: Supply Air Plenum
+    position: [6.5, 1.2, 0]
+  - id: DU_02
+    type: duct
+    description: Supply Air Branch Duct to Room 1
+    position: [6.5, 1.2, 0.5]
+    from: AJ_01
+    to: AO_01
+    width: 0.4
+    height: 0.3
+    fittings_k: 2.0
+  - id: AO_01
+    type: air_outlet
+    description: Supply Air to Room 1
+    position: [6.5, 1.2, 2.5]
+  - id: DU_03
+    type: duct
+    description: Supply Air Branch Duct to Room 2
+    position: [7.0, 1.2, 0]
+    from: AJ_01
+    to: AO_02
+    width: 0.4
+    height: 0.3
+    fittings_k: 2.5
+    path: [[8.5, 1.2, 0]]
+  - id: AO_02
+    type: air_outlet
+    description: Supply Air to Room 2
+    position: [8.5, 1.2, -1.5]
+  # --- instruments --------------------------------------------------------------------------
+  - id: TT_01
+    type: transmitter
+    description: Supply Air Temperature Transmitter
+    position: [5.8, 1.6, 0]
+    measures: DU_01.temperature
+    range: [0, 60]
+    lag_s: 3.0
+    noise: 0.001
+    io:
+      pv: DU_01_TT_AI
+  - id: FT_01
+    type: transmitter
+    description: Supply Air Flow Transmitter
+    position: [4.6, 1.6, 0]
+    measures: FAN_01.flow
+    range: [0, 5000]
+    lag_s: 1.0
+    io:
+      pv: FAN_01_FT_AI

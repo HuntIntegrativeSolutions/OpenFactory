@@ -26,7 +26,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from openfactory.core import flownet
 from openfactory.core.component import Component, num, register
+from openfactory.core.schema import AIR_TYPES
 
 
 @register("transmitter")
@@ -46,8 +48,13 @@ class Transmitter(Component):
             side = target.side(quantity)
             if rest[0] == "temperature":
                 self._read = lambda: side.temperature
+            elif rest[0] == "humidity":
+                self._read = lambda: flownet.relative_humidity(side.temperature, side.humidity)
             else:
-                self._read = lambda: side.flow * 3600
+                self._read = lambda: flownet.flow_m3h(side)
+            return
+        if target.type in AIR_TYPES:  # PLAN 5.8b: an air point
+            self._read = _air_reader(target, quantity)
             return
         if quantity == "level":
             self._read = lambda: target.node.level
@@ -92,10 +99,39 @@ class Transmitter(Component):
         source, quantity, *rest = str(geometry["measures"]).split(".")
         if quantity in ("hot", "cold"):  # a heat exchanger's side
             source, quantity, rest = f"{source} {quantity} side", rest[0], []
-        units = {"level": "m", "temperature": "degC", "fraction": "%", "flow": "m3/h"}
+        units = {"level": "m", "temperature": "degC", "fraction": "%", "flow": "m3/h",
+                 "humidity": "%RH", "pressure": geometry.get("pressure_units", "bar")}  # fmt: skip
         unit = units.get(quantity, "bar")
         what = f"{source} {quantity}" + (f" {rest[0]}" if rest else "")
         return f"reads {num(state['pv'])} {unit} ({what})"
 
     def geometry(self) -> dict[str, Any]:
-        return {**super().geometry(), "measures": self.config.measures}  # type: ignore[attr-defined]
+        out = {**super().geometry(), "measures": self.config.measures}  # type: ignore[attr-defined]
+        if self.config._air:  # type: ignore[attr-defined]
+            out["pressure_units"] = "Pa"
+        return out
+
+
+def _air_reader(target: Any, quantity: str) -> Callable[[], float]:
+    """What a transmitter reads on an air link (at its ``to`` end, for pressure) or junction."""
+    import math
+
+    link = getattr(target, "link", None)
+    node = target.node if link is None else None
+
+    def head(n: Any) -> float:
+        return n.head if math.isfinite(n.head) else 0.0
+
+    if link is not None:
+        if quantity == "temperature":
+            return lambda: link.temperature  # type: ignore[no-any-return]
+        if quantity == "flow":
+            return lambda: flownet.flow_m3h(link)
+        if quantity == "pressure":
+            return lambda: head(link.end[0])
+        return lambda: flownet.relative_humidity(link.temperature, link.humidity)
+    if quantity == "temperature":
+        return lambda: node.temperature  # type: ignore[no-any-return]
+    if quantity == "pressure":
+        return lambda: head(node)
+    return lambda: flownet.relative_humidity(node.temperature, node.humidity)

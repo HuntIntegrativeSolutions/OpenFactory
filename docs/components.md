@@ -915,8 +915,11 @@ An open element (`stuck_off`) adds no heat whatever the command; `drift` and `no
 
 ### `heat_exchanger`
 
-Origin: the centre of the frame's foot. A plate heat exchanger between two liquid streams (PLAN
-5.8a, ADR-0007 decision 8). It has two sides, `hot` and `cold`, each a link of the flow network
+Origin: the centre of the frame's foot. A heat exchanger between two streams (PLAN 5.8a,
+ADR-0007 decision 8): liquid to liquid (a plate exchanger), or, with a side in the
+[air network](#air) (PLAN 5.8b), liquid to air (a coil in a duct) or air to air (a recuperator).
+A side is in the air network when an end names an air item; its `C` is `ṁ·(cp_a + w·cp_v)` and
+it drops `design_drop_pa` (default 150) at `design_flow_m3h` of standard air. It has two sides, `hot` and `cold`, each a link of the flow network
 with its own `from` and `to`: a tank's nozzle, a supply, drain or junction, or another link that
 names the side back (a pipe whose `to` is `HX_01.hot`, with `hot: {from: PIPE_01, ...}`). No
 liquid passes between the sides. Heat passes by the effectiveness-NTU method with a fixed overall
@@ -937,7 +940,7 @@ outlet temperature and the heat it passes, kW.
 |---|---|---|
 | `ua_w_per_k` | 5000 | Overall conductance UA when clean, W/K |
 | `arrangement` | `counterflow` | `counterflow` or `parallel`, each stream from its `from` |
-| `hot` | required | The hot side: `from`, `to`, `design_flow_m3h` (3), `design_drop_kpa` (30) |
+| `hot` | required | The hot side: `from`, `to`, `design_flow_m3h` (3), `design_drop_kpa` (30, a liquid side) or `design_drop_pa` (150, an air side) |
 | `cold` | required | The cold side, as `hot` |
 | `width` | 0.4 | Frame width across the plates (local x), m |
 | `height` | 1.0 | Frame height, m |
@@ -955,7 +958,10 @@ Origin: where it is drawn. A generic 4-20 mA-style transmitter of one process va
 names a tank's `level` (m), `temperature` (°C) or `fraction.<ingredient>` (%), a link's `flow`
 (m³/h, positive from its `from` to its `to`: a pipe, valve or pump), a junction's or consumer
 drain's `pressure` (bar, gauge; an open drain is always at 0), or a heat exchanger side's outlet
-`temperature` or `flow` (`HX_01.cold.temperature`). `pv` reads it over `range` in
+`temperature` or `flow` (`HX_01.cold.temperature`). On the [air network](#air): a duct's,
+damper's, fan's or air junction's `temperature`, `pressure` (Pa, gauge; a link's at its `to`
+end), `flow` (m³/h at actual conditions) or `humidity` (%RH), and an air side's temperature, flow
+or humidity. `pv` reads it over `range` in
 `units` (default by quantity), so under `int16_scaled` raw 0 to 32767 spans the range as 4 to
 20 mA does. `lag_s` filters it; `noise` adds Gaussian noise of that fraction of the span, drawn
 from the transmitter's own seeded generator, so a run replays. Tag it by ISA-5.1 function, as the
@@ -963,9 +969,9 @@ shipped scenes do: `TK_01_LT_AI` (level), `TK_01_TT_AI`, `PIPE_01_FT_AI`, `J_01_
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `measures` | required | `TANK.level`, `TANK.temperature`, `TANK.fraction.<ingredient>`, `LINK.flow`, or `JUNCTION.pressure` |
+| `measures` | required | `TANK.level`, `TANK.temperature`, `TANK.fraction.<ingredient>`, `LINK.flow`, `JUNCTION.pressure`, `HX.side.temperature`, or an air point's `temperature`, `pressure`, `flow` or `humidity` |
 | `range` | required | `[lo, hi]`: the span of `pv` (4 to 20 mA) |
-| `units` | m, °C, %, m³/h or bar | Engineering units of `pv` |
+| `units` | m, °C, %, m³/h, bar (Pa on air), %RH | Engineering units of `pv` |
 | `lag_s` | 0 | First-order filter time constant, s |
 | `noise` | 0 | Standard deviation of noise, fraction of the span |
 
@@ -1012,6 +1018,168 @@ with `reset` unbound, turning `run` off clears it. The drive runs again on the n
 Faults: `jammed`, `drift`.
 A jammed motor stalls and draws twice its rating, so the drive trips after `trip_s`; `drift`
 acts on `speed_fb`.
+
+## Air
+
+The air network (PLAN 5.8b, ADR-0007 decisions 2 to 7) is a second instance of the flow
+network's solver, beside the liquid one: heads are pressures, Pa gauge, and flows are kilograms
+of dry air per second. Air is an ideal gas at the standard atmosphere, its density taken from
+each link's upstream temperature and humidity at the start of the tick (air at 200 °C is about
+0.6 times as dense as at 20 °C). Nothing holds air from one tick to the next: dry air and its
+water balance at every junction every tick. Moisture is a humidity ratio (kg water per kg dry
+air), mixed by dry-air mass and never condensed: a stream cooled below its dew point keeps its
+water and fails the `never_saturated` check. Temperatures are solved with the liquid network's
+in one energy solve, coupled through any heat exchanger with a side in each (a coil in a duct).
+**Nodes** are `air_inlet` and `air_outlet`, open to the atmosphere at 0 Pa, and `air_junction`,
+whose pressure is solved. **Links** are `duct`, `fan`, `damper` and an exchanger's air side,
+named by `from` and `to` as liquid links are; an air link joins only air items (anything else
+does not load). Ports carry flow in m³/h at actual conditions, pressure in Pa, temperature in °C
+and humidity in %RH. A fan's and an air side's design point is at standard air, 1.2 kg/m³.
+
+### `air_inlet`
+
+Origin: the opening. Outside air into the air network at 0 Pa gauge, at `temperature_c` and
+`humidity_pct`. It only gives air: a link that would push air into it is held shut. It counts the
+dry air, moist air, water and enthalpy it gives. A humidity the air cannot hold at the standard
+atmosphere (50 %RH at 200 °C) does not load.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `temperature_c` | the scene's `ambient_c` | Temperature of the air it gives, °C |
+| `humidity_pct` | 50 | Relative humidity of the air it gives, %RH |
+
+No ports.
+
+Faults: none.
+
+**Pipe ports** (PLAN 5.8b, `pipe`, the air network's): `outlet` at the origin (role out). A link's `from` and `to`
+join them.
+
+### `air_outlet`
+
+Origin: the opening. Air leaving to the atmosphere at 0 Pa gauge: a stack, an exhaust, a supply
+into a room. It only takes air. It counts the dry air, moist air, water and enthalpy it takes;
+its state gives the flow and temperature arriving.
+
+No parameters beyond the common fields.
+
+No ports.
+
+Faults: none.
+
+**Pipe ports** (PLAN 5.8b, `pipe`, the air network's): `inlet` at the origin (role in). A link's `from` and `to`
+join them.
+
+### `air_junction`
+
+Origin: the tee or plenum. Where ducts meet; its pressure is solved. What leaves it is the mix
+of what enters: humidity by dry-air mass, temperature by heat capacity. With no flow it keeps
+what it last had, and it starts at the scene's ambient. A `transmitter` reads its `pressure`,
+`temperature` or `humidity`.
+
+No parameters beyond the common fields.
+
+No ports.
+
+Faults: none.
+
+**Pipe ports** (PLAN 5.8b, `pipe`, the air network's): `node` at the origin (role both). A link's `from` and `to`
+join them.
+
+### `duct`
+
+Origin: anywhere along it (an implicit junction made with it downstream sits here). A duct run,
+`Δp = (f·L/D + Σk)·ρv²/2`, with `D` the hydraulic diameter (`2·w·h/(w + h)` for a rectangle) and
+`v` the velocity on its flow area. With `ua_w_per_k` it loses heat to the scene's ambient: its
+outlet is `T_amb + (T_in − T_amb)·exp(−UA/C)` and the heat lost is counted. No ports: a
+`transmitter` reads its `temperature`, `flow`, `pressure` (at its `to` end) or `humidity`.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from`, `to` | required | Its ends: an air inlet, outlet, junction, air link, or an air side |
+| `diameter` | 0.3 | Round: inside diameter, m (give this, or `width` and `height`) |
+| `width`, `height` | — | Rectangular: inside width and height, m |
+| `length` | the drawn length | Length, m |
+| `path` | [] | Points it runs through, scene coordinates |
+| `friction_factor` | 0.02 | Darcy friction factor, constant |
+| `fittings_k` | 0 | Summed loss coefficients of its bends and fittings |
+| `ua_w_per_k` | 0 | Heat loss to ambient, W/K |
+
+Faults: none.
+
+**Pipe ports** (PLAN 5.8b, `pipe`, the air network's): `inlet` (role in) and `outlet` (role out), both at the origin, as `pipe`. A link's `from` and `to`
+join them.
+
+### `fan`
+
+Origin: the fan's centre. A fan or blower from its inlet (`from`) to its outlet (`to`): the pump's
+curve in pressure, `Δp = ω²·a − b·ω^(2−n)·Qⁿ`, from its design point by the pump's single-point
+rule (shutoff at 133 % of `design_pressure_pa`, or `shutoff_pressure_pa`; none at twice
+`design_flow_m3h`), so flow follows speed, pressure its square and power its cube. The curve is
+at standard air and the pressure it develops scales with its inlet air's density (the fan law),
+so it moves the same volume of hot air as of cold, and less mass. It never runs backwards and
+reaches its speed in the tick it is commanded. Its state gives the flow, the pressure it develops
+and its shaft power (`Q·Δp` over `efficiency`).
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from`, `to` | required | Inlet and outlet ends, as a duct's |
+| `design_flow_m3h` | 2000 | Design flow, m³/h, at standard air |
+| `design_pressure_pa` | 500 | Pressure developed at the design flow, Pa |
+| `shutoff_pressure_pa` | 133 % of design | Pressure at no flow, Pa |
+| `flow_sw_pa` | 50 | The airflow switch is on above this developed pressure, Pa |
+| `efficiency` | 0.65 | Air power over shaft power |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `run` | DO | yes | Run command |
+| `speed` | AO | no | Speed, 0 to 100 % (unbound: 100 %) |
+| `running` | DI | no | Running feedback (follows `run`) |
+| `flow_sw` | DI | no | Airflow switch: the fan develops more than `flow_sw_pa` |
+
+Faults: `trip`, `slipping`.
+`trip` stops it, `running` false while `run` is on. `slipping` (`factor`, default 0.5) turns it
+at that fraction of its speed while `running` stays true; `flow_sw` may drop.
+
+**Pipe ports** (PLAN 5.8b, `pipe`, the air network's): `inlet` (role in) and `outlet` (role out), both at the origin. A link's `from` and `to`
+join them.
+
+### `damper`
+
+Origin: the damper's frame. A control or shut-off damper: a loss of `open_k` on its face fully
+open, rising as it closes. At blade position `x` it passes a relative capacity
+`f = leakage + (1 − leakage)·g(x)` of its open flow at the same drop, `g` its `characteristic`:
+`linear` (`g = x`) or `equal_percentage` (`g = R^(x−1)`, 0 shut), so shut it passes `leakage`.
+The blades travel at 100 % per `travel_s`; `opened` is on at 99.5 % or more and `closed` at 0.5 %
+or less. While the command reads below 0 % (a `float32` AO) it goes to its `fail` position. With
+`position` unbound it is a hand damper at `opening`.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from`, `to` | required | Its ends, as a duct's |
+| `diameter` | 0.3 | Round face, m (or `width` and `height`) |
+| `width`, `height` | — | Rectangular face, m |
+| `open_k` | 0.5 | Loss coefficient fully open, on its face |
+| `leakage` | 0.02 | Shut, the fraction of its open flow it passes at the same drop |
+| `characteristic` | `linear` | `linear` or `equal_percentage` |
+| `rangeability` | 50 | Equal percentage: full capacity over the capacity just open |
+| `travel_s` | 15 | Full stroke, s |
+| `opening` | 100 | Opening held while `position` is unbound, % |
+| `fail` | `closed` | `closed`, `open` or `last`, while the command reads below 0 % |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `position` | AO | no | Position command, 0 to 100 % |
+| `position_fb` | AI | no | Blade position, 0 to 100 % |
+| `opened` | DI | no | Open limit switch |
+| `closed` | DI | no | Closed limit switch |
+
+Faults: `jammed`, `slow`, `drift`, `noisy`.
+`jammed` holds the blades where they are (the feedback stays honest); `slow` strokes at `factor`
+of its rate; `drift` and `noisy` act on `position_fb`.
+
+**Pipe ports** (PLAN 5.8b, `pipe`, the air network's): `inlet` (role in) and `outlet` (role out), both at the origin. A link's `from` and `to`
+join them.
 
 ## Bulk solids
 

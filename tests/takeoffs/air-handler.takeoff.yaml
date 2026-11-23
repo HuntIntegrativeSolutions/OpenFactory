@@ -1,0 +1,51 @@
+# Test fixture (PLAN 5.8b, takeoff of the air network, 2026-11-22): a made-up air handler, written
+# for the tests and drawn from no customer drawing. A fan draws outside air through a damper and a
+# hot-water heating coil into a supply duct to a plenum and two room supplies; a pump circulates
+# hot water from a tank through the coil's hot side and back. A P&ID (a mechanical flow diagram)
+# and a coil data sheet only: every row is laid out. Not a shipped scene. Training and demo use
+# only. Not a safety-rated simulation.
+takeoff: "0.1"
+plant: {name: air-handler, description: A test air handler with a hot-water heating coil.}
+drawings:
+  - {id: M-1, kind: pid, title: Test Air Handler Flow Diagram, rev: A}
+  - {id: DS-1, kind: other, title: Test Heating Coil Data Sheet, rev: A}
+equipment:
+  - {row: EQ-1, tag: TK-1, type: tank, description: Test Hot Water Tank,
+     params: {diameter: 1.0, height: 1.6, initial_level: 1.2, initial_temperature_c: 75},
+     ref: [{sheet: M-1}], confidence: read}
+  - {row: EQ-2, tag: P-1, type: pump, description: Test Hot Water Pump,
+     params: {design_flow_m3h: 3.0, design_head_m: 12.0}, ref: [{sheet: M-1}], confidence: read}
+  - {row: EQ-3, tag: TV-1, type: valve_control, description: Test Coil Control Valve,
+     params: {kv: 4}, ref: [{sheet: M-1}], confidence: read}
+  - {row: EQ-4, tag: OA-1, type: air_inlet, description: Test Outside Air Intake,
+     params: {temperature_c: 5, humidity_pct: 80}, ref: [{sheet: M-1}], confidence: read}
+  - {row: EQ-5, tag: D-1, type: damper, description: Test Outside Air Damper,
+     params: {width: 0.4, height: 0.3}, ref: [{sheet: M-1}], confidence: read}
+  - {row: EQ-6, tag: HC-1, type: heat_exchanger, description: Test Heating Coil,
+     params: {ua_w_per_k: 1500, hot: {design_flow_m3h: 3.0, design_drop_kpa: 25},
+              cold: {design_flow_m3h: 3000, design_drop_pa: 120}},
+     ref: [{sheet: M-1}, {sheet: DS-1}], confidence: read}
+  - {row: EQ-7, tag: SF-1, type: fan, description: Test Supply Fan,
+     params: {design_flow_m3h: 3000, design_pressure_pa: 450}, ref: [{sheet: M-1}], confidence: read}
+  - {row: EQ-8, tag: PL-1, type: air_junction, description: Test Supply Plenum, params: {},
+     ref: [{sheet: M-1}], confidence: read}
+  - {row: EQ-9, tag: SA-1, type: air_outlet, description: Test Supply to Room 1, params: {},
+     ref: [{sheet: M-1}], confidence: read}
+  - {row: EQ-10, tag: SA-2, type: air_outlet, description: Test Supply to Room 2, params: {},
+     ref: [{sheet: M-1}], confidence: read}
+connections:
+  - {row: CN-1, from: TK-1.bottom, to: P-1.suction, line: 25-HW-1, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-2, from: P-1.discharge, to: TV-1, line: 25-HW-2, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-3, from: TV-1, to: HC-1.hot, line: 25-HW-3, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-4, from: HC-1.hot, to: TK-1.top, line: 25-HW-4, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-5, from: OA-1, to: D-1.inlet, line: 400x300-OA-1, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-6, from: D-1.outlet, to: HC-1.cold, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-7, from: HC-1.cold, to: SF-1.inlet, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-8, from: SF-1.outlet, to: PL-1, line: 500x400-SA-1, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-9, from: PL-1, to: SA-1, line: 400x300-SA-2, ref: [{sheet: M-1}], confidence: read}
+  - {row: CN-10, from: PL-1, to: SA-2, line: 315-SA-3, ref: [{sheet: M-1}], confidence: read}
+io:
+  - {row: IO-1, equipment: P-1, port: run, signal: DO, ref: [{sheet: M-1}], confidence: read}
+  - {row: IO-2, equipment: TV-1, port: position, signal: AO, ref: [{sheet: M-1}], confidence: read}
+  - {row: IO-3, equipment: SF-1, port: run, signal: DO, ref: [{sheet: M-1}], confidence: read}
+  - {row: IO-4, equipment: D-1, port: position, signal: AO, ref: [{sheet: M-1}], confidence: read}

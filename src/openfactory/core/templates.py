@@ -38,6 +38,9 @@ import yaml
 
 #: The id prefix of each built-in type: the shipped scenes' own where they have one.
 PREFIX: dict[str, str] = {
+    "air_inlet": "AI",
+    "air_junction": "AJ",
+    "air_outlet": "AO",
     "belt_conveyor": "CONV",
     "bin": "BIN",
     "bulk_discharge": "BDIS",
@@ -47,9 +50,12 @@ PREFIX: dict[str, str] = {
     "bulk_belt": "BB",
     "color_sensor": "CS",
     "counter_display": "CNT",
+    "damper": "DMP",
     "distance_sensor": "DS",
     "diverter_arm": "DIV",
     "drain": "DR",
+    "duct": "DU",
+    "fan": "FAN",
     "heat_exchanger": "HX",
     "heater": "HTR",
     "junction": "J",
@@ -114,6 +120,10 @@ REFERENCES: dict[str, list[tuple[str, tuple[str, ...], str]]] = {
     "pump": [("from", (), ""), ("to", (), "")],
     "valve_control": [("from", (), ""), ("to", (), "")],
     "valve_onoff": [("from", (), ""), ("to", (), "")],
+    # the air network (PLAN 5.8b)
+    "duct": [("from", (), ""), ("to", (), "")],
+    "fan": [("from", (), ""), ("to", (), "")],
+    "damper": [("from", (), ""), ("to", (), "")],
     # the solids network (PLAN 5.7a): an airlock or a gate under a bin, a screw from either
     "rotary_airlock": [("from", ("bin",), ""), ("to", ("screw_conveyor", "bin"), "")],
     "screw_conveyor": [
@@ -137,6 +147,7 @@ NOTES: dict[str, str] = {
     "junction": "connect a pipe to it before it loads",
     "bin": "name a material declared in the scene's materials: before it loads",
     "heat_exchanger": "name each side's from and to (hot and cold) before it loads",
+    "air_junction": "connect a duct to it before it loads",
 }
 
 _KIND_SUFFIX = ("DI", "DO", "AI", "AO")

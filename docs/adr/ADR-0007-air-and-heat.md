@@ -363,6 +363,60 @@ its checks at 60 s and 300 s.
   itself a resistance. Layout stands the exchanger on the floor on the process line, in flow
   order.
 
+### As built: 5.8b (2026-11-22)
+
+- **The air network** is `AirNetwork` in `core/flownet.py`, a second instance of the solver
+  with heads in Pa (gauge; implicit junctions take no elevation) and flows in **kilograms of dry
+  air per second**. Dry air is the flow because the humidity ratio is per kilogram of dry air:
+  mixing then weighs by the flow itself, and dry air and water each balance exactly at every
+  junction. Moist air's density and its specific volume per kilogram of dry air go into each
+  link's coefficients: `Δp = r_geom·ρ·Q²` with `Q = ṁ·v`, so `r = r_geom·(1 + w)·v`. The
+  tolerances keep their values and change their units: the head error is 1 mPa, the low-flow
+  linear region 1e-6 kg/s.
+- **Order in the tick.** The air network's densities are set and it is solved before the
+  liquid network steps; the liquid network's energy solve then takes in the air network
+  (`Network.partners`), in each of its sub-steps, with the air flows fixed for the tick. Decision
+  13 has the air solve after the liquid one; both are solved before any temperature, so the
+  order of the two hydraulic solves changes nothing. A scene with air and no liquid solves its
+  energy alone (`AirNetwork.finish`).
+- **The fan law.** A fan's curve and an air side's design point are stated at standard air,
+  1.2 kg/m³ (ANSI/AMCA 210), and the pressure a fan develops is scaled by its inlet density:
+  `Δp = (ρ/ρ_std)·(ω²·a − b·ω^(2−n)·Qⁿ)`. Decision 2 wrote the curve in pressure without the
+  density; with it, a fan moves the same volume of hot air as of cold, which is what "a fan moves
+  volume, not mass" asks, and a hot and a cold duct at one speed carry mass flows in the ratio of
+  their densities (`tests/unit/test_airnet.py`).
+- **Properties.** Dry air's molar mass 28.9586 g/mol (Lemmon et al. 2000) and the CODATA molar
+  gas constant give R = 287.117 J/(kg·K); cp of dry air 1006.1 and of vapour 1864 J/(kg·K), and
+  water's latent heat at 0 °C 2500.9 kJ/kg (NIST SRD 69); the standard atmosphere, 101.325 kPa.
+  An inlet's humidity the air cannot hold at that pressure (50 %RH at 200 °C) does not load.
+- **Energy.** One solve over both networks (`solve_energy`): humidity first, by dry-air mass
+  flow (`mix_scalars`, which also mixes the liquid's ingredient fractions now; every shipped scene
+  recorded the same bytes with that change), then temperatures, an air link weighing
+  `ṁ·(cp_a + w·cp_v)` and a liquid one its volume flow. A duct's `ua_w_per_k` makes it an
+  unknown, `T_amb + (T_in − T_amb)·exp(−UA/C)`, and counts its loss. Inlets and outlets count
+  dry air, moist air, water and enthalpy; with the tanks' accounts, energy balances across both
+  networks every tick to rounding.
+- **A damper's face.** Decision 7 gave a damper `open_k` and no size; it takes `diameter` or
+  `width` and `height`, as a duct does. Its relative capacity is
+  `leakage + (1 − leakage)·g(x)`, so it passes `leakage` shut and never shuts tight. Its sticking
+  fault is `jammed`, the name the control valve's has (decision 7 wrote `stuck`).
+- **A fan's power** is `Q·Δp / efficiency` (`efficiency`, default 0.65), for its state.
+- **Transmitters** read an air point's `temperature`, `pressure` (Pa; a link's at its `to` end),
+  `flow` (m³/h at its inlet's conditions) and `humidity` (%RH), and an air side's temperature,
+  flow and humidity. A pressure on an air point defaults to Pa.
+- **Checks.** `value_within` (ruled 2026-11-22, fourth set) grades any transmitter, so
+  `temperature_within` on an air point and `never_above` were not added: a transmitter on the
+  point with a band does both. `never_saturated` was added: it covers every stream, where a
+  transmitter covers one point. `moisture_within` waits for 5.8c.
+- **Lint**, the air codes of decision 15: E110 (a part of the air network with no inlet or no
+  outlet) and W219 (a fan whose shutoff is below its run's drop at its design flow). An air end
+  naming a liquid or bulk component, a liquid end naming an air one, and a side whose ends lie in
+  different networks are refused when the scene loads, as a liquid link naming a bulk item is
+  (E100 says which). The burner's and dryer's codes wait for 5.8c.
+- **The takeoff** has the five air types as rows and a duct as a connection row, sized from its
+  line number (`500x400-SA-1`, `315-SA-3`); a connection between an air item and a liquid one is
+  an error. Layout puts the air items on their own line beside the process line.
+
 ## Options rejected, and why
 
 - **Compressible air with pressure dynamics** (air stored in ducts and chambers, solved in time).

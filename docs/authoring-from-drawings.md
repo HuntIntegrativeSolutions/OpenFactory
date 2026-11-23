@@ -178,7 +178,12 @@ from and drops into in its own `params`, `from` and `to`, by tag. See "Bulk item
 | `valve_control` | a control valve | | `position` AO, `position_fb` AI | `inlet`, `outlet` |
 | `pump` | a pump | | `run` DO, `speed` AO, `running` DI, `flow` AI | `suction`, `discharge` |
 | `heater` | a heater in a tank | `tank` | `on` DO, `power` AO, `temp` AI | |
-| `heat_exchanger` | a plate or shell-and-tube heat exchanger between two liquid streams | `hot`, `cold` (each side's ends come from its connection rows) | | `hot`, `cold`, one line into each and one out |
+| `heat_exchanger` | a plate or shell-and-tube heat exchanger between two liquid streams, or a coil in a duct (one side air) | `hot`, `cold` (each side's ends come from its connection rows) | | `hot`, `cold`, one line into each and one out |
+| `air_inlet` | an outside-air intake, a louvre open to the atmosphere | | | `outlet` |
+| `air_outlet` | an exhaust, a stack, a supply grille into a room | | | `inlet` |
+| `air_junction` | a plenum or a tee where ducts meet | | | `node` |
+| `fan` | a fan or blower | | `run` DO, `speed` AO, `running` DI, `flow_sw` DI | `inlet`, `outlet` |
+| `damper` | a control or shut-off damper | | `position` AO, `position_fb` AI, `opened` DI, `closed` DI | `inlet`, `outlet` |
 | `transmitter` | a transmitter: level, flow, pressure, temperature | `measures`, `range` | `pv` AI | |
 | `vfd_motor` | a variable-speed drive on a pump or belt | `drives` | `run` DO, `speed` AO, `reset` DO, `running` DI, `speed_fb` AI, `fault` DI | |
 | `pushbutton` | a push button | | `pressed` DI | |
@@ -245,6 +250,33 @@ temperatures and pressure drop at the design duty:
 
 A sheet's numbers carry a fouling margin: the model passes heat at the UA given, clean. Note
 any fouling factor the sheet prints in the row's `questions`.
+
+### Air items
+
+The air network (PLAN 5.8b) is drawn on a mechanical flow diagram or an air handler's schedule:
+an intake (`air_inlet`), dampers, coils, fans, a plenum (`air_junction`) and the grilles or
+stacks it ends at (`air_outlet`). Each duct run between two of them is a connection row, as a
+pipe is; the scaffold makes it a `duct` sized from its line number, in millimetres: `500x400-SA-1`
+a 0.5 m by 0.4 m rectangle (width first), `315-SA-3` a round duct 0.315 m across, and with no
+line number the duct's default. A connection into a damper, a fan or a coil's side joins it
+directly, with no duct, as one into a valve does. An air item never joins a liquid one: they meet
+only through a heat exchanger, and `check` reports a connection that tries.
+
+- A **coil** is a `heat_exchanger` with one side in each network: name its sides in connection
+  rows as for a plate exchanger (`{from: D-1.outlet, to: HC-1.cold}`). Its air side takes
+  `design_drop_pa` (Pa) where a liquid side takes `design_drop_kpa`, and its `design_flow_m3h` is
+  at standard air (1.2 kg/m³): a schedule in l/s × 3.6, in cfm × 1.699. Its UA comes from its
+  duty and LMTD as for any exchanger.
+- A **fan**'s `design_flow_m3h` and `design_pressure_pa` are its duty point from the schedule, at
+  standard air; a schedule in inches of water gauge × 249. Give `shutoff_pressure_pa` only when
+  its curve shows it.
+- A **damper**'s face is its `width` and `height` (or `diameter`), in metres; its leakage and
+  characteristic are on its data sheet, else leave the defaults and ask.
+- An **intake**'s `temperature_c` and `humidity_pct` are the design outside air, which the
+  drawings rarely print: ask, or leave them to the scene's ambient and 50 %RH.
+
+Layout puts the air items on their own line, 2.5 m beside the process line and at duct height,
+a coil standing in its duct there.
 
 ### Bulk items
 

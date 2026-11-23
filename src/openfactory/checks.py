@@ -39,6 +39,10 @@ Process checks (PLAN 3.3, ADR-0005 decision 10), from the run's
   band, in the transmitter's units, and the run reached T. It grades a process value where it is
   measured: an exchanger's outlet, a duct's air.
 
+- ``never_saturated: true`` (PLAN 5.8b, ADR-0007 decisions 4 and 14): no air stream (any link
+  of the air network, at what it delivers) was ever above 100 %RH. Air keeps its water, with no
+  condensation, so a stream cooled below its dew point stays above saturation and fails this.
+
 Bulk checks (PLAN 5.7a, ADR-0006), from the same watch:
 
 - ``never_empty: [BIN, ...]``: the bin never held nothing, from start to end.
@@ -228,6 +232,16 @@ def _process(checks: Checks, loaded: Any) -> list[CheckResult]:
         passed = lo - 1e-9 <= seen.lo and seen.hi <= hi + 1e-9
         detail = f"{seen.lo:.2f} to {seen.hi:.2f} {unit}"
         out.append(CheckResult(name, passed, detail, not passed))
+    if checks.never_saturated:
+        air = getattr(loaded, "airnet", None)
+        ticks = air.air.saturated_ticks if air is not None else 0
+        detail = (
+            f"above 100 %RH in {ticks} solve{'s' if ticks != 1 else ''}, first at "
+            f"{air.air.first_saturated}"  # type: ignore[union-attr]
+            if ticks
+            else "no air stream above 100 %RH"
+        )
+        out.append(CheckResult("never_saturated", ticks == 0, detail, ticks != 0))
     for bid in checks.never_empty:
         at = watch.empty_at[bid]
         detail = (
@@ -255,8 +269,16 @@ def _process(checks: Checks, loaded: Any) -> list[CheckResult]:
         detail = (f"{len(made)} batch{'es' if len(made) != 1 else ''}, {min(made):.2f} to "
                   f"{max(made):.2f} kg")  # fmt: skip
         out.append(CheckResult(name, not bad, detail, bool(bad)))
+
     # PLAN 5.14g: a failed process check's subject is the tank, pump or valve it names
-    return [r if r.passed else replace(r, subject=r.name.split()[1].rstrip(":")) for r in out]
+    def subject(r: CheckResult) -> str | None:
+        words = r.name.split()
+        if len(words) > 1:
+            return words[1].rstrip(":")
+        air = getattr(loaded, "airnet", None)  # never_saturated: the first stream saturated
+        return air.air.first_saturated if air is not None else None
+
+    return [r if r.passed else replace(r, subject=subject(r)) for r in out]
 
 
 def _recipe(

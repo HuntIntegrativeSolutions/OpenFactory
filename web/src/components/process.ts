@@ -391,8 +391,10 @@ export const heatExchanger: Builder = (g) => {
     // [from end, inlet, outlet, to end]: the run in and the run out; between the two
     // connections the stream is inside the plates, not a pipe
     const inRun = new THREE.Group(), outRun = new THREE.Group();
-    runs(inRun, pts.slice(0, 2), 0.025);
-    runs(outRun, pts.slice(2, 4), 0.025);
+    // an air side (PLAN 5.8b: a coil in a duct) runs at duct size, not as a pipe
+    const radius = g[`${side}_fluid`] === "air" ? 0.15 : 0.025;
+    runs(inRun, pts.slice(0, 2), radius);
+    runs(outRun, pts.slice(2, 4), radius);
     for (const run of [inRun, outRun]) {
       for (const segment of [...run.children]) group.add(segment);
     }

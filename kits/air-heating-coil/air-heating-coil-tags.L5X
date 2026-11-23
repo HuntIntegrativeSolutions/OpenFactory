@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="35.00" TargetName="OpenFactory" TargetType="Controller" ContainsContext="true" Owner="OpenFactory">
+<Controller Use="Context" Name="OpenFactory">
+<Tags>
+<Tag Name="DMP_01_ZSC_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Outside Air Damper — Closed limit switch]]></Description>
+</Tag>
+<Tag Name="FAN_01_FSL_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Supply Air Fan — Airflow switch]]></Description>
+</Tag>
+<Tag Name="FAN_01_RUN_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Supply Air Fan — Running feedback]]></Description>
+</Tag>
+<Tag Name="P_01_RUN_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Hot Water Circulation Pump — Running feedback]]></Description>
+</Tag>
+<Tag Name="TK_01_LSL_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Hot Water Tank — Low level switch (on at lo_level)]]></Description>
+</Tag>
+<Tag Name="SIM_HEARTBEAT_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops]]></Description>
+</Tag>
+<Tag Name="EH_01_ON_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Hot Water Tank Immersion Heater — Heater on command]]></Description>
+</Tag>
+<Tag Name="FAN_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Supply Air Fan — Run command]]></Description>
+</Tag>
+<Tag Name="P_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Hot Water Circulation Pump — Run command]]></Description>
+</Tag>
+<Tag Name="DMP_01_ZT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Outside Air Damper — Position feedback [0 to 100 %]]]></Description>
+</Tag>
+<Tag Name="DU_01_TT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Supply Air Temperature Transmitter — Process value [0 to 60 °C]]]></Description>
+</Tag>
+<Tag Name="FAN_01_FT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Supply Air Flow Transmitter — Process value [0 to 5000 m³/h]]]></Description>
+</Tag>
+<Tag Name="TK_01_TT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Hot Water Tank Immersion Heater — Tank temperature [0 to 100 °C]]]></Description>
+</Tag>
+<Tag Name="TV_01_ZT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Heating Coil Hot Water Control Valve — Position feedback [0 to 100 %]]]></Description>
+</Tag>
+<Tag Name="DMP_01_POS_AO" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Outside Air Damper — Position command [0 to 100 %]]]></Description>
+</Tag>
+<Tag Name="TV_01_POS_AO" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Heating Coil Hot Water Control Valve — Position command [0 to 100 %]]]></Description>
+</Tag>
+</Tags>
+</Controller>
+</RSLogix5000Content>

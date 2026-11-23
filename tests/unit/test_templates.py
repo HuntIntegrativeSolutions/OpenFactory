@@ -78,14 +78,15 @@ def test_a_new_component_of_every_type_loads(type_name, tmp_path):
     if entry["needs"] and any(comp[f] == "" for f in entry["needs"]):
         assert type_name in {"pipe", "pump", "valve_control", "valve_onoff", "vfd_motor",
                              "rotary_airlock", "screw_conveyor", "slide_gate", "bucket_elevator",
-                             "bulk_belt"}  # fmt: skip
+                             "bulk_belt", "duct", "fan", "damper"}  # fmt: skip
         empty = "|".join(f for f in entry["needs"] if comp[f] == "")
         with pytest.raises(Exception, match=empty):
             loads(text, tmp_path)  # the preview's E100 names the field to fill in
     elif entry["note"]:
-        assert type_name in {"junction", "bin", "heat_exchanger"}
+        assert type_name in {"junction", "bin", "heat_exchanger", "air_junction"}
         why = {"junction": "no link connects", "bin": "names no declared material",
-               "heat_exchanger": "hot.from"}[type_name]  # fmt: skip
+               "heat_exchanger": "hot.from",
+               "air_junction": "no link connects"}[type_name]  # fmt: skip
         with pytest.raises(Exception, match=why):
             loads(text, tmp_path)
     else:

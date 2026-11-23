@@ -67,6 +67,7 @@ from pydantic import AfterValidator, Field, StringConstraints, ValidationError, 
 
 from openfactory.core.geometry import rotate_y
 from openfactory.core.schema import (
+    AIR_TYPES,
     BULK_CARRIER_TYPES,
     BULK_LINK_TYPES,
     BULK_TYPES,
@@ -774,6 +775,14 @@ def check(loaded: Loaded) -> list[Finding]:
             if port and item.type in COMPONENT_MODELS and port not in link_ports(item):
                 ports = ", ".join(link_ports(item)) or "none"
                 err(c, f"connection end {end!r}: a {item.type} has no port {port!r} ({ports})")
+        ends = [by_tag.get(e.partition(".")[0]) for e in (c.from_, c.to)]
+        if all(e is not None and e.type != "heat_exchanger" for e in ends):
+            air = [e.type in AIR_TYPES for e in ends]  # type: ignore[union-attr]
+            liquid = [e.type in PROCESS_TYPES for e in ends]  # type: ignore[union-attr]
+            if (air[0] and liquid[1]) or (liquid[0] and air[1]):
+                kinds = f"a {ends[0].type} to a {ends[1].type}"  # type: ignore[union-attr]
+                err(c, f"{kinds} joins the air network to the liquid one; they meet only "
+                       "through a heat exchanger (ADR-0007)")  # fmt: skip
     _check_exchangers(model, err)
 
     for io in model.io:

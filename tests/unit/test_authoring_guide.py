@@ -50,7 +50,8 @@ def test_the_worked_example_passes_takeoff_check(tmp_path):
 def test_the_type_table_is_the_codes():
     rows = table()
     # every type, the bulk ones too since PLAN 5.7b (ruled 2026-11-22, second set, ruling 4)
-    assert set(rows) == (set(COMPONENT_MODELS) - {"pipe"}) | {"unknown"}
+    # a duct, as a pipe, comes from a connection row (PLAN 5.8b)
+    assert set(rows) == (set(COMPONENT_MODELS) - {"pipe", "duct"}) | {"unknown"}
     for kind, (need, ports, ends) in rows.items():
         if kind == "unknown":
             continue

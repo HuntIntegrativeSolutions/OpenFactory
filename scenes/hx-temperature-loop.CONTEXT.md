@@ -148,7 +148,7 @@ Faults: `jammed`, `slow`, `drift`, `noisy`
 
 Process Water Plate Heat Exchanger. Position [3.2, 0.0, 0.0].
 
-Parameters: `rotation_deg` 0.0, `ua_w_per_k` 1500.0, `arrangement` "counterflow", `hot` {"from": "TV_01", "to": "TK_01.top", "design_flow_m3h": 3.0, "design_drop_kpa": 30.0}, `cold` {"from": "HV_01", "to": "TK_02.top", "design_flow_m3h": 1.2, "design_drop_kpa": 20.0}, `width` 0.4, `height` 1.0, `depth` 0.6
+Parameters: `rotation_deg` 0.0, `ua_w_per_k` 1500.0, `arrangement` "counterflow", `hot` {"from": "TV_01", "to": "TK_01.top", "design_flow_m3h": 3.0, "design_drop_kpa": 30.0, "design_drop_pa": null}, `cold` {"from": "HV_01", "to": "TK_02.top", "design_flow_m3h": 1.2, "design_drop_kpa": 20.0, "design_drop_pa": null}, `width` 0.4, `height` 1.0, `depth` 0.6
 
 | Port | Kind | Tag | What it is |
 |---|---|---|---|

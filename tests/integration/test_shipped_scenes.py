@@ -36,6 +36,7 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "inline-reject": {"REM_01": {"oversize": 2}, "REM_02": {"good": 14}},
     "silo-batch-weigh": {},  # bulk solids (PLAN 5.7a): no parts; its checks: are the result
     "hx-temperature-loop": {},  # a heat exchanger loop (PLAN 5.8a): no parts, its checks: too
+    "air-heating-coil": {},  # the air network (PLAN 5.8b): no parts, its checks: too
 }
 #: The sorter's guide is the OpenPLC quickstart (PLAN 1.14).
 GUIDES = {"sorting-by-height": "openplc-quickstart.md"}

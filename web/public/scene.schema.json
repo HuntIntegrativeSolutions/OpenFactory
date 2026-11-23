@@ -113,6 +113,259 @@
       "title": "AiTagSpec",
       "type": "object"
     },
+    "AirInlet": {
+      "additionalProperties": false,
+      "description": "Origin: the opening. Outside air into the air network, at atmospheric pressure (PLAN\n5.8b, ADR-0007 decision 2).",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "air_inlet",
+          "title": "Type",
+          "type": "string"
+        },
+        "temperature_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Temperature of the air it gives, °C. Default: the scene's ambient_c.",
+          "title": "Temperature C"
+        },
+        "humidity_pct": {
+          "default": 50.0,
+          "description": "Relative humidity of the air it gives, %RH.",
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Humidity Pct",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/AirNodeIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "type"
+      ],
+      "title": "AirInlet",
+      "type": "object"
+    },
+    "AirJunction": {
+      "additionalProperties": false,
+      "description": "Origin: the tee or plenum. Where ducts meet; its pressure is solved (PLAN 5.8b).",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "air_junction",
+          "title": "Type",
+          "type": "string"
+        },
+        "io": {
+          "$ref": "#/$defs/AirNodeIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "type"
+      ],
+      "title": "AirJunction",
+      "type": "object"
+    },
+    "AirNodeIO": {
+      "additionalProperties": false,
+      "description": "No ports: a transmitter reads an air point (``measures: AJ_01.pressure``).",
+      "properties": {},
+      "title": "AirNodeIO",
+      "type": "object"
+    },
+    "AirOutlet": {
+      "additionalProperties": false,
+      "description": "Origin: the opening. Air leaving to the atmosphere: a stack, an exhaust, a supply into a\nroom (PLAN 5.8b).",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "air_outlet",
+          "title": "Type",
+          "type": "string"
+        },
+        "io": {
+          "$ref": "#/$defs/AirNodeIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "type"
+      ],
+      "title": "AirOutlet",
+      "type": "object"
+    },
     "AoTagSpec": {
       "additionalProperties": false,
       "description": "An AO binding; ``range`` and ``units`` set the tag's own span (PLAN 3.7).",
@@ -1670,6 +1923,12 @@
           "title": "Value Within",
           "type": "object"
         },
+        "never_saturated": {
+          "default": false,
+          "description": "No air stream is ever above 100 %RH (PLAN 5.8b, ADR-0007 decision 4: air keeps its water, with no condensation).",
+          "title": "Never Saturated",
+          "type": "boolean"
+        },
         "never_empty": {
           "description": "Bins that are never empty from start to end (PLAN 5.7a, ADR-0006).",
           "items": {
@@ -1995,6 +2254,9 @@
           "description": "A type from the scene's composites: block.",
           "not": {
             "enum": [
+              "air_inlet",
+              "air_junction",
+              "air_outlet",
               "belt_conveyor",
               "bin",
               "box_emitter",
@@ -2004,9 +2266,12 @@
               "bulk_supply",
               "color_sensor",
               "counter_display",
+              "damper",
               "distance_sensor",
               "diverter_arm",
               "drain",
+              "duct",
+              "fan",
               "heat_exchanger",
               "heater",
               "junction",
@@ -2376,6 +2641,290 @@
         "value"
       ],
       "title": "CounterDisplayIO",
+      "type": "object"
+    },
+    "Damper": {
+      "additionalProperties": false,
+      "description": "Origin: the damper's frame. A control or shut-off damper (PLAN 5.8b, ADR-0007 decision\n7); its face is ``diameter`` or ``width`` by ``height``.",
+      "properties": {
+        "diameter": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Round: inside diameter, m.",
+          "title": "Diameter"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rectangular: inside width, m.",
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rectangular: inside height, m.",
+          "title": "Height"
+        },
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: an air inlet, outlet, junction, or air link.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end, as `from`.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "type": {
+          "const": "damper",
+          "title": "Type",
+          "type": "string"
+        },
+        "open_k": {
+          "default": 0.5,
+          "description": "Loss coefficient fully open, on its face.",
+          "exclusiveMinimum": 0,
+          "title": "Open K",
+          "type": "number"
+        },
+        "leakage": {
+          "default": 0.02,
+          "description": "Shut, the fraction of its open flow it passes at the same drop.",
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Leakage",
+          "type": "number"
+        },
+        "characteristic": {
+          "default": "linear",
+          "description": "Inherent flow characteristic between shut and open.",
+          "enum": [
+            "linear",
+            "equal_percentage"
+          ],
+          "title": "Characteristic",
+          "type": "string"
+        },
+        "rangeability": {
+          "default": 50.0,
+          "description": "Equal percentage: full capacity over the capacity just open.",
+          "exclusiveMinimum": 1,
+          "title": "Rangeability",
+          "type": "number"
+        },
+        "travel_s": {
+          "default": 15.0,
+          "description": "Full stroke, s.",
+          "exclusiveMinimum": 0,
+          "title": "Travel S",
+          "type": "number"
+        },
+        "opening": {
+          "default": 100.0,
+          "description": "Opening held while position is unbound (a hand damper), %.",
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Opening",
+          "type": "number"
+        },
+        "fail": {
+          "default": "closed",
+          "description": "Where it goes while the command reads below 0 % (float32 only).",
+          "enum": [
+            "closed",
+            "open",
+            "last"
+          ],
+          "title": "Fail",
+          "type": "string"
+        },
+        "io": {
+          "$ref": "#/$defs/DamperIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type"
+      ],
+      "title": "Damper",
+      "type": "object"
+    },
+    "DamperIO": {
+      "additionalProperties": false,
+      "properties": {
+        "position": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AoTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Position command",
+          "title": "Position",
+          "x-io-kind": "AO",
+          "x-range": [
+            0.0,
+            100.0
+          ],
+          "x-units": "%"
+        },
+        "position_fb": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Position feedback",
+          "title": "Position Fb",
+          "x-io-kind": "AI",
+          "x-range": [
+            0.0,
+            100.0
+          ],
+          "x-units": "%"
+        },
+        "opened": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Open limit switch",
+          "title": "Opened",
+          "x-io-kind": "DI"
+        },
+        "closed": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Closed limit switch",
+          "title": "Closed",
+          "x-io-kind": "DI"
+        }
+      },
+      "title": "DamperIO",
       "type": "object"
     },
     "DiTagSpec": {
@@ -3016,6 +3565,202 @@
       "title": "DrainIO",
       "type": "object"
     },
+    "Duct": {
+      "additionalProperties": false,
+      "description": "Origin: anywhere along it (an implicit junction made with it downstream sits here). A duct\nrun: ``Δp = (f·L/D + Σk)·ρv²/2`` (PLAN 5.8b, ADR-0007 decision 6).",
+      "properties": {
+        "diameter": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Round: inside diameter, m.",
+          "title": "Diameter"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rectangular: inside width, m.",
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rectangular: inside height, m.",
+          "title": "Height"
+        },
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: an air inlet, outlet, junction, or air link.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end, as `from`.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "type": {
+          "const": "duct",
+          "title": "Type",
+          "type": "string"
+        },
+        "length": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Length, m. Default: the drawn length, its ends through `path`.",
+          "title": "Length"
+        },
+        "path": {
+          "description": "Points it runs through, scene coordinates (viewer).",
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "friction_factor": {
+          "default": 0.02,
+          "description": "Darcy friction factor.",
+          "exclusiveMinimum": 0,
+          "title": "Friction Factor",
+          "type": "number"
+        },
+        "fittings_k": {
+          "default": 0.0,
+          "description": "Summed loss coefficients of its bends and fittings.",
+          "minimum": 0,
+          "title": "Fittings K",
+          "type": "number"
+        },
+        "ua_w_per_k": {
+          "default": 0.0,
+          "description": "Heat loss to ambient, W/K.",
+          "minimum": 0,
+          "title": "Ua W Per K",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/DuctIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type"
+      ],
+      "title": "Duct",
+      "type": "object"
+    },
+    "DuctIO": {
+      "additionalProperties": false,
+      "description": "A duct has no ports: a transmitter reads its air (``measures: DU_01.temperature``).",
+      "properties": {},
+      "title": "DuctIO",
+      "type": "object"
+    },
     "ExchangerSide": {
       "additionalProperties": false,
       "description": "One side of a heat exchanger (PLAN 5.8a, ADR-0007 decision 8): a link of the flow network\nwith its own ends, named ``HX.hot`` or ``HX.cold`` by a link joined to it.",
@@ -3036,17 +3781,38 @@
         },
         "design_flow_m3h": {
           "default": 3.0,
-          "description": "Design flow through this side, m³/h.",
+          "description": "Design flow through this side, m³/h (an air side: at standard air, 1.2 kg/m³).",
           "exclusiveMinimum": 0,
           "title": "Design Flow M3H",
           "type": "number"
         },
         "design_drop_kpa": {
-          "default": 30.0,
-          "description": "Pressure drop across this side at its design flow, kPa.",
-          "exclusiveMinimum": 0,
-          "title": "Design Drop Kpa",
-          "type": "number"
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A liquid side's pressure drop at its design flow, kPa. Default 30.",
+          "title": "Design Drop Kpa"
+        },
+        "design_drop_pa": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An air side's pressure drop at its design flow, Pa (PLAN 5.8b). Default 150.",
+          "title": "Design Drop Pa"
         }
       },
       "required": [
@@ -3054,6 +3820,228 @@
         "to"
       ],
       "title": "ExchangerSide",
+      "type": "object"
+    },
+    "Fan": {
+      "additionalProperties": false,
+      "description": "Origin: the fan's centre. A fan or blower (PLAN 5.8b, ADR-0007 decision 5).",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: an air inlet, outlet, junction, or air link.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end, as `from`.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "type": {
+          "const": "fan",
+          "title": "Type",
+          "type": "string"
+        },
+        "design_flow_m3h": {
+          "default": 2000.0,
+          "description": "Design flow, m³/h, at standard air (1.2 kg/m³).",
+          "exclusiveMinimum": 0,
+          "title": "Design Flow M3H",
+          "type": "number"
+        },
+        "design_pressure_pa": {
+          "default": 500.0,
+          "description": "Pressure it develops at its design flow, Pa, at standard air.",
+          "exclusiveMinimum": 0,
+          "title": "Design Pressure Pa",
+          "type": "number"
+        },
+        "shutoff_pressure_pa": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pressure at no flow, Pa. Default 133 % of design_pressure_pa.",
+          "title": "Shutoff Pressure Pa"
+        },
+        "flow_sw_pa": {
+          "default": 50.0,
+          "description": "The airflow switch is on while the fan develops more than this, Pa.",
+          "exclusiveMinimum": 0,
+          "title": "Flow Sw Pa",
+          "type": "number"
+        },
+        "efficiency": {
+          "default": 0.65,
+          "description": "Air power over shaft power, for its power reading.",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Efficiency",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/FanIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type",
+        "io"
+      ],
+      "title": "Fan",
+      "type": "object"
+    },
+    "FanIO": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DoTagSpec"
+            }
+          ],
+          "description": "Run command",
+          "title": "Run",
+          "x-io-kind": "DO"
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AoTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Speed command",
+          "title": "Speed",
+          "x-io-kind": "AO",
+          "x-range": [
+            0.0,
+            100.0
+          ],
+          "x-units": "%"
+        },
+        "running": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Running feedback",
+          "title": "Running",
+          "x-io-kind": "DI"
+        },
+        "flow_sw": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Airflow switch",
+          "title": "Flow Sw",
+          "x-io-kind": "DI"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "title": "FanIO",
       "type": "object"
     },
     "FractionBands": {
@@ -7115,8 +8103,8 @@
           "type": "string"
         },
         "measures": {
-          "description": "What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, LINK.flow, JUNCTION.pressure (a consumer drain's too), or a heat exchanger side's outlet temperature or flow, HX.hot.temperature or HX.cold.flow.",
-          "pattern": "^[A-Z][A-Z0-9_]*\\.((hot|cold)\\.)?(level|temperature|flow|pressure|fraction\\.[a-z][a-z0-9_]*)$",
+          "description": "What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, LINK.flow, JUNCTION.pressure (a consumer drain's too), or a heat exchanger side's outlet temperature or flow, HX.hot.temperature or HX.cold.flow. On the air network (PLAN 5.8b): a duct's, damper's, fan's or air junction's temperature, pressure (Pa, gauge; a link's at its `to` end), flow (m³/h at actual conditions) or humidity (%RH), and an air side's temperature, flow or humidity.",
+          "pattern": "^[A-Z][A-Z0-9_]*\\.((hot|cold)\\.)?(level|temperature|flow|pressure|humidity|fraction\\.[a-z][a-z0-9_]*)$",
           "title": "Measures",
           "type": "string"
         },
@@ -8236,6 +9224,24 @@
           },
           {
             "$ref": "#/$defs/HeatExchanger"
+          },
+          {
+            "$ref": "#/$defs/AirInlet"
+          },
+          {
+            "$ref": "#/$defs/AirOutlet"
+          },
+          {
+            "$ref": "#/$defs/AirJunction"
+          },
+          {
+            "$ref": "#/$defs/Duct"
+          },
+          {
+            "$ref": "#/$defs/Fan"
+          },
+          {
+            "$ref": "#/$defs/Damper"
           },
           {
             "$ref": "#/$defs/Transmitter"

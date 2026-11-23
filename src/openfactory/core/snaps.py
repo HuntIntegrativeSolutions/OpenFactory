@@ -247,6 +247,13 @@ PIPE_PORT_NAMES: dict[str, tuple[str, ...]] = {
     "valve_onoff": ("inlet", "outlet"),
     "valve_control": ("inlet", "outlet"),
     "pump": ("suction", "discharge"),
+    # the air network (PLAN 5.8b)
+    "air_inlet": ("outlet",),
+    "air_outlet": ("inlet",),
+    "air_junction": ("node",),
+    "duct": ("inlet", "outlet"),
+    "fan": ("inlet", "outlet"),
+    "damper": ("inlet", "outlet"),
 }
 
 
@@ -314,7 +321,9 @@ def pipe_ports(comp: Any) -> list[SnapPort]:
     )
     heading = float(comp.rotation_deg)
     if len(names) == 1:
-        role: Role = {"supply": "out", "drain": "in"}.get(comp.type, "both")  # type: ignore[assignment]
+        role: Role = {"supply": "out", "drain": "in", "air_inlet": "out", "air_outlet": "in"}.get(  # type: ignore[assignment]
+            comp.type, "both"
+        )
         return [SnapPort(names[0], "pipe", pos, heading, bore, role)]
     return [
         SnapPort(names[0], "pipe", pos, heading + 180.0, bore, "in"),

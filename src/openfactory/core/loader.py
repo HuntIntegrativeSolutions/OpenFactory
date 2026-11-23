@@ -40,7 +40,7 @@ from pathlib import Path
 
 import openfactory.components  # noqa: F401 - registers the built-in types and their defaults
 from openfactory.core.component import REGISTRY, Component, ComponentRegistry
-from openfactory.core.flownet import Network
+from openfactory.core.flownet import AirNetwork, Network
 from openfactory.core.heartbeat import HEARTBEAT_TAG, heartbeat_tag, heartbeat_value
 from openfactory.core.iotable import IOTable, Tag, Writer
 from openfactory.core.kinematics import KinematicModel
@@ -75,6 +75,9 @@ class LoadedScene:
     #: The process flow network (PLAN 3.1, ADR-0005), solved right after the kinematics each
     #: tick; None when no component has flow elements.
     flownet: Network | None = None
+    #: The air network (PLAN 5.8b, ADR-0007 decision 2), solved before the liquid network's
+    #: step, whose energy solve takes it in; None when no component is an air type.
+    airnet: AirNetwork | None = None
     #: The solids network (PLAN 5.7a, ADR-0006), stepped right after the flow network each
     #: tick; None when no component is a bulk type.
     solidsnet: SolidsNetwork | None = None
@@ -108,8 +111,13 @@ class LoadedScene:
         order, then write transformed tags. Never reads the clock."""
         self.world.tick = self.tick + 1  # parts spawned in this tick carry its number
         self.kinematics.step(dt)
+        if self.airnet is not None:
+            self.airnet.prepare()  # densities from the end of the last tick
+            self.airnet.solve()  # with the actuator states from the end of the last tick
         if self.flownet is not None:
             self.flownet.step(dt)  # with the actuator states from the end of the last tick
+        elif self.airnet is not None:
+            self.airnet.finish(dt)  # no liquid network to lead the energy solve
         if self.solidsnet is not None:
             self.solidsnet.step(dt)  # the same: feeders' commands from the end of the last tick
         if self.logic is not None:
@@ -230,7 +238,16 @@ def build(
     logic = LogicStage.build(io, components, scene.logic_drives()) if scene.logic_drives() else None
     if logic is not None:
         logic.prime()
-    flownet = build_flownet(components, scene.scene.ambient_c)
+    flownet = build_flownet(components, scene.scene.ambient_c, built=False)
+    airnet = build_airnet(components, scene.scene.ambient_c)
+    if flownet is not None and airnet is not None:
+        flownet.partners.append(airnet)  # one energy solve across both (ADR-0007 decision 1)
+    if flownet is not None or airnet is not None:
+        by_id_ = {c.id: c for c in components}
+        for comp in components:
+            built = getattr(comp, "flow_built", None)
+            if built is not None:
+                built(by_id_)  # a pipe or duct sizes itself from where its ends are
     solidsnet = build_solidsnet(components)
     by_id = {c.id: c for c in components}
     for comp in components:
@@ -248,12 +265,15 @@ def build(
         meshes=meshes,
         logic=logic,
         flownet=flownet,
+        airnet=airnet,
         solidsnet=solidsnet,
         watch=ProcessWatch.build(scene.checks, components),
     )
 
 
-def build_flownet(components: list[Component], ambient: float = 20.0) -> Network | None:
+def build_flownet(
+    components: list[Component], ambient: float = 20.0, built: bool = True
+) -> Network | None:
     """The flow network of the components that have flow elements (``flow_nodes()`` and
     ``flow_links()``, PLAN 3.2), in scene order; None when none has. Junctions start at
     ``ambient`` (the scene's ``ambient_c``, ADR-0007 decision 18)."""
@@ -262,12 +282,24 @@ def build_flownet(components: list[Component], ambient: float = 20.0) -> Network
     if not nodes and not links:
         return None
     net = Network.build(nodes, links, ambient=ambient)
-    by_id = {c.id: c for c in components}
-    for comp in components:
-        built = getattr(comp, "flow_built", None)
-        if built is not None:
-            built(by_id)  # a pipe sizes itself from where its ends are
+    if built:
+        by_id = {c.id: c for c in components}
+        for comp in components:
+            hook = getattr(comp, "flow_built", None)
+            if hook is not None:
+                hook(by_id)  # a pipe sizes itself from where its ends are
     return net
+
+
+def build_airnet(components: list[Component], ambient: float = 20.0) -> AirNetwork | None:
+    """The air network of the components that have air elements (``air_nodes()`` and
+    ``air_links()``, PLAN 5.8b), in scene order; None when none has, so a scene with no air
+    type steps exactly as before."""
+    nodes = [n for c in components for n in getattr(c, "air_nodes", list)()]
+    links = [lk for c in components for lk in getattr(c, "air_links", list)()]
+    if not nodes and not links:
+        return None
+    return AirNetwork.build(nodes, links, ambient=ambient)  # type: ignore[return-value]
 
 
 def build_solidsnet(components: list[Component]) -> SolidsNetwork | None:

@@ -107,6 +107,78 @@ R_HIGH = 1e8
 Q_PUMP_MIN = 1e-5
 
 
+# --- air (PLAN 5.8b, ADR-0007 decisions 2 and 4) -------------------------------------------------
+#: Standard atmosphere, Pa: the pressure air density is taken at (ADR-0007 decision 2).
+P_ATM = 101325.0
+#: Molar masses (kg/mol) of dry air (Lemmon, Jacobsen, Penoncello and Friend, J. Phys. Chem. Ref.
+#: Data 29 (3), 2000, doi:10.1063/1.1285884) and of water (NIST Chemistry WebBook, SRD 69), and
+#: the molar gas constant (CODATA 2018).
+M_AIR = 0.0289586
+M_WATER = 0.01801528
+R_MOLAR = 8.314462618
+R_AIR = R_MOLAR / M_AIR  # J/(kg·K), about 287.117
+#: Water over dry air, by molar mass, about 0.62210.
+EPSILON = M_WATER / M_AIR
+#: Specific heats, J/(kg·K), constant (ADR-0007 decision 4): dry air at 20 °C (Lemmon et al.
+#: 2000) and water vapour as an ideal gas near 20 °C (NIST SRD 69); water's latent heat at 0 °C,
+#: J/kg (NIST SRD 69).
+CP_AIR = 1006.1
+CP_VAPOUR = 1864.0
+H_FG = 2500.9e3
+#: Standard air, kg/m³, the density a fan's and an air side's design point is stated at (ANSI/AMCA
+#: 210 standard air).
+RHO_STD = 1.2
+#: 0 °C in kelvin.
+KELVIN = 273.15
+
+
+def specific_volume(t_c: float, w: float) -> float:
+    """Volume of moist air per kilogram of dry air, m³/kg, at the standard atmosphere: an ideal
+    gas of dry air and vapour, ``R_air·T·(1 + w/ε)/p``."""
+    return R_AIR * (t_c + KELVIN) * (1 + w / EPSILON) / P_ATM
+
+
+def moist_density(t_c: float, w: float) -> float:
+    """Density of moist air, kg/m³: ``(1 + w) / v``."""
+    return (1 + w) / specific_volume(t_c, w)
+
+
+def air_cp(w: float) -> float:
+    """Heat capacity of moist air per kilogram of dry air, J/(kg·K): ``cp_a + w·cp_v``."""
+    return CP_AIR + w * CP_VAPOUR
+
+
+def air_enthalpy(t_c: float, w: float) -> float:
+    """Enthalpy of moist air above 0 °C per kilogram of dry air, J/kg:
+    ``cp_a·T + w·(h_fg + cp_v·T)``."""
+    return CP_AIR * t_c + w * (H_FG + CP_VAPOUR * t_c)
+
+
+def saturation_pressure(t_c: float) -> float:
+    """Saturation vapour pressure over water, Pa: Alduchov and Eskridge, "Improved Magnus Form
+    Approximation of Saturation Vapor Pressure", J. Appl. Meteor. 35 (4), 1996,
+    doi:10.1175/1520-0450(1996)035<0601:IMFAOS>2.0.CO;2, ``6.1094·exp(17.625·T/(T + 243.04))``
+    hPa."""
+    return 610.94 * math.exp(17.625 * t_c / (t_c + 243.04))
+
+
+def relative_humidity(t_c: float, w: float) -> float:
+    """Relative humidity, %RH, of air at ``t_c`` holding ``w`` kg water per kg dry air."""
+    e = P_ATM * w / (EPSILON + w)
+    return 100.0 * e / saturation_pressure(t_c)
+
+
+def humidity_ratio(t_c: float, rh_pct: float) -> float:
+    """Humidity ratio, kg water per kg dry air, of air at ``t_c`` and ``rh_pct`` %RH."""
+    e = rh_pct / 100.0 * saturation_pressure(t_c)
+    if e >= P_ATM:
+        raise FlowNetError(
+            f"{rh_pct:g} %RH at {t_c:g} °C is more water than air holds at the standard "
+            f"atmosphere (its vapour pressure would be {e / 1000:.0f} kPa)"
+        )
+    return EPSILON * e / (P_ATM - e)
+
+
 class FlowNetError(ValueError):
     """A network that cannot be built: an unknown end, a nozzle a tank does not have."""
 
@@ -179,6 +251,15 @@ class FixedHead:
     heat_received: float = 0.0
     #: An open drain: it takes liquid but never gives any back (a link would draw air).
     sink_only: bool = False
+    #: An air inlet: it gives air but never takes any (PLAN 5.8b).
+    source_only: bool = False
+    #: Air only (PLAN 5.8b): its humidity ratio (kg/kg), and what it gave and took: moist air
+    #: and water, kg (its ``delivered``/``received`` count dry air, kg).
+    humidity: float = 0.0
+    mass_delivered: float = 0.0
+    mass_received: float = 0.0
+    water_delivered: float = 0.0
+    water_received: float = 0.0
     known_head = True
 
     @property
@@ -202,6 +283,8 @@ class Junction:
     received: float = 0.0
     #: The enthalpy of what its demand drew (J, above 0 °C).
     heat_received: float = 0.0
+    #: An air junction's humidity ratio, kg/kg (PLAN 5.8b).
+    humidity: float = 0.0
     known_head = False
 
     @property
@@ -367,6 +450,16 @@ class HeatExchangerSide(Resistance):
     exchanger: HeatExchanger | None = None
     role: str = "hot"
     temperature: float = 20.0
+    #: ``liquid`` or ``air`` (PLAN 5.8b): an air side's ``r_geom`` is ``Δp / (ρ·Q²)`` at its
+    #: design point, and ``r`` is set from it each tick (:meth:`set_air`).
+    fluid: str = "liquid"
+    r_geom: float = 0.0
+    humidity: float = 0.0
+    volume: float = 1 / RHO_STD
+
+    def set_air(self, v: float, w: float) -> None:
+        self.volume = v
+        self.r = self.r_geom * (1 + w) * v
 
 
 @dataclass(eq=False)
@@ -414,17 +507,83 @@ class HeatExchanger:
 
     def shares(self) -> tuple[float, float]:
         """``(x_hot, x_cold)``: each side's outlet is ``(1 − x)·T_own,in + x·T_other,in``, with
-        ``x = ε·C_min / C_own``; (0, 0) when either side has no flow."""
+        ``x = ε·C_min / C_own``; (0, 0) when either side has no flow. A side's ``C`` is
+        ``ρ·cp·q`` of liquid or ``ṁ·(cp_a + w·cp_v)`` of air (its ``humidity``)."""
         q_h, q_c = abs(self.hot.flow), abs(self.cold.flow)
         if q_h == 0.0 or q_c == 0.0:
             return 0.0, 0.0
-        c_h, c_c = RHO_CP * q_h, RHO_CP * q_c
+        c_h, c_c = capacity_rate(self.hot), capacity_rate(self.cold)
         c_min, c_max = min(c_h, c_c), max(c_h, c_c)
         arrangement = self.arrangement
         if (self.hot.flow < 0) != (self.cold.flow < 0):
             arrangement = "parallel" if arrangement == "counterflow" else "counterflow"
         eps = effectiveness(self.factor * self.ua / c_min, c_min / c_max, arrangement)
         return min(eps * c_min / c_h, 1.0), min(eps * c_min / c_c, 1.0)
+
+
+def flow_m3h(lk: Link) -> float:
+    """A link's flow on a port, m³/h: liquid's volume flow, or air's at actual conditions (its
+    dry-air mass flow times the specific volume at its inlet), positive from ``from`` to ``to``."""
+    if getattr(lk, "fluid", "liquid") == "air":
+        return lk.flow * lk.volume * 3600  # type: ignore[attr-defined]
+    return lk.flow * 3600
+
+
+def capacity_rate(lk: Link) -> float:
+    """Heat capacity rate of what a flowing link carries, W/K: ``ρ·cp·|q|`` of liquid, or
+    ``|ṁ|·(cp_a + w·cp_v)`` of air."""
+    if getattr(lk, "fluid", "liquid") == "air":
+        return abs(lk.flow) * air_cp(lk.humidity)  # type: ignore[attr-defined]
+    return RHO_CP * abs(lk.flow)
+
+
+# --- the air network's links (PLAN 5.8b, ADR-0007 decisions 2, 5 to 7) ------------------------
+
+
+@dataclass(eq=False)
+class AirResistance(Resistance):
+    """A duct, damper or (by its side) an exchanger's air side: ``Δp = r_geom·ρ·Q²`` at its
+    actual density, with ``flow`` the dry-air mass flow (kg/s), so ``r = r_geom·(1 + w)·v /
+    capacity²`` (``v`` the specific volume per kg dry air). ``capacity`` is a damper's relative
+    capacity (1 for a duct). ``ua`` (W/K) loses heat to ambient: its outlet is ``T_amb + (T_in −
+    T_amb)·exp(−UA/C)``. ``temperature`` and ``humidity`` are what it delivers."""
+
+    r_geom: float = 0.0
+    capacity: float = 1.0
+    ua: float = 0.0
+    fluid = "air"
+    temperature: float = 20.0
+    humidity: float = 0.0
+    #: Heat lost to ambient, in total (J).
+    heat_lost: float = 0.0
+    #: Specific volume at its inlet this tick, m³ per kg dry air.
+    volume: float = 1 / RHO_STD
+
+    def set_air(self, v: float, w: float) -> None:
+        self.volume = v
+        self.r = self.r_geom * (1 + w) * v / (self.capacity * self.capacity)
+
+
+@dataclass(eq=False)
+class Fan(Pump):
+    """A fan (ADR-0007 decision 5): ``Δp = (ρ/ρ_std)·(ω²·a − b·ω^(2−n)·Qⁿ)``, its curve ``a``,
+    ``b``, ``n`` in Pa and m³/s at standard air, scaled by its inlet density (the fan law: at one
+    speed and volume flow, the pressure it develops is proportional to the density). With
+    ``flow`` the dry-air mass flow, ``Q = ṁ·v``: :meth:`set_air` sets the pump's coefficients."""
+
+    a: float = 500.0
+    b: float = 1.0
+    fluid = "air"
+    temperature: float = 20.0
+    humidity: float = 0.0
+    #: Specific volume at its inlet this tick, m³ per kg dry air.
+    volume: float = 1 / RHO_STD
+
+    def set_air(self, v: float, w: float) -> None:
+        ratio = (1 + w) / v / RHO_STD
+        self.volume = v
+        self.shutoff = ratio * self.a
+        self.coefficient = ratio * self.b * v**self.exponent
 
 
 # --- coefficients from data-sheet values ------------------------------------------------------
@@ -451,6 +610,18 @@ def design_resistance(flow_m3h: float, drop_kpa: float) -> float:
     side from its design point (ADR-0007 decision 8)."""
     q = flow_m3h / 3600
     return drop_kpa * 1000 / (DENSITY * GRAVITY) / (q * q)
+
+
+def air_section_resistance(k: float, area: float) -> float:
+    """``r_geom`` (``Δp = r_geom·ρ·Q²``, Pa·s²/(kg·m³)·…) of a loss coefficient ``k`` on a section
+    of ``area`` m²: ``k / (2·A²)`` (``Δp = k·ρv²/2``)."""
+    return k / (2 * area * area)
+
+
+def air_design_resistance(flow_m3h: float, drop_pa: float) -> float:
+    """``r_geom`` of an air resistance that drops ``drop_pa`` at ``flow_m3h`` of standard air."""
+    q = flow_m3h / 3600
+    return drop_pa / (RHO_STD * q * q)
 
 
 def kv_from_cv(cv: float) -> float:
@@ -509,8 +680,16 @@ class Network:
         self.stats = FlowStats()
         self._demand_links: dict[str, _DemandLink] = {}
         self._outlets: dict[str, FixedHead] = {}
+        #: The scene's ambient, °C (ADR-0007 decision 18), set by :meth:`build`.
+        self.ambient = 20.0
+        #: Networks whose energy is solved with this one's (PLAN 5.8b: the air network, coupled
+        #: through any heat exchanger), each tick, in :meth:`_advance`.
+        self.partners: list[Network] = []
 
     # -- building ---------------------------------------------------------------------------
+
+    #: Implicit junctions take no elevation (the air network: heads are pressures, Pa).
+    FLAT = False
 
     @classmethod
     def build(cls, nodes: Iterable[Node], links: Iterable[Link], ambient: float = 20.0) -> Network:
@@ -529,7 +708,8 @@ class Network:
         def joint(up: Link, down: Link) -> Junction:
             key = (up.id, down.id)
             if key not in implicit:
-                implicit[key] = Junction(f"{up.id}>{down.id}", down.position[1])
+                elevation = 0.0 if cls.FLAT else down.position[1]
+                implicit[key] = Junction(f"{up.id}>{down.id}", elevation)
             return implicit[key]
 
         def resolve(link: Link, ref: str, is_to: bool) -> tuple[Node, str | None]:
@@ -573,10 +753,11 @@ class Network:
             if link.start[0] is link.end[0] and link.start[1] == link.end[1]:
                 raise FlowNetError(f"{link.id}: both ends are {link.from_ref}")
         net = cls([*nodes, *implicit.values()], links)
+        net.ambient = ambient
         for j in net.junctions:
             j.temperature = ambient
         for lk in links:
-            if isinstance(lk, HeatExchangerSide):
+            if isinstance(lk, HeatExchangerSide | AirResistance | Fan):
                 lk.temperature = ambient
         attached = {id(e[0]) for lk in links for e in (lk.start, lk.end)}  # type: ignore[index]
         for node in net.junctions:
@@ -602,11 +783,15 @@ class Network:
             fwd = False  # forward flow would leave this tank through a dry nozzle
         if isinstance(node, FixedHead) and node.sink_only:
             fwd = False  # forward flow would come out of an open drain
+        if isinstance(node, FixedHead) and node.source_only:
+            rev = False  # reverse flow would go into an air inlet
         node, nozzle = link.end  # type: ignore[misc]
         if isinstance(node, Tank) and node.dry(nozzle):  # type: ignore[arg-type]
             rev = False
         if isinstance(node, FixedHead) and node.sink_only:
             rev = False
+        if isinstance(node, FixedHead) and node.source_only:
+            fwd = False
         return fwd, rev
 
     def _sync_demands(self) -> list[Link]:
@@ -806,93 +991,10 @@ class Network:
     # -- temperatures (PLAN 5.8a, ADR-0007 decision 1) ------------------------------------------
 
     def solve_temperatures(self) -> dict[int, float]:
-        """Every junction's and exchanger side's temperature for the current flows (module
-        docstring, "Temperature through the links"). Returns the temperature each flowing link
-        delivers at its outlet, by ``id(link)``."""
-        feeds: dict[int, list[Link]] = {id(j): [] for j in self.junctions}
-        for lk in self.links:
-            if lk.flow == 0.0:
-                continue
-            out = lk.end[0] if lk.flow > 0 else lk.start[0]  # type: ignore[index]
-            if id(out) in feeds:
-                feeds[id(out)].append(lk)
-
-        def inlet(lk: Link) -> Node:
-            return lk.start[0] if lk.flow > 0 else lk.end[0]  # type: ignore[index]
-
-        def source(lk: Link) -> Any:
-            """What a flowing link delivers: its own outlet (a side) or its inlet's temperature."""
-            return lk if isinstance(lk, HeatExchangerSide) else inlet(lk)
-
-        # each unknown is the weighted sum of its terms over its divisor
-        unknowns: dict[int, Any] = {}
-        terms: dict[int, list[tuple[float, Any]]] = {}
-        for j in self.junctions:
-            if feeds[id(j)]:
-                unknowns[id(j)] = j
-                terms[id(j)] = [(abs(lk.flow), source(lk)) for lk in feeds[id(j)]]
-        for ex in self.exchangers:
-            x_hot, x_cold = ex.shares()
-            for side, other, x in ((ex.hot, ex.cold, x_hot), (ex.cold, ex.hot, x_cold)):
-                if side.flow == 0.0:
-                    continue
-                unknowns[id(side)] = side
-                terms[id(side)] = [(1.0 - x, inlet(side))]
-                if x > 0.0:
-                    terms[id(side)].append((x, inlet(other)))
-        solved: dict[int, float] = {}
-
-        def value(obj: Any) -> float:
-            return solved.get(id(obj), obj.temperature)
-
-        for part in _strong_parts(
-            list(unknowns),
-            {k: [id(o) for w, o in terms[k] if w != 0.0 and id(o) in unknowns] for k in unknowns},
-        ):
-            if len(part) == 1 and all(id(o) != part[0] for _, o in terms[part[0]]):
-                key = part[0]
-                obj = unknowns[key]
-                if isinstance(obj, Junction):  # the flow-weighted mean, as the mixing summed it
-                    q_sum, heat = 0.0, 0.0
-                    for q, o in terms[key]:
-                        q_sum += q
-                        heat += q * value(o)
-                    solved[key] = heat / q_sum
-                else:
-                    total = 0.0
-                    for w, o in terms[key]:
-                        total += w * value(o)
-                    solved[key] = total
-                continue
-            inside = {k: i for i, k in enumerate(part)}
-            fed = any(w != 0.0 and id(o) not in inside for k in part for w, o in terms[k])
-            if not fed:  # a loop only itself feeds: it keeps what it had (ADR-0007 decision 1)
-                for k in part:
-                    solved[k] = unknowns[k].temperature
-                continue
-            n = len(part)
-            a = [[0.0] * n for _ in range(n)]
-            b = [0.0] * n
-            for k, i in inside.items():
-                for w, o in terms[k]:
-                    a[i][i] += w if isinstance(unknowns[k], Junction) else 0.0
-                    if id(o) in inside:
-                        a[i][inside[id(o)]] -= w
-                    else:
-                        b[i] += w * value(o)
-                if not isinstance(unknowns[k], Junction):
-                    a[i][i] += 1.0
-            for k, t in zip(part, _solve_dense(a, b), strict=True):
-                solved[k] = t
-        for key, obj in unknowns.items():
-            obj.temperature = solved[key]
-        for ex in self.exchangers:
-            if ex.hot.flow == 0.0 or ex.cold.flow == 0.0:
-                ex.duty_w = 0.0
-            else:
-                t_in = inlet(ex.hot).temperature
-                ex.duty_w = RHO_CP * abs(ex.hot.flow) * (t_in - ex.hot.temperature)
-        return {id(lk): source(lk).temperature for lk in self.links if lk.flow != 0.0}
+        """Every junction's and exchanger side's temperature for the current flows, in this
+        network and its :attr:`partners` together (:func:`solve_energy`). Returns the
+        temperature each flowing link delivers at its outlet, by ``id(link)``."""
+        return solve_energy([self, *self.partners])
 
     def _mix(self) -> dict[int, dict[str, float]]:
         """Ingredient fractions of what each junction passes on (PLAN 5.8b: in the solve, as
@@ -968,6 +1070,11 @@ class Network:
                 j = link.junction
                 j.received += link.flow * t  # type: ignore[union-attr]
                 j.heat_received += RHO_CP * link.flow * t * j.temperature  # type: ignore[union-attr]
+        for partner in self.partners:
+            partner.account(t, delivered)
+
+    def account(self, t: float, delivered: dict[int, float]) -> None:
+        """What a partner network's ends gave and took over ``t`` s (the air network's)."""
 
     def step(self, dt: float) -> None:
         """Advance the network ``dt`` seconds (module docstring, "Integration")."""
@@ -996,6 +1103,210 @@ class Network:
 
     def total_volume(self) -> float:
         return sum(t.volume for t in self.tanks)
+
+
+class _Ambient:
+    """The temperature a loss to ambient pulls toward, as a term of the energy solve."""
+
+    def __init__(self, temperature: float) -> None:
+        self.temperature = temperature
+
+
+def _lossy(lk: Link) -> bool:
+    return isinstance(lk, AirResistance) and lk.ua > 0.0
+
+
+def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
+    """The energy solve of ADR-0007 decision 1 over every network given, coupled through any
+    heat exchanger with a side in each (module docstring, "Temperature through the links"). An
+    air network's humidity is solved first (:meth:`AirNetwork.mix_humidity`), since its
+    capacity rates ``ṁ·(cp_a + w·cp_v)`` weigh its mixing; liquid weighs by volume flow.
+    Returns the temperature each flowing link delivers at its outlet, by ``id(link)``."""
+    for net in nets:
+        if isinstance(net, AirNetwork):
+            net.mix_humidity()
+    junctions = [j for net in nets for j in net.junctions]
+    links = [lk for net in nets for lk in net.links]
+    exchangers: list[HeatExchanger] = []
+    for net in nets:
+        for ex in net.exchangers:
+            if ex not in exchangers:
+                exchangers.append(ex)
+    ambient = {id(lk): _Ambient(net.ambient) for net in nets for lk in net.links if _lossy(lk)}
+    feeds: dict[int, list[Link]] = {id(j): [] for j in junctions}
+    for lk in links:
+        if lk.flow == 0.0:
+            continue
+        out = lk.end[0] if lk.flow > 0 else lk.start[0]  # type: ignore[index]
+        if id(out) in feeds:
+            feeds[id(out)].append(lk)
+
+    def inlet(lk: Link) -> Node:
+        return lk.start[0] if lk.flow > 0 else lk.end[0]  # type: ignore[index]
+
+    def source(lk: Link) -> Any:
+        """What a flowing link delivers: its own outlet (a side, a lossy duct) or its inlet's."""
+        return lk if isinstance(lk, HeatExchangerSide) or _lossy(lk) else inlet(lk)
+
+    def weight(lk: Link) -> float:
+        if getattr(lk, "fluid", "liquid") == "air":
+            return abs(lk.flow) * air_cp(lk.humidity)  # type: ignore[attr-defined]
+        return abs(lk.flow)
+
+    # each unknown is the weighted sum of its terms over its divisor
+    unknowns: dict[int, Any] = {}
+    terms: dict[int, list[tuple[float, Any]]] = {}
+    for j in junctions:
+        if feeds[id(j)]:
+            unknowns[id(j)] = j
+            terms[id(j)] = [(weight(lk), source(lk)) for lk in feeds[id(j)]]
+    for ex in exchangers:
+        x_hot, x_cold = ex.shares()
+        for side, other, x in ((ex.hot, ex.cold, x_hot), (ex.cold, ex.hot, x_cold)):
+            if side.flow == 0.0:
+                continue
+            unknowns[id(side)] = side
+            terms[id(side)] = [(1.0 - x, inlet(side))]
+            if x > 0.0:
+                terms[id(side)].append((x, inlet(other)))
+    for lk in links:
+        if _lossy(lk) and lk.flow != 0.0:
+            x = 1.0 - math.exp(-lk.ua / capacity_rate(lk))  # type: ignore[attr-defined]
+            unknowns[id(lk)] = lk
+            terms[id(lk)] = [(1.0 - x, inlet(lk)), (x, ambient[id(lk)])]
+    solved: dict[int, float] = {}
+
+    def value(obj: Any) -> float:
+        return solved.get(id(obj), obj.temperature)
+
+    for part in _strong_parts(
+        list(unknowns),
+        {k: [id(o) for w, o in terms[k] if w != 0.0 and id(o) in unknowns] for k in unknowns},
+    ):
+        if len(part) == 1 and all(id(o) != part[0] for _, o in terms[part[0]]):
+            key = part[0]
+            obj = unknowns[key]
+            if isinstance(obj, Junction):  # the flow-weighted mean, as the mixing summed it
+                q_sum, heat = 0.0, 0.0
+                for q, o in terms[key]:
+                    q_sum += q
+                    heat += q * value(o)
+                solved[key] = heat / q_sum
+            else:
+                total = 0.0
+                for w, o in terms[key]:
+                    total += w * value(o)
+                solved[key] = total
+            continue
+        inside = {k: i for i, k in enumerate(part)}
+        fed = any(w != 0.0 and id(o) not in inside for k in part for w, o in terms[k])
+        if not fed:  # a loop only itself feeds: it keeps what it had (ADR-0007 decision 1)
+            for k in part:
+                solved[k] = unknowns[k].temperature
+            continue
+        n = len(part)
+        a = [[0.0] * n for _ in range(n)]
+        b = [0.0] * n
+        for k, i in inside.items():
+            for w, o in terms[k]:
+                a[i][i] += w if isinstance(unknowns[k], Junction) else 0.0
+                if id(o) in inside:
+                    a[i][inside[id(o)]] -= w
+                else:
+                    b[i] += w * value(o)
+            if not isinstance(unknowns[k], Junction):
+                a[i][i] += 1.0
+        for k, t in zip(part, _solve_dense(a, b), strict=True):
+            solved[k] = t
+    for key, obj in unknowns.items():
+        obj.temperature = solved[key]
+    for ex in exchangers:
+        if ex.hot.flow == 0.0 or ex.cold.flow == 0.0:
+            ex.duty_w = 0.0
+        else:
+            t_in = inlet(ex.hot).temperature
+            ex.duty_w = capacity_rate(ex.hot) * (t_in - ex.hot.temperature)
+    delivered = {id(lk): source(lk).temperature for lk in links if lk.flow != 0.0}
+    for lk in links:  # an air link carries what it delivers (transmitters read it)
+        if lk.flow != 0.0 and isinstance(lk, AirResistance | Fan):
+            lk.temperature = delivered[id(lk)]
+    return delivered
+
+
+@dataclass
+class AirStats:
+    """What the air network saw (PLAN 5.8b): ticks with a stream above saturation, and the first
+    time one was (ADR-0007 decision 4: there is no condensation)."""
+
+    saturated_ticks: int = 0
+    first_saturated: str | None = None
+
+
+class AirNetwork(Network):
+    """The air network (PLAN 5.8b, ADR-0007 decision 2): a second instance of the solver with
+    heads in Pa (gauge) and flows in kg of dry air per second. Its links' coefficients are set
+    each tick from their upstream air's density at the start of the tick (:meth:`prepare`);
+    nothing holds air, so a tick is one solve, with no splits. Its inlets and outlets count the
+    dry air, moist air, water and enthalpy they gave and took (:meth:`account`)."""
+
+    FLAT = True
+
+    def __init__(self, nodes: Sequence[Node], links: Sequence[Link]) -> None:
+        super().__init__(nodes, links)
+        self.air = AirStats()
+        #: Whether any stream was above saturation in this tick's solve.
+        self.saturated = False
+
+    def prepare(self) -> None:
+        """Each link's density from its upstream air (last tick's temperature and humidity)."""
+        for lk in self.links:
+            node = (lk.start if lk.flow >= 0 else lk.end)[0]  # type: ignore[index]
+            lk.set_air(specific_volume(node.temperature, node.humidity), node.humidity)  # type: ignore[attr-defined, union-attr]
+
+    def mix_humidity(self) -> None:
+        """Each junction's humidity ratio, by dry-air mass flow (:func:`mix_scalars`); each
+        flowing link carries its inlet's."""
+        weights = {id(lk): abs(lk.flow) for lk in self.links if lk.flow != 0.0}
+        out = mix_scalars(self.junctions, self.links, weights, lambda n: {"w": n.humidity})
+        for j in self.junctions:
+            j.humidity = out[id(j)].get("w", j.humidity)
+        for lk in self.links:
+            if lk.flow != 0.0:
+                node = (lk.start if lk.flow > 0 else lk.end)[0]  # type: ignore[index]
+                lk.humidity = node.humidity  # type: ignore[attr-defined, union-attr]
+
+    def finish(self, dt: float) -> None:
+        """The energy solve and the accounts for a tick, when no liquid network leads it."""
+        self.account(dt, solve_energy([self]))
+
+    def account(self, t: float, delivered: dict[int, float]) -> None:
+        saturated = False
+        for lk in self.links:
+            if lk.flow == 0.0:
+                continue
+            src, dst = (lk.start, lk.end) if lk.flow > 0 else (lk.end, lk.start)
+            m = abs(lk.flow) * t
+            w = lk.humidity  # type: ignore[attr-defined]
+            a, b = src[0], dst[0]  # type: ignore[index]
+            if isinstance(a, FixedHead):
+                a.delivered += m
+                a.mass_delivered += m * (1 + w)
+                a.water_delivered += m * w
+                a.heat_delivered += m * air_enthalpy(a.temperature, w)
+            if isinstance(b, FixedHead):
+                b.received += m
+                b.mass_received += m * (1 + w)
+                b.water_received += m * w
+                b.heat_received += m * air_enthalpy(delivered[id(lk)], w)
+            if _lossy(lk):
+                lk.heat_lost += m * air_cp(w) * (a.temperature - lk.temperature)  # type: ignore[attr-defined, union-attr]
+            if relative_humidity(delivered[id(lk)], w) > 100.0:
+                saturated = True
+                if self.air.first_saturated is None:
+                    self.air.first_saturated = lk.id
+        self.saturated = saturated
+        if saturated:
+            self.air.saturated_ticks += 1
 
 
 def mix_scalars(

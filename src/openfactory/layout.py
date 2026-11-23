@@ -81,10 +81,15 @@ OUTSIDE_M = 0.15
 STEP_M = 0.2
 MAX_STEPS = 50
 
-NODE_TYPES = ("tank", "supply", "drain", "junction")
-LINK_TYPES = ("valve_onoff", "valve_control", "pump")
+NODE_TYPES = ("tank", "supply", "drain", "junction", "air_inlet", "air_outlet", "air_junction")
+LINK_TYPES = ("valve_onoff", "valve_control", "pump", "fan", "damper")
 #: A heat exchanger (PLAN 5.8a) stands on the floor on the process line, in flow order.
 PROCESS = (*NODE_TYPES, *LINK_TYPES, "heat_exchanger")
+#: The air network's items (PLAN 5.8b): on their own line, this far beside the process line (m)
+#: and at duct height.
+AIR_ITEMS = ("air_inlet", "air_outlet", "air_junction", "fan", "damper")
+AIR_LINE_Z_M = 2.5
+AIR_LINE_Y_M = 1.2
 BELTS = ("belt_conveyor", "roller_conveyor")
 CONVEYORS = (*BELTS, "turntable", "lift")
 RAIL_DEVICES = ("photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm")
@@ -222,6 +227,13 @@ def _is_low(tank: Item, name: str) -> bool:
     return not (name == "top" or nozzle_height(tank, name) >= float(tank.cfg.height) - 1e-9)
 
 
+def _bore(comp: Any) -> float:
+    """A pipe's diameter, or a duct's larger across (PLAN 5.8b)."""
+    if comp.type == "duct":
+        return float(comp.diameter or max(comp.width, comp.height))
+    return float(comp.diameter)
+
+
 class _Plant:
     """The items and pipes, and what joins what."""
 
@@ -357,8 +369,22 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
     z0 = extent[4] if extent else 0.0
     free = [i for i in items if not i.fixed]
 
-    # 1. process equipment, in flow order, on one line
-    order = plant.flow_order([i for i in free if i.type in PROCESS])
+    # 1. process equipment, in flow order, on one line; the air network on its own line beside
+    # it (PLAN 5.8b), a coil (an exchanger with an air side) standing in its duct there
+    air_ids = {i.id for i in items if i.type in AIR_ITEMS}
+
+    def on_air(item: Item) -> bool:
+        if item.type in AIR_ITEMS:
+            return True
+        if item.type != "heat_exchanger":
+            return False
+        ends = [getattr(getattr(item.cfg, r, None), k, None) for r in ("hot", "cold")
+                for k in ("from_", "to")]  # fmt: skip
+        return any(isinstance(e, str) and e.partition(".")[0] in air_ids for e in ends)
+
+    process = [i for i in free if i.type in PROCESS]
+    order = plant.flow_order([i for i in process if not on_air(i)])
+    air_order = plant.flow_order([i for i in process if on_air(i)])
 
     def tank_top(tank_id: str) -> float:
         t = plant.by_id[tank_id]
@@ -384,6 +410,13 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
         lx0, lx1, *_ = _local_bounds(item)
         x = cursor - lx0
         put(item, (x, elevation(item), z0), 0.0, "process line")
+        cursor = x + lx1 + GAP_M
+    cursor = x0
+    for item in air_order:
+        lx0, lx1, *_ = _local_bounds(item)
+        x = cursor - lx0
+        y = 0.0 if item.type == "heat_exchanger" else AIR_LINE_Y_M
+        put(item, (x, y, z0 + AIR_LINE_Z_M), 0.0, "air line")
         cursor = x + lx1 + GAP_M
 
     # 2. pipes (they must be routed before instruments that measure them)
@@ -978,9 +1011,9 @@ def scene_items(text: str, base_dir: Any = None, source: Any = None) -> SceneIte
         marked = bool(entry.get("laid_out"))
         pos = None if marked else _vec(entry["position"])
         heading = float(entry.get("rotation_deg", 0.0))
-        if kind == "pipe":
+        if kind in ("pipe", "duct"):  # a duct is routed as a pipe is (PLAN 5.8b)
             comp = flat[cid]
-            pipes.append(Pipe(cid, comp.from_, comp.to, float(comp.diameter), not marked,
+            pipes.append(Pipe(cid, comp.from_, comp.to, _bore(comp), not marked,
                               pos, [_vec(p) for p in comp.path]))  # fmt: skip
             continue
         if kind in COMPONENT_MODELS:
@@ -1009,8 +1042,8 @@ def scene_items(text: str, base_dir: Any = None, source: Any = None) -> SceneIte
         if comp.id in own or scene.composite_of(comp.id) in own:
             continue
         pos = _vec(comp.position)
-        if comp.type == "pipe":
-            pipes.append(Pipe(comp.id, comp.from_, comp.to, float(comp.diameter), True, pos,
+        if comp.type in ("pipe", "duct"):
+            pipes.append(Pipe(comp.id, comp.from_, comp.to, _bore(comp), True, pos,
                               [_vec(p) for p in comp.path]))  # fmt: skip
         else:
             items.append(Item(comp.id, comp.type, _scene_cfg(comp), comp.id, pos,
@@ -1083,7 +1116,7 @@ def relayout_scene(
         if spot.heading or "rotation_deg" in entry:
             ops.append({"op": "set", "path": ["components", entry["id"], "rotation_deg"],
                         "value": spot.heading})  # fmt: skip
-        if entry["type"] == "pipe" and (spot.path or "path" in entry):
+        if entry["type"] in ("pipe", "duct") and (spot.path or "path" in entry):
             ops.append({"op": "set", "path": ["components", entry["id"], "path"],
                         "value": [list(p) for p in spot.path or []]})  # fmt: skip
     new_text, _ = apply_ops(text, ops)

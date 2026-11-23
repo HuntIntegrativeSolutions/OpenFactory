@@ -21,6 +21,10 @@ Errors (``openfactory lint`` exits 1):
   E100); ``E109`` a link that would carry one material into a bin of another (a bin holds one
   material in 5.7a). These are found before the scene is built, and a scene with any of them is
   reported without the findings that need it built.
+- ``E110`` a part of the air network (PLAN 5.8b, ADR-0007 decision 15) with no ``air_inlet`` or
+  no ``air_outlet``: air could neither come in nor go out, so nothing flows. An air end that
+  names a liquid or bulk component, a liquid end that names an air one, and an exchanger side
+  whose ends lie in different networks do not load (E100); the message says which.
 - ``E104`` a component ``mesh`` (PLAN 2.15) whose file resolves outside the scene's folder once
   symlinks are followed (``../``, an absolute path, or a link out). The loader never reads such a
   file and the editor never serves it; this makes the editor's preview say so and its save refuse
@@ -28,6 +32,11 @@ Errors (``openfactory lint`` exits 1):
   mesh is always inside the project.
 
 Warnings (exit 0 unless there are errors):
+
+- ``W219`` a fan (PLAN 5.8b, ADR-0007 decision 15, the pump's rule) whose shutoff pressure is
+  below the pressure its run of ducts, dampers (open) and exchanger air sides drops at the fan's
+  design flow, at standard air: it cannot deliver its design flow. Only a run end to end (each
+  junction on it joining two links) is summed, as W210 sums a pump's.
 
 - ``W201`` a DO/AO tag that no PLC side can write: it is in none of the scene's lockfiles (so no
   Modbus PLC has an address for it) and no ``--script`` writes it.
@@ -219,6 +228,7 @@ PANEL_TYPES = frozenset({"pushbutton", "pilot_light", "selector_switch", "counte
 PANEL_HOSTS = frozenset({"scenery", "vfd_motor"})
 #: The radius each link's runs are drawn with, m (web/src/components/process.ts).
 RUN_RADIUS_M = {"valve_onoff": 0.025, "valve_control": 0.025, "pump": 0.03}
+#: An air link's run (PLAN 5.8b): a stub of duct the size of its face, out to its ends.
 
 
 def _named_ends(cfg: Any) -> set[str]:
@@ -255,6 +265,10 @@ def overlaps(components: list[Any], named: Any = str, only: Any = None) -> list[
             radius = max(float(c.config.diameter) / 2, 0.015) if c.type == "pipe" else (
                 RUN_RADIUS_M[c.type])  # fmt: skip
             runs[c.id] = fp.runs(points, radius)
+        elif c.type in ("duct", "damper") and points:
+            runs[c.id] = fp.runs(points, fp.air_face(c.config) / 2)
+        elif c.type == "fan" and points:
+            runs[c.id] = fp.runs(points, 0.12)
     ends = {c.id: _named_ends(c.config) for c in components}
     types = {c.id: c.type for c in components}
 
@@ -460,6 +474,7 @@ def lint_scene(
                         "such as `run: {to: belt.run}`")
             )  # fmt: skip
     findings += _flow_findings(loaded)
+    findings += _air_findings(loaded)
     root = Path(scene_dir).resolve()
     for comp in (c for c in scene.components if c.mesh is not None):
         mesh = scene_dir / comp.mesh.file
@@ -629,6 +644,79 @@ def _flow_findings(loaded: Any) -> list[Finding]:
                                    "tick to tick. Make the tank larger or its connection "
                                    "tighter"))  # fmt: skip
     return out
+
+
+def _air_findings(loaded: Any) -> list[Finding]:
+    """E110 and W219 on the scene's air network (PLAN 5.8b, ADR-0007 decision 15)."""
+    from openfactory.core import flownet as fn
+
+    net = getattr(loaded, "airnet", None)
+    if net is None:
+        return []
+    out: list[Finding] = []
+    parent = {id(n): id(n) for n in net.nodes}
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for lk in net.links:
+        parent[find(id(lk.start[0]))] = find(id(lk.end[0]))
+    groups: dict[int, list[Any]] = {}
+    for node in net.nodes:
+        groups.setdefault(find(id(node)), []).append(node)
+    for members in groups.values():
+        ins = any(isinstance(n, fn.FixedHead) and n.source_only for n in members)
+        outs = any(isinstance(n, fn.FixedHead) and n.sink_only for n in members)
+        if not (ins and outs):
+            missing = " and ".join(
+                w for w, ok in (("air_inlet", ins), ("air_outlet", outs)) if not ok
+            )
+            ids = ", ".join(n.id for n in members)
+            out.append(Finding("error", "E110", f"air network part {ids}: no {missing}, so no "
+                               "air can pass through it"))  # fmt: skip
+    for comp in loaded.components:
+        if comp.type != "fan":
+            continue
+        cfg = comp.config
+        q = cfg.design_flow_m3h / 3600
+        run = _run_links(net, comp.link, comp.link.start) + _run_links(
+            net, comp.link, comp.link.end
+        )
+        if run is None or any(r is None for r in run):
+            continue
+        drop = 0.0
+        for lk in run:
+            if isinstance(lk, fn.AirResistance | fn.HeatExchangerSide):
+                cap = getattr(lk, "capacity", 1.0)
+                drop += lk.r_geom * fn.RHO_STD * q * q / (cap * cap)
+        shut = cfg.shutoff_pressure_pa or 1.33 * cfg.design_pressure_pa
+        if shut < drop:
+            out.append(Finding("warning", "W219", f"{comp.id}: shutoff pressure {shut:.0f} Pa is "
+                               f"below the {drop:.0f} Pa its run drops at its design flow "
+                               f"({cfg.design_flow_m3h:g} m3/h, standard air); it cannot deliver "
+                               "it. Choose a larger fan or a freer run"))  # fmt: skip
+    return out
+
+
+def _run_links(net: Any, link: Any, end: tuple[Any, str | None]) -> list[Any]:
+    """The links from ``link``'s ``end`` to a node of known head through junctions joining
+    exactly two links, or [None] when the run branches."""
+    seen = {id(link)}
+    found: list[Any] = []
+    while not end[0].known_head:
+        attached = [lk for lk in net.links if end[0] in (lk.start[0], lk.end[0])]
+        if len(attached) != 2:
+            return [None]
+        nxt = next((lk for lk in attached if id(lk) not in seen), None)
+        if nxt is None:
+            return [None]
+        seen.add(id(nxt))
+        found.append(nxt)
+        end = nxt.end if nxt.start[0] is end[0] else nxt.start
+    return found
 
 
 def _reach(net: Any, link: Any, end: tuple[Any, str | None]) -> tuple[Any, str | None] | None:
