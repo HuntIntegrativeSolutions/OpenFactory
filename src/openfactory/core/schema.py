@@ -2198,6 +2198,19 @@ class TemperatureBand(StrictModel):
         return self
 
 
+class ValueBand(StrictModel):
+    """A band a transmitter's value must hold (PLAN 5.8b, ruled 2026-11-22): in its units."""
+
+    band: tuple[float, float] = Field(description="[lo, hi], in the transmitter's units.")
+    after_s: float = Field(0.0, ge=0, description="From this simulated time to the end of the run.")
+
+    @model_validator(mode="after")
+    def _ordered(self) -> ValueBand:
+        if not self.band[0] < self.band[1]:
+            raise ValueError("band [lo, hi] needs lo < hi")
+        return self
+
+
 class BatchBand(StrictModel):
     """A batch a bin must make (PLAN 5.7a): its mass when its outflow starts, within a band."""
 
@@ -2258,6 +2271,13 @@ class Checks(StrictModel):
         "(PLAN 3.3).",
     )
 
+    value_within: dict[ComponentId, ValueBand] = Field(
+        default_factory=dict,
+        description="Transmitter -> {band: [lo, hi], after_s}: from after_s to the end the value "
+        "it measures (after its lag, before noise and faults), in its units, stays in the band, "
+        "and the run reaches after_s (PLAN 5.8b).",
+    )
+
     never_empty: list[ComponentId] = Field(
         default_factory=list,
         description="Bins that are never empty from start to end (PLAN 5.7a, ADR-0006).",
@@ -2285,6 +2305,7 @@ class Checks(StrictModel):
             or self.max_reversals
             or self.fractions_within
             or self.temperature_within
+            or self.value_within
         )
 
     def reached(self) -> dict[str, list[str]]:
@@ -2757,6 +2778,7 @@ class Scene(StrictModel):
             ("max_starts", list(self.checks.max_starts), "pump"),
             ("fractions_within", list(self.checks.fractions_within), "tank"),
             ("temperature_within", list(self.checks.temperature_within), "tank"),
+            ("value_within", list(self.checks.value_within), "transmitter"),
             ("never_empty", self.checks.never_empty, "bin"),
             ("never_full", self.checks.never_full, "bin"),
             ("batch_within", list(self.checks.batch_within), "bin"),

@@ -256,6 +256,7 @@ wash-skid.takeoff.yaml -> wash-skid.yaml: 32 rows (13 equipment, 4 connections, 
 positions: 9 from L-001 dimensions (EQ-1, EQ-2, EQ-3, EQ-4, EQ-5, EQ-6, EQ-7, EQ-8, EQ-9); 2 on CV-201's left rail (L-001) (EQ-10, EQ-11); 2 in scene metres with no layout sheet (EQ-12 EMT-201, EQ-13 REM-201)
 pipes, routed by openfactory layout (2): PIPE_101 (CN-2) routed, 1 bend; PIPE_102 (CN-4) routed, 0 bends
 open questions, written as # QUESTION comments (11): EQ-1, EQ-3, EQ-4, EQ-5, EQ-7, EQ-8, EQ-10, EQ-11, EQ-12, EQ-13, IO-15
+checks: none written; they come from the sequence of operations. A loop is graded where it is measured, value_within on a transmitter: LT_101 (EQ-4), FT_101 (EQ-7)
 ```
 
 **Exit codes:** 0 when every row is placed with no stand-in, no assumption and no question; 3
@@ -263,6 +264,9 @@ when the scene was written with rows to resolve; 1 when nothing was written, or 
 was written but what layout placed overlaps something (the report lists each W217 finding and
 says the scene was written; [layout](layout.md)). A script cannot
 mistake 3 for a clean build. The scene has no `checks:` and no stand-in script: those come from
-the plant's sequence of operations, which a takeoff does not hold. Until a PLC program is
+the plant's sequence of operations, which a takeoff does not hold. The report's `checks:` line
+names each transmitter it wrote: a loop is graded where it is measured, by a `value_within` on
+that transmitter ([scene format](scene-format.md)), once the sequence gives its setpoint and how
+long it may take to settle. Until a PLC program is
 written against it, `openfactory lint` reports only W201 and W202 ("no PLC side") on it. Two
 runs write the same bytes.

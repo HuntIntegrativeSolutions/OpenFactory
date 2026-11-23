@@ -630,7 +630,7 @@ def findings(d: _Data) -> list[Finding]:
             Finding(
                 name, None,
                 "not a part check: its cause cannot be told by explain; `openfactory look` and "
-                "`openfactory strip` show the tank, pump or valve it names",
+                "`openfactory strip` show the tank, pump, valve or transmitter it names",
             )
         )  # fmt: skip
     return out
@@ -644,6 +644,7 @@ def _process_checks(checks: Any) -> list[str]:
     names += [f"max_reversals {k}" for k in checks.max_reversals]
     names += [f"fractions_within {k}" for k in checks.fractions_within]
     names += [f"temperature_within {k}" for k in checks.temperature_within]
+    names += [f"value_within {k}" for k in checks.value_within]
     return names
 
 

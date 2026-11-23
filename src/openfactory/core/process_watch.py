@@ -11,7 +11,9 @@ command turned back (:class:`Reversals`); for each ``fractions_within`` and ``te
 tank, the lowest and highest share of each named ingredient (%) and temperature (°C) from its
 ``after_s`` on, and the first time from then on it was empty (level at or below
 :data:`EMPTY_LEVEL_M`: an empty tank holds no recipe, and its temperature is no batch's).
-``never_overflow`` reads the tank's overflow count at the end.
+``never_overflow`` reads the tank's overflow count at the end. For each ``value_within``
+transmitter (PLAN 5.8b), the lowest and highest value it measured (after its lag, before its
+noise and any fault) from its ``after_s`` on.
 """
 
 from __future__ import annotations
@@ -102,6 +104,8 @@ class ProcessWatch:
     reversals: dict[str, Reversals] = field(default_factory=dict)
     fractions: dict[str, Recipe] = field(default_factory=dict)
     temperatures: dict[str, Recipe] = field(default_factory=dict)
+    #: value_within (PLAN 5.8b): transmitter id -> (after_s, its band, the transmitter).
+    values: dict[str, tuple[float, Band, Any]] = field(default_factory=dict)
     _was_on: dict[str, bool] = field(default_factory=dict)
     #: Bins (PLAN 5.7a): the first time each was empty and full, and each batch's mass.
     bins: dict[str, Any] = field(default_factory=dict)
@@ -139,6 +143,9 @@ class ProcessWatch:
             tid: Recipe(spec.after_s, {"temperature": Band()})
             for tid, spec in checks.temperature_within.items()
         }
+        watch.values = {
+            tid: (spec.after_s, Band(), by_id[tid]) for tid, spec in checks.value_within.items()
+        }
         watched = [*checks.never_empty, *checks.never_full, *checks.batch_within]
         watch.bins = {bid: by_id[bid] for bid in dict.fromkeys(watched)}
         for bid, comp in watch.bins.items():
@@ -175,6 +182,9 @@ class ProcessWatch:
                     continue
                 for name, value in read(node, recipe.bands).items():
                     recipe.bands[name].add(value)
+        for after_s, band, transmitter in self.values.values():
+            if time + TIME_EPS >= after_s and transmitter.value is not None:
+                band.add(transmitter.value)
         for pid, pump in self.pumps.items():
             on = bool(pump.run)
             if on and not self._was_on[pid]:

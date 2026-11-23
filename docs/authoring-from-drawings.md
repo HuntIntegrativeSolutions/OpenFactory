@@ -32,7 +32,9 @@ Ask these before reading anything, and write the answers down:
    anything else becomes a stand-in (`type: unknown`) that carries its I/O, for now.
 6. **For a demo or a test: the sequence of operations.** The takeoff holds equipment, lines and
    I/O, not behaviour; a scene's checks are written later from the sequence. With no answer,
-   treat it as a demo (section 7).
+   treat it as a demo (section 7). A loop in the sequence is graded where it is measured: a
+   `value_within` on its transmitter, with the band the sequence allows and an `after_s` past
+   the time it takes to settle (ask for both; the scaffold's report lists the transmitters).
 
 When there is no one to ask, take the default each question gives and write the question down
 anyway. A `drawings` entry has no questions of its own: a question about a sheet (its

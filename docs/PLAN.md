@@ -4700,6 +4700,16 @@ trusts it.
             24 to 39 µs. The difference is inside the noise.
           - `hx-temperature-loop`: 556, 579 and 599 µs, of which the solve took 68 to 73 µs. It
             has no "before", since it cannot load without the exchanger.
+        *A loop graded where it is measured (2026-11-22, fourth set, ruling 2):* the check
+        `value_within: {TRANSMITTER: {band, after_s}}` grades the value a transmitter measures
+        (after its lag, before its noise and any fault) in its units. `hx-temperature-loop`
+        grades `TT_01`, the exchanger outlet, at 39 to 41 °C from 45 s and keeps the buffer
+        tank's check. Under the stand-in the outlet holds 39.60 to 39.92 °C at 60 s and 39.60 to
+        40.02 °C at 300 s; under OpenPLC v3 (`b5d4135`, native build, 100 ms polling) 39.60 to
+        39.92 °C and 39.58 to 40.04 °C. A do-nothing program fails it at 60 s (15.00 °C) and
+        `max_starts`; a loop with a tenth of the gain fails it at 60 s (27.62 to 30.68 °C) and
+        at 300 s (27.62 to 39.79 °C) while passing every other check. The scaffold's report
+        names the transmitters a `value_within` could grade (a takeoff holds no checks).
   - [ ] 5.8b The air network: `air_inlet`, `air_outlet`, `air_junction`, `duct`, `fan`,
         `damper`, and the air side of a heat exchanger (decisions 2 to 7). Done when:
         - air mass balances every tick to rounding;

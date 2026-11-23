@@ -83,7 +83,10 @@ int16_scaled` (the commands are in the [guides index](README.md)). Run under Ope
 `b5d4135`, the quickstart's pin, built natively and run directly with a hand-written Slave
 Device config polling every 100 ms) on 2026-11-22, the program passed all six checks at 60 s and
 at 300 s: the buffer tank held 39.60 to 40.00 °C over 60 s and 39.71 to 40.00 °C over 300 s; at
-59 s the outlet read 40.03 °C with the valve at 49.8 %.
+59 s the outlet read 40.03 °C with the valve at 49.8 %. Run again the same way with the
+`value_within` check (2026-11-22, fourth set), it passed all seven: the outlet held 39.60 to
+39.92 °C from 45 s over 60 s, and 39.58 to 40.04 °C over 300 s, 0.58 °C inside the band at its
+nearest.
 
 ## Expected result
 
@@ -95,14 +98,22 @@ heater stays on: 45 kW against a 35.9 kW load lifts the hot-water tank from 75.0
 
 | Check | 60 s | 300 s |
 |---|---|---|
+| `value_within TT_01: 39 to 41 °C after 45 s` | 39.60 to 39.92 °C | 39.60 to 40.02 °C |
 | `temperature_within TK_02: 37 to 43 °C` | 39.60 to 40.00 °C | 39.60 to 40.00 °C |
 | `temperature_within TK_01: 65 to 80 °C` | 75.00 to 75.24 °C | 75.00 to 75.75 °C |
 | `never_overflow TK_01`, `TK_02` | PASS | PASS |
 | `never_dry P_01` | PASS | PASS |
 | `max_starts P_01: 2` | 1 start | 1 start |
 
-A program that does nothing fails two checks at 300 s: the pump never starts (`max_starts` needs
-one start), and the buffer tank, filled with 15 °C water, falls to 31.48 °C.
+The loop is graded where it is measured: `value_within` holds the exchanger's outlet, as `TT_01`
+measures it (after its 2 s lag, before its noise), within 1 °C of 40 °C from 45 s, when the
+stand-in has settled to 39.60 °C. The buffer tank's check stays as the process's own view.
+
+A program that does nothing fails at 60 s: the outlet stays at the mains' 15 °C
+(`value_within`), and the pump never starts (`max_starts` needs one start). At 300 s the buffer
+tank, filled with 15 °C water, has also fallen to 31.48 °C. A loop with a tenth of the gain
+(KP −0.25) fails `value_within` at 60 s (27.62 to 30.68 °C) and at 300 s (27.62 to 39.79 °C)
+and passes every other check: the buffer tank's mass hides a loop that is too slow.
 
 ## Try this
 

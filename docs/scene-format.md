@@ -249,6 +249,7 @@ Every key is optional. `--duration` on `test` overrides `duration_s`.
 | `max_reversals` | `{VALVE_OR_PUMP: N}`: its command turns back at most `N` times in the run (wear), **and** it moves at least once. The command is a `valve_control`'s position, a `valve_onoff`'s open command (0 or 100 %) or a running `pump`'s speed setpoint (0 while stopped), on its 0 to 100 % span. A reversal is a turn back by **more than 10 %** of the span from the furthest point the command reached in its last direction; the first move sets a direction and is not one. |
 | `fractions_within` | `{TANK: {fractions: {INGREDIENT: [lo, hi]}, after_s: T}}`: from `T` to the end of the run each named ingredient's share of the tank's volume, in %, stays in its band, the tank is **never empty**, **and** the run reaches `T`. An ingredient is `water` (what a tank starts with) or one a `supply` in the scene delivers, checked at load. |
 | `temperature_within` | `{TANK: {band: [lo, hi], after_s: T}}`: from `T` to the end of the run the tank's temperature, in °C, stays in the band, the tank is **never empty**, **and** the run reaches `T`. |
+| `value_within` | `{TRANSMITTER: {band: [lo, hi], after_s: T}}`: from `T` to the end of the run the value the transmitter measures stays in the band, in the transmitter's units, **and** the run reaches `T` (PLAN 5.8b). The value is the one after its `lag_s` and before its `noise` and any injected fault, so a program fooled by a failed instrument fails, and the check grades a loop where it is measured: an exchanger's outlet, a duct's supply air. |
 | `never_empty` | `[BIN, ...]`: the bin never holds nothing, from start to end (PLAN 5.7a). |
 | `never_full` | `[BIN, ...]`: the bin never fills to its capacity (PLAN 5.7a). |
 | `batch_within` | `{BIN: {target_kg: M, tolerance_kg: T}}`: a batch starts when a link starts taking from the bin (after a tick when none took) and either it is the bin's first, or material has come into the bin on a tick when no link took from it since one last did; its mass then is the batch. So a discharge shut or blocked for a moment and then finished is one batch, graded at its starting mass, and a bin refilled between two discharges makes two. **Every** batch is within `T` of `M`, **and** there is at least one (PLAN 5.7a; the restart rule from the review of 2026-11-22). |
@@ -263,8 +264,9 @@ Two failure rules close the easy passes:
   behind the jam instead of passing with no removals to measure.
 - **A process that never got going fails too.** `level_within` fails a tank that never reached
   its band by `after_s`, and `max_starts` fails a pump that never started, so a program that
-  does nothing does not pass a process scene. Process checks name tanks and pumps, checked at
-  load. Set `max_starts` from a 300 s run, which starts a cycling pump about five times as
+  does nothing does not pass a process scene. Process checks name tanks, pumps and
+  transmitters, checked at load. A temperature loop graded by `value_within` fails a program
+  that does nothing once its `after_s` is past the time the loop takes to settle. Set `max_starts` from a 300 s run, which starts a cycling pump about five times as
   often as a 60 s one.
 - **An empty tank holds no batch.** `fractions_within` and `temperature_within` fail a tank
   that is empty (level at or below 1 mm) at any tick from `after_s`, so a program that drains

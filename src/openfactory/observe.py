@@ -265,6 +265,11 @@ def _check_lines(
             f"{num(band.band[1], 1)} degC from {num(band.after_s, 1)} s; "
             f"{tank_now(tid, 'temperature_c', 'degC', 1)}."
         )
+    for tid, vband in checks.value_within.items():
+        out.append(
+            f"- `value_within`: what {tid} measures stays in {num(vband.band[0], 1)} to "
+            f"{num(vband.band[1], 1)} from {num(vband.after_s, 1)} s."
+        )
     return out
 
 

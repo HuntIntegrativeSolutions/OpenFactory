@@ -262,3 +262,4 @@ Faults: `drift`, `noisy`, `stuck_on`, `stuck_off`, `signal_fail`
 - `never_dry`: ["P_01"]
 - `max_starts`: {"P_01": 2}
 - `temperature_within`: {"TK_02": {"band": [37.0, 43.0], "after_s": 0.0}, "TK_01": {"band": [65.0, 80.0], "after_s": 0.0}}
+- `value_within`: {"TT_01": {"band": [39.0, 41.0], "after_s": 45.0}}

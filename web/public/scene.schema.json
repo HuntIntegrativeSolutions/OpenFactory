@@ -1657,6 +1657,19 @@
           "title": "Temperature Within",
           "type": "object"
         },
+        "value_within": {
+          "description": "Transmitter -> {band: [lo, hi], after_s}: from after_s to the end the value it measures (after its lag, before noise and faults), in its units, stays in the band, and the run reaches after_s (PLAN 5.8b).",
+          "patternProperties": {
+            "^[A-Z][A-Z0-9_]*$": {
+              "$ref": "#/$defs/ValueBand"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 40
+          },
+          "title": "Value Within",
+          "type": "object"
+        },
         "never_empty": {
           "description": "Bins that are never empty from start to end (PLAN 5.7a, ADR-0006).",
           "items": {
@@ -7403,6 +7416,39 @@
         "turn"
       ],
       "title": "TurntableIO",
+      "type": "object"
+    },
+    "ValueBand": {
+      "additionalProperties": false,
+      "description": "A band a transmitter's value must hold (PLAN 5.8b, ruled 2026-11-22): in its units.",
+      "properties": {
+        "band": {
+          "description": "[lo, hi], in the transmitter's units.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Band",
+          "type": "array"
+        },
+        "after_s": {
+          "default": 0.0,
+          "description": "From this simulated time to the end of the run.",
+          "minimum": 0,
+          "title": "After S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "band"
+      ],
+      "title": "ValueBand",
       "type": "object"
     },
     "ValveControl": {

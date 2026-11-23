@@ -33,6 +33,12 @@ Process checks (PLAN 3.3, ADR-0005 decision 10), from the run's
   temperature (°C) stays in the band, the tank is never empty, and the run reached T. An empty
   tank fails both: it holds no batch to grade.
 
+- ``value_within: {TRANSMITTER: {band: [lo, hi], after_s: T}}`` (PLAN 5.8b): from T to the end
+  the value the transmitter measures (after its ``lag_s``, before its noise and any injected
+  fault, so a failed instrument fails the program that trusted it, not the plant) stays in the
+  band, in the transmitter's units, and the run reached T. It grades a process value where it is
+  measured: an exchanger's outlet, a duct's air.
+
 Bulk checks (PLAN 5.7a, ADR-0006), from the same watch:
 
 - ``never_empty: [BIN, ...]``: the bin never held nothing, from start to end.
@@ -50,11 +56,11 @@ Bulk checks (PLAN 5.7a, ADR-0006), from the same watch:
 ``duration_s`` is not a check; it is how long ``openfactory test`` runs.
 
 Live (PLAN 4.1i, 2026-11-13): each result also says whether a failure is ``settled``, that is,
-running longer cannot undo it (a part reached the wrong remover, a part was lost, a part took or
-has already taken longer than ``max_cycle_s``, a level left its band after ``after_s``, a tank
-overflowed, a pump ran dry or started too often, a command reversed too often, a batch tank
-emptied or left its band). :func:`live` turns that into what the viewer's checks panel shows
-while a scene runs: ``failed`` as soon as a failure is settled, ``pending`` otherwise, and at
+running longer cannot undo it (a part reached the wrong remover, a part was lost, a part took or has
+already taken longer than ``max_cycle_s``, a level or a transmitter's value left its band after
+``after_s``, a tank overflowed, a pump ran dry or started too often, a command reversed too often, a
+batch tank emptied or left its band). :func:`live` turns that into what the viewer's checks panel
+shows while a scene runs: ``failed`` as soon as a failure is settled, ``pending`` otherwise, and at
 ``duration_s`` (when ``openfactory test`` would grade the run) the graded result, ``passed`` or
 ``failed``, which then stays.
 
@@ -211,6 +217,17 @@ def _process(checks: Checks, loaded: Any) -> list[CheckResult]:
         name = f"temperature_within {tid}: {tspec.band[0]:g} to {tspec.band[1]:g} °C after "
         name += f"{tspec.after_s:g} s"
         out.append(_recipe(name, watch.temperatures[tid], {"temperature": tspec.band}, "°C"))
+    for tid, vspec in checks.value_within.items():
+        lo, hi = vspec.band
+        after_s, seen, transmitter = watch.values[tid]
+        unit = transmitter.config.units_text
+        name = f"value_within {tid}: {lo:g} to {hi:g} {unit} after {after_s:g} s"
+        if not seen.reached:
+            out.append(CheckResult(name, False, f"the run ended before {after_s:g} s"))
+            continue
+        passed = lo - 1e-9 <= seen.lo and seen.hi <= hi + 1e-9
+        detail = f"{seen.lo:.2f} to {seen.hi:.2f} {unit}"
+        out.append(CheckResult(name, passed, detail, not passed))
     for bid in checks.never_empty:
         at = watch.empty_at[bid]
         detail = (

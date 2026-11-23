@@ -18,6 +18,8 @@ plc:
   protocol: modbus_tcp
 checks:                            # PLAN 5.8a: `openfactory test` grades a program against these
   duration_s: 60
+  value_within:                    # PLAN 5.8b: the loop graded where it is measured
+    TT_01: {band: [39, 41], after_s: 45}  # the exchanger outlet, within 1 °C of 40 once settled
   temperature_within:
     TK_02: {band: [37, 43], after_s: 0}   # the process water delivered, held near 40 °C
     TK_01: {band: [65, 80], after_s: 0}   # the hot water kept hot

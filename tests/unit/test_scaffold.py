@@ -101,6 +101,15 @@ def test_the_positions_line() -> None:
             "layout sheet (EQ-12 EMT-201, EQ-13 REM-201)") in report  # fmt: skip
 
 
+def test_the_report_names_the_transmitters_a_value_within_could_grade() -> None:
+    """PLAN 5.8b (ruled 2026-11-22, fourth set, ruling 2): the scene has no checks (they come
+    from the sequence), so the report says which transmitters a value_within can grade."""
+    report = scaffold(tk.load(SAMPLE)).report()
+    assert ("checks: none written; they come from the sequence of operations. A loop is graded "
+            "where it is measured, value_within on a transmitter: LT_101 (EQ-4), FT_101 (EQ-7)"
+            ) in report  # fmt: skip
+
+
 def test_removing_a_type_adds_one_stand_in_and_never_removes_a_row(tmp_path) -> None:
     for tag in ("LT-101", "PE-201"):  # one on the layout, one on a rail
         data = sample()

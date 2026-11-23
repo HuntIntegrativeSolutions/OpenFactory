@@ -13,7 +13,8 @@ written) that names one, as a :class:`Reference` with the ``path`` to it and wha
 - **removed** (``action == "remove"``), because the scene loads without them:
   - a ``connections:`` entry whose ``from`` or ``to`` is one of the ids;
   - a ``checks:`` entry naming one: a key of ``parts_reached``, ``level_within``,
-    ``max_starts``, ``max_reversals``, ``fractions_within`` or ``temperature_within``, or an
+    ``max_starts``, ``max_reversals``, ``fractions_within``, ``temperature_within`` or
+    ``value_within``, or an
     item of ``never_overflow`` or ``never_dry``. A check left empty goes too, and ``checks:``
     itself when nothing is left in it (and ``connections:`` when its last entry goes);
 - **left to fix** (``action == "fix"``), because the component that holds it cannot work without
@@ -46,6 +47,7 @@ CHECK_MAPS = (
     "max_reversals",
     "fractions_within",
     "temperature_within",
+    "value_within",
 )
 #: Checks that list component ids.
 CHECK_LISTS = ("never_overflow", "never_dry")

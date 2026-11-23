@@ -49,7 +49,8 @@ be), or ``at`` in scene metres. Each component's comment names its row and sheet
 question is a ``# QUESTION (<row>): <text>`` comment above the component it is about. The text
 depends only on the takeoff, so two runs write the same bytes. The scene has no ``checks:`` and
 no stand-in script: those come from the plant's sequence of operations, which a takeoff does not
-hold.
+hold. The report names each transmitter it wrote, since a loop is graded where it is measured,
+by a ``value_within`` on that transmitter (PLAN 5.8b).
 
 Exit codes of the command: 0 when every row is placed with no stand-in, no assumption and no
 question; 3 when the scene was written with rows to resolve; 1 when the takeoff is invalid (or
@@ -128,6 +129,8 @@ class Scaffold:
     overlaps: list[str] = field(default_factory=list)
     #: Why the overlap check did not run (the scene does not load until a row is filled in).
     unchecked: str = ""
+    #: The transmitters written, as ``ID (ROW)``: what a ``value_within`` can grade (PLAN 5.8b).
+    transmitters: list[str] = field(default_factory=list)
 
     def tally(self) -> dict[str, list[Outcome]]:
         out: dict[str, list[Outcome]] = {k: [] for k in OUTCOMES}
@@ -171,6 +174,12 @@ class Scaffold:
             f"open questions, written as # QUESTION comments ({len(self.questions)}): "
             + (", ".join(self.questions) or "none")
         )
+        if self.transmitters:
+            lines.append(
+                "checks: none written; they come from the sequence of operations. A loop is "
+                "graded where it is measured, value_within on a transmitter: "
+                + ", ".join(self.transmitters)
+            )
         if self.overlaps:
             lines.append(f"overlaps, what layout placed against everything ({len(self.overlaps)}):")
             lines += [f"  {m}" for m in self.overlaps]
@@ -491,9 +500,11 @@ def scaffold(loaded: Loaded) -> Scaffold:
         + ("" if len(p["path"]) == 1 else "s")
         for p in pipes
     ]
+    transmitters = [f"{ids[e.tag]} ({e.row})" for e in model.equipment if e.type == "transmitter"]
     return Scaffold(
         text, ordered, positions, questions, loaded.path.name, f"{model.plant.name}.yaml",
         (len(model.equipment), len(model.connections), len(model.io)), routed, found, unchecked,
+        transmitters,
     )  # fmt: skip
 
 
