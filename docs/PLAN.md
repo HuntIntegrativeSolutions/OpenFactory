@@ -4625,6 +4625,52 @@ trusts it.
       burner management, no flame safety, and the scene says so.
       *ADR (2026-11-22, second set, ruling 5):* [ADR-0007](adr/ADR-0007-air-and-heat.md),
       Proposed, with thirteen questions for the owner. No 5.8 code before it is accepted.
+      *Accepted 2026-11-22 (third set, rulings 1 to 3):* yes to the thirteen questions as
+      recommended, the burner's sentence as written; amended before acceptance with the no-flow
+      rule and start at ambient (decision 1), the dryer zone's implicit update (decision 10),
+      one scene-level `ambient_c` (decision 18) and a lint warning on a burner's rise above
+      500 K (decision 9). Built in three parts (ruling 4), each with the usual Done-when below.
+  - [ ] 5.8a Temperature through the links, and the liquid-to-liquid `heat_exchanger`
+        (decisions 1, 8, 14 and 18). Done when:
+        - the energy solve in `core/flownet.py` finds link outlet and junction temperatures in
+          one elimination, with the no-flow rule, and junctions start at the scene's
+          `ambient_c`;
+        - every shipped scene records the same bytes at 60 s as before the solve was wired in;
+        - `heat_exchanger` liquid to liquid is built: effectiveness-NTU, `counterflow` and
+          `parallel`, each side's pressure drop from its design point, and the `fouled` fault;
+        - it is unit-tested against hand-worked cases: balanced counterflow, one side with no
+          flow, a recirculating loop with no tank in it, and energy balanced every tick to
+          rounding;
+        - `transmitter.measures` reaches `<HX>.hot.temperature` and `<HX>.cold.temperature`;
+        - the type has its schema, the exported JSON Schema, `docs/components.md`, the §5
+          table, lint, `describe()`, and a viewer body with a screenshot looked at;
+        - the scene `hx-temperature-loop` ships: a hot-water loop heating a process stream
+          through a plate exchanger, a control valve on the hot side, and a loop on the
+          process outlet temperature. It has checks a do-nothing program fails, a stand-in
+          script, an OpenPLC program run, lockfiles, a guide and a kit, and passes at 60 s and
+          at 300 s;
+        - the takeoff, scaffold, layout and authoring guide learn `heat_exchanger`;
+        - tick time is measured on the new scene and on `tank-level-pid`, before and after the
+          solve.
+  - [ ] 5.8b The air network: `air_inlet`, `air_outlet`, `air_junction`, `duct`, `fan`,
+        `damper`, and the air side of a heat exchanger (decisions 2 to 7). Done when:
+        - air mass balances every tick to rounding;
+        - a fan's affinity laws by speed are tested;
+        - density from temperature is tested with a hot duct and a cold one;
+        - a shipped scene with a coil in a duct, a fan and a damper exists, either a small new
+          one or `hx-temperature-loop` extended;
+        - everything else 5.8a lists is done for these types too.
+  - [ ] 5.8c `burner`, `dryer`, and moisture and temperature in the solids network (decisions
+        9 to 11, amending ADR-0006), with the scene `grain-dryer`. Next round (ruling 4). Done
+        when:
+        - water and energy balance every tick;
+        - a burner's statement is enforced by a lint error and shown in a viewer banner, and the
+          rise warning works;
+        - the dryer zone's implicit update is tested far above its design flow and does not
+          oscillate;
+        - `grain-dryer` has checks that a do-nothing program and a wrong program fail at
+          300 s;
+        - everything else 5.8a lists is done for these types too.
 - [ ] 5.9 Process fill-ins. Check valve, relief valve, agitator, filter, and flow, pressure and
       temperature kinds of transmitter where missing.
 - [ ] 5.10 Discrete fill-ins. Curve, incline, scale or checkweigher, code reader, stack light,

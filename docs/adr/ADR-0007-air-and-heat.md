@@ -1,7 +1,10 @@
 # ADR-0007: Air and heat: an air network beside the liquid one, energy solved across both
 
-**Status:** Proposed, 2026-11-22. Not accepted: the owner's questions are at the end, each with a
-recommended answer. No code is written for PLAN 5.8 until it is accepted.
+**Status:** Accepted, 2026-11-22 (third set of rulings). Proposed earlier the same day. The
+thirteen questions at the end are answered as recommended, the burner's sentence as written;
+three amendments were written in before acceptance (decision 1, "No flow, and the start";
+decision 10, "The zone's update"; decision 18, "Ambient") and a warning on a burner's rise
+(decision 9). Built in the order of question 11: 5.8a, 5.8b, 5.8c.
 **Deciders:** HIS Controls (owner), Claude Opus 5.5 (proposal)
 **Applies to:** PLAN 5.8 (air and heat): fans and blowers, dampers, ducts, burners, heat
 exchangers and dryers, and temperature carried through the liquid flow network.
@@ -55,6 +58,24 @@ temperature to 5.8). There is no air.
    it, which a pass in flow order could not close. The nodes that hold state then advance by
    forward Euler with the solved inflow temperatures, as tanks do now. Properties of the liquid
    stay water's, constant (ADR-0005 decision 8).
+
+   **No flow, and the start (amendment, ruled 2026-11-22, third set, ruling 2b).** A junction
+   that no flow enters in a solve, and a link with no flow (its flow exactly 0, as an idle, shut
+   or cut-off link's is), keeps the temperature it last had; it is not an unknown of the solve,
+   so it cannot make the solve singular. One more case has no unique answer: a loop of junctions
+   and links that flow enters only from itself (a recirculation with no tank, supply or other
+   node that holds state feeding it, and no heat exchanger passing heat into it in that solve).
+   Any one temperature all round such a loop satisfies its mixing equations. The solve finds the
+   strongly connected parts of the network's dependency graph and takes them in flow order; a
+   part fed by nothing outside itself keeps the temperatures it last had. Links and junctions
+   hold no liquid, so neither rule moves any energy, and every other part has exactly one
+   solution and is solved, so the elimination never meets a singular matrix:
+   - a part that is not a loop by substitution in flow order: each junction is the
+     flow-weighted mean of what enters it, summed in scene order exactly as the mixing before
+     this ADR summed it, so a scene with no heat exchanger records the same bytes;
+   - a loop by the dense elimination.
+   Every junction starts at the scene's `ambient_c` (decision 18), so a scene that starts with
+   no flow starts at ambient.
 
 2. **An air network, solved like the liquid one.** A second instance of ADR-0005's solver (the
    Global Gradient Algorithm, warm-started, with the same tolerances, caps and status checks),
@@ -150,6 +171,13 @@ temperature to 5.8). There is no air.
    component reference's section on `burner` opens with it. Faults: `flame_out` (no flame, no
    heat, until cleared), `drift` on `firing_rate`.
 
+   **A burner's rise (ruled 2026-11-22, third set, ruling 3).** A burner whose full fire at its
+   minimum air would raise that air by more than 500 K gets a lint warning naming the rise,
+   `max_kw / (min_air_kg_s × cp_air)`. The temperature is not clamped: a scene may run hotter,
+   and the warning says the numbers deserve a second look. The limit is this ADR's choice: no
+   training scene this ADR foresees heats air by half that, and the constant specific heat of
+   decision 4, fixed at 20 °C, grows less right the hotter the air.
+
 10. **Dryer** (`dryer`): both a **carrier of the solids network** (a ring of slots, ADR-0006
     decision 3, with `capacity_kg_s` and `travel_s`; a rotary drum or a belt dryer) and a **link
     of the air network** (its air side, a resistance from its design air flow and drop), with
@@ -164,7 +192,37 @@ temperature to 5.8). There is no air.
     above ambient over the design's rise (no drying at ambient). The water driven off enters the
     zone's air. The zone's temperature advances by the heat the air brings, less the latent heat
     of what evaporated, less the heat that brings the product to the zone's temperature, less
-    its loss to ambient; the product leaves at the zone's temperature. Ports: `run` DO, `speed`
+    its loss to ambient; the product leaves at the zone's temperature.
+
+    **The zone's update (amendment, ruled 2026-11-22, third set, ruling 2a).** The zone advances
+    by an implicit (backward Euler) step:
+
+    `T_new = (C·T_old + dt·Σ w_i·T_i) / (C + dt·Σ w_i)`
+
+    Here `C` is its heat capacity. Each `w_i ≥ 0` is a conductance in W/K and `T_i` the
+    temperature it pulls toward:
+    - the air entering, `ṁ·cp`, at its inlet temperature;
+    - the loss, `ua_w_per_k`, at ambient;
+    - the product's heating, `ṁ_product·c_product`, at the product's inlet temperature;
+    - the latent heat of what evaporates. The drying rate is linear in the zone's rise above
+      ambient, so this term is a conductance at ambient too. There is no drying below ambient:
+      a solution below it is solved again without the term.
+    All the weights are non-negative and the result is a weighted mean of the old temperature
+    and the pulls. So the zone cannot oscillate or overshoot at any flow, however small `C` or
+    large `ṁ`. The equation is linear in `T_new` and in its inflow's temperature, so the zone is
+    one more unknown of decision 1's solve. The air leaving it at `T_new` is the air that solve
+    sends downstream, so energy closes exactly.
+
+    This was chosen over a lint warning on the zone's time constant (as W211 warns of a tank)
+    because lint cannot know the flow a scene will reach: a fan's speed and a damper's position
+    are the PLC's to set at run time, and the zone's time constant `C / (ṁ·cp)` falls as the flow
+    rises. A warning sized on the design flow would pass a scene that fails at full fan speed.
+
+    The same rule holds for any later small heat capacity fed by a flow. A tank keeps ADR-0005's
+    forward update, for two reasons:
+    - Its update is a weighted mean too while one tick draws less than the tank holds. With a
+      square-root drain that fails only when the level's time constant is under two ticks.
+    - W211 warns at ten ticks, at the initial level. Ports: `run` DO, `speed`
     AO, `running` DI, `motion` DI, `plugged` DI (as the carriers), `temp` AI (the zone, the
     exhaust temperature a PLC controls on), `moisture` AI (product moisture at its outlet, %, an
     on-line moisture meter, optional). Faults: those of a carrier, and `wet_feed` (the product
@@ -213,7 +271,8 @@ temperature to 5.8). There is no air.
     scene with a burner whose `description` lacks the sentence of decision 9 (error); a burner
     no fan can move air through (warning); a fan whose shutoff pressure is below the system's
     pressure drop at its design flow (warning, the pump's rule); a dryer whose air side or
-    product side is not joined (error).
+    product side is not joined (error); a burner whose full fire at its minimum air raises the
+    air more than 500 K (warning, decision 9).
 
 16. **The viewer** draws ducts (round or rectangular, along their `path`), fans turning, damper
     blades at their position, a heat exchanger's body, a burner's flame while `flame` is true
@@ -229,6 +288,19 @@ temperature to 5.8). There is no air.
     particle (case hardening, quality), a sorption isotherm (the equilibrium moisture is a
     constant, not a function of the air's humidity), co-current against counter-current flow
     inside a dryer (one well-mixed zone), dust and its explosion, and any safety function.
+
+18. **Ambient (amendment, ruled 2026-11-22, third set, ruling 2c).** Ambient is one scene-level
+    value, `scene.ambient_c` (°C, default 20).
+    - ADR-0005 has no ambient. Before this ADR the only one was the `heater`'s own `ambient_c`
+      (default 20) for its tank's loss.
+    - That parameter becomes optional. Unset, it takes the scene's. Set, it must equal the
+      scene's, or the scene does not load, with a message to move the value to
+      `scene.ambient_c`. No shipped scene sets it.
+    - Every use of ambient takes the scene's value:
+      - every loss to ambient (a heater's tank, a duct's or a dryer's `ua_w_per_k`);
+      - the dryer's rate scaling (decision 10);
+      - a junction's starting temperature (decision 1);
+      - an `air_inlet`'s default `temperature_c`.
 
 ### The types and their ports
 
@@ -283,11 +355,14 @@ its checks at 60 s and 300 s.
   the versioning policy (optional keys and new types).
 - The takeoff and the authoring guide learn the new types with them; `openfactory layout` needs a
   rule for ducts (routed as pipes are) and for a dryer (under its feed, as a carrier).
-- About 600 lines of core and their tests over three rounds, by the order the owner chooses.
+- About 600 lines of core and their tests over three rounds, in the order of question 11
+  (ruled 2026-11-22: 5.8a, then 5.8b, then 5.8c).
 
-## Questions for the owner
+## Questions for the owner, and the rulings
 
-Each with the recommended answer.
+Each with the recommended answer. **Ruled 2026-11-22 (third set, ruling 1): yes to each of the
+thirteen, as recommended. The burner's sentence (question 5) stands as written: "This scene
+models no burner management and no combustion safety."**
 
 1. **The air solver: a second instance of ADR-0005's solver, in mass flow, or a separate, simpler
    fan-and-duct solver?** Recommended: the second instance (decision 2). It already handles
