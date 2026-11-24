@@ -3419,6 +3419,69 @@ runs the sorting program against it; a box visibly gets pushed.
         - The working tree was unchanged after the run.
 
 
+- [ ] 4.15 The look (proposed 2026-11-16 by the reviewing session; steps 4.15-0 and the five
+      viewer practices below ruled 2026-11-23; the three questions at the end still open).
+      *Goal:* the sorter scene holds up beside a well-made browser 3D page (models drawn by
+      code, a setting, soft light) in a side-by-side screenshot, and a 200-part scene keeps its
+      frame rate.
+      *Where the viewer is (screenshots of 2026-11-16, software renderer, 1100x700):* 4.14 gave
+      tone mapping, environment reflections and soft shadows at quality high. Left: a dark
+      empty background and a barely visible floor; belts in the solid running green; boxes as
+      plain cubes, the pusher a flat plate, the photo eye a small block, removers as wireframes;
+      a HUD that is a debug readout.
+      *Five viewer practices (ruled 2026-11-23, owner: "I want to use all five").* They come
+      from a review of a public browser demo and its published notes, for ideas only (§9 rule
+      11): none of its code, text, names or assets is used, and the viewer stays on three.js.
+      1. **A style document and a blind visual reviewer** (step 4.15-0 below).
+      2. **A scripted camera flight with frame timing** (5.12a).
+      3. **Instancing and detail by distance for repeated bodies** (5.11, 4.15d, 5.12b).
+      4. **Surroundings drawn by code from parametric shapes**, no model files (5.11).
+      5. **Static light computed once**: nothing in the plant's lighting moves, so shadow maps
+         of things that do not move and the environment light are made at load and reused
+         (5.11, re-measured in 5.12b).
+      *Order (set by the reviewing session, 2026-11-23; the owner may change it):*
+      5.8c, then 5.9 and 5.10 with 5.12a and 4.15-0 beside them, then 5.11, then 4.15a to
+      4.15c, then 5.12b with 4.15d, then 4.15e and 4.15f.
+      *Steps:*
+      - [ ] 4.15-0 The style document and the blind reviewer. `docs/look.md` states the look in
+            words a reviewer can check: the setting, the light, the palette beside the ISA-101
+            status colours (which never move), how much detail each kind of body carries, and
+            what counts as a defect (a body that floats, a seam, a flat unlit face, text too
+            small to read, a status colour that changed). `tools/look_shots.py` takes a fixed
+            set of views of named scenes with `tools/screenshot.py`. The review step: a
+            separate assistant session or subagent is given only `docs/look.md` and the
+            pictures, never the code or the diff, and lists defects; the implementing session
+            fixes or answers each. *Done when:* the document is in the docs site; the shots
+            tool is tested; one blind review of today's viewer is recorded under this step as
+            the starting list; §9 rule 4 points here.
+      - [ ] 4.15a Setting: a concrete floor with painted lane markings, a light background and
+            horizon; the dark view stays as an option. *Done when:* screenshots of four scenes
+            looked at and blind-reviewed, nothing floats, status colours unchanged.
+      - [ ] 4.15b Belts and boxes: a rubber belt surface that visibly moves; cardboard boxes
+            with tape and a label; drawn by code. *Done when:* belt motion matches the simulated
+            speed; the 5.12a flight's frame time at 200 parts recorded before and after.
+      - [ ] 4.15c Device detail: a sensor body with lens and bracket, a cylinder with rod and
+            mounting, guard rails, a motor and gearbox per conveyor; remover and emitter as a
+            chute and a hopper outline. *Done when:* the sorter's five device types rebuilt; a
+            side-by-side screenshot looked at and blind-reviewed.
+      - [ ] 4.15d Detail by distance: fine detail drops far from the camera and at quality low.
+            Built with 5.12b. *Done when:* a 300-component scene flies within the frame budget
+            2.9 sets.
+      - [ ] 4.15e Interface: frame timings behind a debug toggle; one consistent style for the
+            readout and the panels. *Done when:* screenshots at 1280 and 640 px looked at.
+      - [ ] 4.15f The rest of the types, process equipment first (tank, pump, valve, pipe); the
+            order set by the cost per type measured in 4.15c.
+      *Rules:* every model is drawn by our own code; nothing copied from any page or product,
+      and public text names none; no new binary over 1 MB; recordings, kits and parity traces
+      do not move; CI screenshots stay at quality low unless a test asks otherwise.
+      *Open for the owner (asked 2026-11-16, not yet ruled):*
+      1. Belt colour. It changes the 2026-11-11 ruling that status colours are exact and unlit.
+         Recommended: a "realistic" view (dark belt, status on an indicator and the label)
+         beside today's "status" view.
+      2. Default background: a light factory floor (recommended) or today's dark.
+      3. How far: stop after 4.15c and judge (recommended), or commit to every type.
+      4.15a to 4.15c wait on these three and on the owner's GPU reading (2.9, 4.14).
+
 ### Milestone 5 — Plants from drawings (proposed 2026-11-14; Phase B and 5.14 ruled 2026-11-15)
 *Proposed 2026-11-14. Ruled 2026-11-15: Phase B (5.1 to 5.4, split into the sub-tasks below)
 and 5.14, with the build order 5.14a, 5.14b, then 5.3a, 5.2a, 5.2b, 5.2c, 5.1a, 5.1b, 5.1c
@@ -4781,6 +4844,17 @@ trusts it.
       emergency-stop station (a plain input, not safety-rated). As composites where possible.
 - [ ] 5.11 Plant surroundings. `scenery`: structure, platforms, panels, motors, building outline,
       with no I/O and no physics, placed from the layout drawing.
+      *How it is built (ruled 2026-11-23, viewer practices 3 to 5 of task 4.15):*
+      - Every surrounding is drawn by code from a few parametric shapes (a column, a beam, a
+        platform with handrail and stair, a wall panel, a pipe rack bay, a cabinet, a motor). No
+        model file enters the repository for them.
+      - Each kind of shape is one instanced mesh, so a building's columns are one draw call
+        however many there are. Done-when adds: draw calls on a scene with 500 pieces of
+        scenery recorded, and no more than one per kind of shape and material.
+      - Surroundings do not move, so their shadows are rendered once at load and when the scene
+        is edited, not every frame. Done-when adds: the shadow pass's draw calls per frame with
+        nothing moving recorded before and after, at quality high.
+      - Reviewed with 4.15-0's style document and blind reviewer, and timed with 5.12a's flight.
 
 Each type in 5.7 to 5.11 has the usual Done-when: a unit test, a docstring spec, a section in
 `docs/components.md`, and one shipped scene that uses it and passes at 60 s and 300 s.
@@ -4788,6 +4862,19 @@ Each type in 5.7 to 5.11 has the usual Done-when: a unit test, a docstring spec,
 #### Phase D: size and hand-over
 - [ ] 5.12 Plant-size scenes. Finish 2.9; then a 300-component, 1,000-tag sample holds its tick
       rate with one viewer, numbers recorded.
+      *Two steps (ruled 2026-11-23, viewer practices 2, 3 and 5 of task 4.15):*
+      - [ ] 5.12a The flight. `tools/flight.py` opens a scene in the viewer, flies a fixed,
+            seeded camera path for 60 s (an overview, a pass along the line, a close stop at
+            three devices) and writes frame-time statistics (median, 95th and 99th percentile,
+            worst), draw calls and triangles to JSON, at each quality level. It runs on the
+            software renderer in CI as a smoke test with no gate, and on a GPU by hand. It
+            needs no GPU reading to build. *Done when:* numbers for `load-200` and two process
+            scenes are recorded here; the owner's GPU reading (2.9) can be taken by running it.
+      - [ ] 5.12b The size. The 300-component, 1,000-tag sample; component bodies that repeat
+            (rollers, legs, pipe and duct runs, supports, parts on belts) drawn as instances;
+            detail by distance (4.15d); static shadows and environment light made once.
+            *Done when:* the tick rate holds with one viewer; the flight's numbers before and
+            after are recorded; a still camera on a still plant renders no shadow pass.
       *Note (2026-11-16, review of 5.14a):* a live run now copies the whole tag table every
       tick for the change log (`IoLog.feed`, PLAN 5.14a; +0.06 to +0.07 ms a tick on
       `load-200`, which has 21 tags and 190 parts). Re-measure that copy and the diff at 1,000 tags as part of
@@ -5641,6 +5728,8 @@ Each type in 5.7 to 5.11 has the usual Done-when: a unit test, a docstring spec,
 3. **Test before claim.** "Done when" is the acceptance test. Run it. Paste the result in the commit
    body or PR description.
 4. **Visual work is verified visually.** Use `tools/screenshot.py` and look at the PNG.
+   Once 4.15-0 is built (ruled 2026-11-23), a change to how the plant looks is also put to the
+   blind reviewer: a session that sees only `docs/look.md` and the pictures.
 5. **Protocol facts come from public documents** (specifications, vendor manuals by publication
    number, library documentation and source), not from memory. Cite the source, a publication
    number or URL, in a code comment.
