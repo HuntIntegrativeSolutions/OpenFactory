@@ -117,6 +117,15 @@ centre line, and the plate height after the loader's default.
   it is blocked and its ``plugged`` switch reads true whenever it runs flat out (ADR-0006
   decision 3). Rate it at or below the carrier, or run it slower.
 
+- ``E111`` a scene with a ``burner`` whose ``scene.description`` lacks the sentence "This scene
+  models no burner management and no combustion safety." (PLAN 5.8c, ADR-0007 decision 9).
+- ``E112`` a ``dryer`` whose ``air_from`` or ``air_to`` names no component, or one outside the air
+  network (PLAN 5.8c, ADR-0007 decision 15): its air side is not joined.
+- ``W220`` a ``burner`` that no fan can move air through: no fan in its part of the air network
+  (PLAN 5.8c, ADR-0007 decision 15).
+- ``W221`` a ``burner`` whose full fire on its minimum air raises that air more than 500 K,
+  ``max_kw / (min_air_kg_s × cp_air)`` (ADR-0007 decision 9, ruled 2026-11-22). Not clamped.
+
 - ``W216`` a file that a plant includes (PLAN 5.4c) with a Modbus lockfile beside it: run alone it
   has its own address map, which is not the plant's; ``--area`` runs it at the plant's.
 
@@ -475,6 +484,7 @@ def lint_scene(
             )  # fmt: skip
     findings += _flow_findings(loaded)
     findings += _air_findings(loaded)
+    findings += _burner_sentence(scene)
     root = Path(scene_dir).resolve()
     for comp in (c for c in scene.components if c.mesh is not None):
         mesh = scene_dir / comp.mesh.file
@@ -529,6 +539,22 @@ def _bulk_findings(scene: Any) -> list[Finding]:
             elif port:
                 out.append(Finding("error", "E105", f"{where}: {ref!r}: a bulk end names a "
                                    f"component, not a port ({name})"))  # fmt: skip
+    from openfactory.core.schema import AIR_TYPES
+
+    for comp in scene.components:  # E112 (PLAN 5.8c): a dryer's air side joins the air network
+        if comp.type != "dryer":
+            continue
+        for side, ref in (("air_from", comp.air_from), ("air_to", comp.air_to)):  # type: ignore[attr-defined]
+            name = ref.partition(".")[0]
+            other = by_id.get(name)
+            if other is None:
+                out.append(Finding("error", "E112", f"{comp.id}.{side}: {ref!r} names no "
+                                   "component; a dryer's air side joins the air "
+                                   "network"))  # fmt: skip
+            elif other.type not in AIR_TYPES or other is comp:
+                out.append(Finding("error", "E112", f"{comp.id}.{side}: {name} is a "
+                                   f"{other.type}, not in the air network; a dryer's air side "
+                                   "joins an air inlet, outlet, junction or air link"))  # fmt: skip
     if out:
         return out
 
@@ -646,6 +672,23 @@ def _flow_findings(loaded: Any) -> list[Finding]:
     return out
 
 
+#: A burner's rise above this on its minimum air is warned of (W221, ADR-0007 decision 9).
+BURNER_RISE_K = 500.0
+
+
+def _burner_sentence(scene: Any) -> list[Finding]:
+    """E111 (PLAN 5.8c, ADR-0007 decision 9): a scene with a burner whose description lacks the
+    sentence."""
+    from openfactory.core.schema import BURNER_SENTENCE
+
+    if not any(c.type == "burner" for c in scene.components):
+        return []
+    if BURNER_SENTENCE in (scene.scene.description or ""):
+        return []
+    return [Finding("error", "E111", "the scene has a burner, so its scene.description must "
+                    f'carry the sentence "{BURNER_SENTENCE}" (ADR-0007 decision 9)')]  # fmt: skip
+
+
 def _air_findings(loaded: Any) -> list[Finding]:
     """E110 and W219 on the scene's air network (PLAN 5.8b, ADR-0007 decision 15)."""
     from openfactory.core import flownet as fn
@@ -677,6 +720,21 @@ def _air_findings(loaded: Any) -> list[Finding]:
             ids = ", ".join(n.id for n in members)
             out.append(Finding("error", "E110", f"air network part {ids}: no {missing}, so no "
                                "air can pass through it"))  # fmt: skip
+    fans = {find(id(lk.start[0])) for lk in net.links if isinstance(lk, fn.Fan)}
+    for comp in loaded.components:  # PLAN 5.8c, ADR-0007 decisions 9 and 15
+        if comp.type != "burner":
+            continue
+        if find(id(comp.link.start[0])) not in fans:
+            out.append(Finding("warning", "W220", f"{comp.id}: no fan can move air through this "
+                               "burner (none in its part of the air network), so it never "
+                               "gets its minimum air and never gives heat"))  # fmt: skip
+        rise = comp.config.rise_k()
+        if rise > BURNER_RISE_K:
+            out.append(Finding("warning", "W221", f"{comp.id}: full fire ({comp.config.max_kw:g} "
+                               f"kW) on its minimum air ({comp.config.min_air_kg_s:g} kg/s) raises "
+                               f"that air {rise:.0f} K, more than {BURNER_RISE_K:g} K: the numbers "
+                               "deserve a second look (the temperature is not clamped; ADR-0007 "
+                               "decision 9)"))  # fmt: skip
     for comp in loaded.components:
         if comp.type != "fan":
             continue
@@ -689,8 +747,8 @@ def _air_findings(loaded: Any) -> list[Finding]:
             continue
         drop = 0.0
         for lk in run:
-            if isinstance(lk, fn.AirResistance | fn.HeatExchangerSide):
-                cap = getattr(lk, "capacity", 1.0)
+            if isinstance(lk, fn.AirResistance | fn.HeatExchangerSide | fn.Burner | fn.DryerAir):
+                cap = lk.capacity if isinstance(lk, fn.AirResistance) else 1.0
                 drop += lk.r_geom * fn.RHO_STD * q * q / (cap * cap)
         shut = cfg.shutoff_pressure_pa or 1.33 * cfg.design_pressure_pa
         if shut < drop:

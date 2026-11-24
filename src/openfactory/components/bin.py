@@ -47,13 +47,29 @@ class Bin(Component):
             raise ValueError(f"{self.id}: names no declared material (lint E106, E107)")
         self.node = solidsnet.Bin(self.id, capacity=cfg.capacity_kg(),  # type: ignore[attr-defined]
                                   mass=float(cfg.initial_mass_kg))  # type: ignore[attr-defined]  # fmt: skip
+        material = cfg._material
+        if material is not None and material.moisture > 0:  # PLAN 5.8c: initial_mass_kg is wet
+            x = material.dry_basis()
+            self.node.mass = float(cfg.initial_mass_kg) / (1 + x)  # type: ignore[attr-defined]
+            self.node.water = self.node.mass * x
         self.hi = False
         self.lo = False
-        self.level = self.shape.level(self.node.mass / self.density)
+        self.level = self.shape.level((self.node.mass + self.node.water) / self.density)
         self._switch(self.level)
 
     def solids_nodes(self) -> list[solidsnet.Node]:
         return [self.node]
+
+    def solids_heat(self, ambient: float) -> None:
+        """Its contents start at the scene's ambient (PLAN 5.8c)."""
+        material = self.config._material
+        cs = material.specific_heat * 1000 if material is not None else 1500.0
+        self.node.heat = (self.node.mass * cs + self.node.water * solidsnet.C_WATER) * ambient
+
+    def moisture(self) -> float:
+        """Its contents' moisture, % wet basis (0 when it is empty)."""
+        total = self.node.mass + self.node.water
+        return 100.0 * self.node.water / total if total > 0 else 0.0
 
     def _switch(self, level: float) -> None:
         cfg = self.config
@@ -63,10 +79,10 @@ class Bin(Component):
 
     def step(self, dt: float) -> None:
         self.node.bridged = self.fault is not None and self.fault.kind == "bridge"
-        self.level = self.shape.level(self.node.mass / self.density)
+        self.level = self.shape.level((self.node.mass + self.node.water) / self.density)
         self._switch(self.level)
         self.write("level", self.level)
-        self.write("weight", self.node.mass + self.config.tare_kg)  # type: ignore[attr-defined]
+        self.write("weight", self.node.mass + self.node.water + self.config.tare_kg)  # type: ignore[attr-defined]
         self.write("hi_sw", self.hi)
         self.write("lo_sw", self.lo)
 

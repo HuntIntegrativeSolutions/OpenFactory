@@ -214,6 +214,24 @@ full speed). A bin's
 port; a plant's t/h is a scaling in the PLC. A scene with no `materials:` and no bulk component
 runs exactly as before.
 
+**Moisture and heat** (PLAN 5.8c, ADR-0007 decision 11). A material may also give:
+
+```yaml
+materials:
+  - name: grain
+    bulk_density: 720
+    moisture: 22                 # % wet basis, as a supply gives it and a bin starts (default 0)
+    specific_heat: 1.6           # kJ/(kg·K) of the dry solid (default 1.5)
+    equilibrium_moisture: 12     # % wet basis a dryer takes it toward and not below (default 0)
+    drying_constant_per_s: 0.06  # first-order drying constant at a dryer's design_air_c (default 0)
+```
+
+A `bulk_supply` gives its material at its `temperature_c` (default the scene's `ambient_c`), and
+a bin's contents start at the scene's ambient. When a material has moisture, or the scene has a
+`dryer`, every bin and carrier slot carries water and heat with its dry solid: capacities and
+rates are dry mass; a bin's `initial_mass_kg`, capacity, weight and level are on the total. Only
+a dryer changes the water. A scene with no moisture and no dryer runs exactly as before.
+
 ## `checks:`: exercise checks (PLAN 2.11)
 
 A scene may declare what a correct control program achieves. `openfactory test` runs the scene,
@@ -250,6 +268,7 @@ Every key is optional. `--duration` on `test` overrides `duration_s`.
 | `fractions_within` | `{TANK: {fractions: {INGREDIENT: [lo, hi]}, after_s: T}}`: from `T` to the end of the run each named ingredient's share of the tank's volume, in %, stays in its band, the tank is **never empty**, **and** the run reaches `T`. An ingredient is `water` (what a tank starts with) or one a `supply` in the scene delivers, checked at load. |
 | `temperature_within` | `{TANK: {band: [lo, hi], after_s: T}}`: from `T` to the end of the run the tank's temperature, in °C, stays in the band, the tank is **never empty**, **and** the run reaches `T`. |
 | `value_within` | `{TRANSMITTER: {band: [lo, hi], after_s: T}}`: from `T` to the end of the run the value the transmitter measures stays in the band, in the transmitter's units, **and** the run reaches `T` (PLAN 5.8b). The value is the one after its `lag_s` and before its `noise` and any injected fault, so a program fooled by a failed instrument fails, and the check grades a loop where it is measured: an exchanger's outlet, a duct's supply air. |
+| `moisture_within` | `{BIN_OR_DISCHARGE: {band: [lo, hi], after_s: T, window_s: W}}` (PLAN 5.8c, ADR-0007 decision 14): from `T` to the end, in each whole window of `W` seconds (default 10), the mass-weighted moisture (% wet basis) of the product arriving in the bin or bulk discharge is in the band. A window with no product arriving fails (a stopped line is not a dry product), and so does a run that ends before `T` and one window. |
 | `never_saturated` | `true`: no air stream (any link of the air network, at what it delivers) is ever above 100 %RH (PLAN 5.8b, ADR-0007 decision 4). Air keeps its water, with no condensation, so a coil that cools humid air below its dew point fails it. The scene must have an air network. |
 | `never_empty` | `[BIN, ...]`: the bin never holds nothing, from start to end (PLAN 5.7a). |
 | `never_full` | `[BIN, ...]`: the bin never fills to its capacity (PLAN 5.7a). |

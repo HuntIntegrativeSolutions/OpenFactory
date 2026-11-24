@@ -91,7 +91,9 @@ OUTCOMES = ("placed", "assumed", "laid out", "stand-in", "unplaced", "not connec
 NODE_TYPES = ("tank", "supply", "drain", "junction")
 #: The air network (PLAN 5.8b): its nodes and links; a connection between air items is a duct.
 AIR_NODES = ("air_inlet", "air_outlet", "air_junction")
-AIR_LINKS = ("fan", "damper", "duct")
+AIR_LINKS = ("fan", "damper", "duct", "burner")
+#: A dryer (PLAN 5.8c): a bulk link whose air side is a line end of its own, ``DR-1.air``.
+DRYER = "dryer"
 #: A heat exchanger (PLAN 5.8a): two links, its sides, each named ``HX.hot`` or ``HX.cold``.
 EXCHANGER = "heat_exchanger"
 LINK_TYPES = ("pipe", "valve_onoff", "valve_control", "pump")
@@ -268,14 +270,15 @@ def plan_connections(model: Takeoff) -> Plan:
         return Outcome(c.row, "placed")
 
     def is_link(e: Equipment) -> bool:
-        return e.type in LINK_TYPES or e.type in AIR_LINKS or e.type == EXCHANGER
+        return e.type in LINK_TYPES or e.type in AIR_LINKS or e.type in (EXCHANGER, DRYER)
 
     def is_air(e: Equipment) -> bool:
-        return e.type in AIR_NODES or e.type in AIR_LINKS
+        return e.type in AIR_NODES or e.type in AIR_LINKS or e.type == DRYER
 
     def key(e: Equipment, port: str) -> str:
-        """A link's entry in ``links``: its tag, or an exchanger's side (``HX-1.hot``)."""
-        return f"{e.tag}.{port}" if e.type == EXCHANGER else e.tag
+        """A link's entry in ``links``: its tag, an exchanger's side (``HX-1.hot``), or a dryer's
+        air side (``DR-1.air``, written as its ``air_from`` and ``air_to``)."""
+        return f"{e.tag}.{port}" if e.type in (EXCHANGER, DRYER) else e.tag
 
     for c in model.connections:
         a, ap = end(c.from_)
@@ -287,7 +290,7 @@ def plan_connections(model: Takeoff) -> Plan:
             plan.conveyor_links.append((ids[a.tag], ids[b.tag], c.row))
             plan.outcomes[c.row] = made(c)
             continue
-        process = (*NODE_TYPES, *LINK_TYPES, EXCHANGER, *AIR_NODES, *AIR_LINKS)
+        process = (*NODE_TYPES, *LINK_TYPES, EXCHANGER, DRYER, *AIR_NODES, *AIR_LINKS)
         mixed = EXCHANGER not in (a.type, b.type) and is_air(a) != is_air(b)
         if a.type not in process or b.type not in process or mixed:
             why = (
@@ -309,7 +312,7 @@ def plan_connections(model: Takeoff) -> Plan:
             plan.unconnected.append((c, why))
             plan.outcomes[c.row] = Outcome(c.row, "not connected", f"({why})")
             continue
-        if a.type == EXCHANGER:  # a side is itself a resistance: it joins the node directly
+        if a.type in (EXCHANGER, DRYER):  # a side is a resistance: it joins the node directly
             links.setdefault(ka, {})["to"] = b_ref
             plan.outcomes[c.row] = made(c)
             continue
@@ -445,7 +448,11 @@ def scaffold(loaded: Loaded) -> Scaffold:
             continue
         sides = {r: {**links.get(f"{e.tag}.{r}", {}), **(e.params.get(r) or {})}
                  for r in ("hot", "cold")} if e.type == EXCHANGER else {}  # fmt: skip
-        missing = _missing(e, set(e.params) | set(links.get(e.tag, {})) | set(sides))
+        air_side = links.get(f"{e.tag}.air", {}) if e.type == DRYER else {}
+        air_side = {f"air_{k}": v for k, v in air_side.items()}  # air_from, air_to (PLAN 5.8c)
+        missing = _missing(
+            e, set(e.params) | set(links.get(e.tag, {})) | set(sides) | set(air_side)
+        )
         note = _sheet_note(e) or "no sheet"
         if e.mount is not None:
             note = (f"on {e.mount.conveyor}, {_num(_along(e, model))} m from the infeed, "
@@ -463,7 +470,7 @@ def scaffold(loaded: Loaded) -> Scaffold:
             out.append(f"    rotation_deg: {flow(_num(heading))}")
         if e.tag in laid_tags:
             out.append("    laid_out: true")
-        for key, val in links.get(e.tag, {}).items():
+        for key, val in {**links.get(e.tag, {}), **air_side}.items():
             out.append(f"    {key}: {flow(val)}")
         for key, val in e.params.items():
             if key not in sides:
@@ -616,17 +623,24 @@ def _along(e: Equipment, model: Takeoff) -> float:
 
 
 def _header(loaded: Loaded, model: Takeoff) -> str:
+    from openfactory.core.schema import BURNER_SENTENCE
+
     p = model.plant
+    burner = any(e.type == "burner" for e in model.equipment)
+    description = p.description
+    if burner and BURNER_SENTENCE not in description:  # PLAN 5.8c, ADR-0007 decision 9 (E111)
+        description = f"{description.rstrip()} {BURNER_SENTENCE}"
     lines = [
         comment(f"Written by `openfactory takeoff scaffold {loaded.path.name}` (PLAN 5.1b). Every"),
         comment("component names its takeoff row; positions come from the layout sheets or from"),
         comment(
             "core/mounts.place_on_rail. Training and demo use only. Not a safety-rated simulation."
         ),  # fmt: skip
+        *([comment(BURNER_SENTENCE)] if burner else []),
         'openfactory: "0.1"',
         "scene:",
         f"  name: {p.name}",
-        f"  description: {flow(p.description)}",
+        f"  description: {flow(description)}",
     ]
     if p.author:
         lines.append(f"  author: {flow(p.author)}")
@@ -635,6 +649,10 @@ def _header(loaded: Loaded, model: Takeoff) -> str:
         lines.append("materials:")
         for m in model.materials:
             spec: dict[str, Any] = {"name": m.name, "bulk_density": float(m.bulk_density)}
+            for key in ("moisture", "specific_heat", "equilibrium_moisture",
+                        "drying_constant_per_s"):  # PLAN 5.8c, when given  # fmt: skip
+                if getattr(m, key) is not None:
+                    spec[key] = getattr(m, key)
             if m.description:
                 spec["description"] = m.description
             sheets = ", ".join(r.sheet for r in m.ref) or "no sheet"

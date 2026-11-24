@@ -45,6 +45,7 @@ PREFIX: dict[str, str] = {
     "bin": "BIN",
     "bulk_discharge": "BDIS",
     "bulk_supply": "BSUP",
+    "burner": "BRN",
     "box_emitter": "EMT",
     "bucket_elevator": "BE",
     "bulk_belt": "BB",
@@ -54,6 +55,7 @@ PREFIX: dict[str, str] = {
     "distance_sensor": "DS",
     "diverter_arm": "DIV",
     "drain": "DR",
+    "dryer": "DRY",
     "duct": "DU",
     "fan": "FAN",
     "heat_exchanger": "HX",
@@ -124,6 +126,7 @@ REFERENCES: dict[str, list[tuple[str, tuple[str, ...], str]]] = {
     "duct": [("from", (), ""), ("to", (), "")],
     "fan": [("from", (), ""), ("to", (), "")],
     "damper": [("from", (), ""), ("to", (), "")],
+    "burner": [("from", (), ""), ("to", (), "")],  # PLAN 5.8c
     # the solids network (PLAN 5.7a): an airlock or a gate under a bin, a screw from either
     "rotary_airlock": [("from", ("bin",), ""), ("to", ("screw_conveyor", "bin"), "")],
     "screw_conveyor": [
@@ -140,6 +143,13 @@ REFERENCES: dict[str, list[tuple[str, tuple[str, ...], str]]] = {
         ("from", ("slide_gate", "rotary_airlock", "bin", "bulk_supply"), ""),
         ("to", ("bucket_elevator", "bin", "bulk_discharge"), ""),
     ],  # fmt: skip
+    # 5.8c: a dryer's product from a feeder or a carrier, out to a bin or a discharge; its air
+    "dryer": [
+        ("from", ("screw_conveyor", "rotary_airlock", "bulk_belt", "bin", "bulk_supply"), ""),
+        ("to", ("bin", "bulk_discharge"), ""),
+        ("air_from", (), ""),
+        ("air_to", (), ""),
+    ],  # fmt: skip
 }
 
 #: What a new one of these types needs before the scene loads, beyond fields to fill in.
@@ -148,6 +158,7 @@ NOTES: dict[str, str] = {
     "bin": "name a material declared in the scene's materials: before it loads",
     "heat_exchanger": "name each side's from and to (hot and cold) before it loads",
     "air_junction": "connect a duct to it before it loads",
+    "burner": "the scene's description must carry the sentence of ADR-0007 decision 9 (lint E111)",
 }
 
 _KIND_SUFFIX = ("DI", "DO", "AI", "AO")

@@ -159,3 +159,36 @@ export const airJunction: Builder = (g) => {
   group.add(body);
   return { id: g.id, type: g.type, object: group, labelAnchor: new THREE.Vector3(0, 0.32, 0), pickable: [], update() {} };
 };
+
+/**
+ * Burner (PLAN 5.8c, ADR-0007 decision 9): a casing round its duct, drawn joined to its ends, and
+ * a flame cone inside it shown only while `flame` is true (the core's training signal, not a
+ * flame detector). The casing turns alarm yellow under the `flame_out` fault. A heat source for a
+ * temperature loop, a training picture only: it models no burner management and no combustion
+ * safety (the viewer's banner says so while the scene is open).
+ */
+export const burner: Builder = (g) => {
+  const root = new THREE.Group();
+  root.name = g.id;
+  runs(root, linkPoints(g), 0.12);
+  const body = placed(g);
+  const casing = asStatus(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.6), new THREE.MeshStandardMaterial({ color: SHEET, transparent: true, opacity: 0.35, roughness: 0.5, metalness: 0.3 })));
+  casing.name = "casing";
+  const flame = asStatus(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 20), new THREE.MeshStandardMaterial({ color: ISA101.running, roughness: 0.8 })));
+  flame.name = "flame";
+  flame.rotation.z = -Math.PI / 2; // pointing downstream, along local +x
+  flame.visible = false;
+  body.add(casing, flame);
+  root.add(body);
+  return {
+    id: g.id,
+    type: g.type,
+    object: root,
+    labelAnchor: new THREE.Vector3(g.position[0], g.position[1] + 0.55, g.position[2]),
+    pickable: [casing],
+    update(state) {
+      flame.visible = Boolean(state.flame);
+      setColor(casing, state.flame_out ? ISA101.alarmMedium : SHEET);
+    },
+  };
+};

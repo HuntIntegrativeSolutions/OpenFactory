@@ -1,0 +1,50 @@
+# Test fixture (PLAN 5.8c, takeoff of the burner, the dryer and solids moisture, 2026-11-23): a
+# made-up grain dryer, written for the tests and drawn from no customer drawing. Wet grain from an
+# intake line is fed by a rotary airlock into a rotary dryer and leaves to a conveyor; a fan pushes
+# outside air through a burner into the dryer's air side, and an exhaust duct takes it to a stack.
+# A P&ID and a material data sheet only: every row is laid out. Not a shipped scene. This scene
+# models no burner management and no combustion safety. Training and demo use only. Not a
+# safety-rated simulation.
+takeoff: "0.1"
+plant: {name: grain-dryer, description: A test grain dryer with a burner.}
+drawings:
+  - {id: P-1, kind: pid, title: Test Grain Dryer P&ID, rev: A}
+  - {id: DS-1, kind: other, title: Test Grain Data Sheet, rev: A}
+materials:
+  - {name: grain, bulk_density: 720, moisture: 22, specific_heat: 1.6, equilibrium_moisture: 12,
+     drying_constant_per_s: 0.06, description: Test shelled grain, ref: [{sheet: DS-1}]}
+equipment:
+  - {row: EQ-1, tag: WG-1, type: bulk_supply, description: Test Wet Grain Intake,
+     params: {material: grain}, ref: [{sheet: P-1, grid: A1}], confidence: read}
+  - {row: EQ-2, tag: RV-1, type: rotary_airlock, description: Test Dryer Feed Airlock,
+     params: {from: WG-1, to: DR-1, capacity_kg_s: 0.7}, ref: [{sheet: P-1, grid: A2}],
+     confidence: read}
+  - {row: EQ-3, tag: DR-1, type: dryer, description: Test Rotary Dryer,
+     params: {from: RV-1, to: GO-1, capacity_kg_s: 1.0, travel_s: 20, design_air_c: 80,
+              design_air_m3h: 7000, design_drop_pa: 500, ua_w_per_k: 40},
+     ref: [{sheet: P-1, grid: B2}], confidence: read}
+  - {row: EQ-4, tag: GO-1, type: bulk_discharge, description: Test Dried Grain Conveyor,
+     ref: [{sheet: P-1, grid: C2}], confidence: read}
+  - {row: EQ-5, tag: OA-1, type: air_inlet, description: Test Dryer Air Intake,
+     params: {temperature_c: 15, humidity_pct: 60}, ref: [{sheet: P-1, grid: A4}], confidence: read}
+  - {row: EQ-6, tag: SF-1, type: fan, description: Test Dryer Supply Fan,
+     params: {design_flow_m3h: 7500, design_pressure_pa: 1200}, ref: [{sheet: P-1, grid: B4}],
+     confidence: read}
+  - {row: EQ-7, tag: BU-1, type: burner, description: Test Dryer Air Burner,
+     params: {max_kw: 500, min_air_kg_s: 1.2, design_air_m3h: 7000, design_drop_pa: 150},
+     ref: [{sheet: P-1, grid: C4}], confidence: read}
+  - {row: EQ-8, tag: ST-1, type: air_outlet, description: Test Dryer Exhaust Stack,
+     ref: [{sheet: P-1, grid: D3}], confidence: read}
+connections:
+  - {row: CN-1, from: OA-1, to: SF-1.inlet, line: 600-OA-1, ref: [{sheet: P-1}], confidence: read}
+  - {row: CN-2, from: SF-1.outlet, to: BU-1.inlet, ref: [{sheet: P-1}], confidence: read}
+  - {row: CN-3, from: BU-1.outlet, to: DR-1.air, ref: [{sheet: P-1}], confidence: read}
+  - {row: CN-4, from: DR-1.air, to: ST-1, line: 600-EA-1, ref: [{sheet: P-1}], confidence: read}
+io:
+  - {row: IO-1, equipment: RV-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-2, equipment: DR-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-3, equipment: DR-1, port: temp, signal: AI, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-4, equipment: DR-1, port: moisture, signal: AI, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-5, equipment: SF-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-6, equipment: BU-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read}
+  - {row: IO-7, equipment: BU-1, port: firing_rate, signal: AO, ref: [{sheet: P-1}], confidence: read}

@@ -36,6 +36,16 @@ worth and then blocks that link in its turn, and a blocked one takes nothing: ne
 :data:`MASS_TOL`, not by float rounding.
 Mass entering at full speed leaves ``N`` ticks later: the dead time is the travel time.
 
+**Water and heat** (PLAN 5.8c, ADR-0007 decision 11, amending ADR-0006 decision 1). A network
+built ``wet`` (a material with moisture, or a dryer) carries, beside each kg of dry solid, its
+water (kg) and its enthalpy above 0 °C (J, ``(D·c_s + W·c_w)·T``): a bin holds them well mixed,
+each carrier slot holds its own, a supply gives them at its material's moisture and its
+temperature, a discharge counts what it took. Every link moves dry mass by the rules above and
+the water and heat in proportion; capacities, slots and rates are in dry mass, and a bin's room
+is its capacity less its dry mass and water (its level is on the total). Only a dryer changes
+them (:class:`DryerRing`; its zone is in ``core/flownet.py``). A network that is not wet moves
+dry mass exactly as before and holds no water: every scene with neither runs as before.
+
 Mass balances every tick, to float rounding: the bins' mass plus the carriers' loads changes by
 what the supplies gave less what the discharges took.
 
@@ -80,12 +90,18 @@ class Bin(Node):
     mass: float = 0.0
     #: A bridge over the outlet (the ``bridge`` fault): it gives nothing while set.
     bridged: bool = False
+    #: Water (kg) and enthalpy (J above 0 °C) with its dry mass (PLAN 5.8c; a wet network).
+    water: float = 0.0
+    heat: float = 0.0
+    #: Arrivals this tick: dry mass and water (for ``moisture_within``).
+    arrived: float = 0.0
+    arrived_water: float = 0.0
 
     def available(self, dt: float) -> float:
         return 0.0 if self.bridged else self.mass
 
     def room(self, dt: float) -> float:
-        return max(0.0, self.capacity - self.mass)
+        return max(0.0, self.capacity - self.mass - self.water)
 
     def take(self, mass: float) -> None:
         self.mass -= mass
@@ -102,6 +118,11 @@ class Supply(Node):
     enabled: bool = True
     given: float = 0.0  # this tick, kg
     total: float = 0.0  # in the run, kg
+    #: Water per kg of dry solid it gives, and enthalpy per kg of dry solid (J/kg; PLAN 5.8c).
+    water_ratio: float = 0.0
+    heat_per_kg: float = 0.0
+    water_total: float = 0.0
+    heat_total: float = 0.0
 
     def available(self, dt: float) -> float:
         if not self.enabled:
@@ -120,6 +141,9 @@ class Discharge(Node):
     demand: float | None = None
     taken: float = 0.0  # this tick, kg
     total: float = 0.0  # in the run, kg
+    water_taken: float = 0.0  # this tick, kg (PLAN 5.8c)
+    water_total: float = 0.0  # in the run, kg
+    heat_total: float = 0.0  # in the run, J
 
     def room(self, dt: float) -> float:
         return math.inf if self.demand is None else max(0.0, self.demand * dt - self.taken)
@@ -165,6 +189,10 @@ class Carrier(Link):
     phase: float = 0.0
     slot_max: float = 0.0
     carries = True
+    #: In a wet network (PLAN 5.8c): each slot's water (kg) and enthalpy (J), beside ``slots``.
+    wet: bool = False
+    water: list[float] = field(default_factory=list)
+    heat: list[float] = field(default_factory=list)
 
     @property
     def load(self) -> float:
@@ -175,6 +203,17 @@ class Carrier(Link):
         if not self.slots:
             self.slots = [0.0] * max(1, round(self.travel_s / dt))
             self.slot_max = self.capacity * dt
+            if self.wet:
+                self.water = [0.0] * len(self.slots)
+                self.heat = [0.0] * len(self.slots)
+
+    def moisture(self) -> float | None:
+        """Moisture of the product at its outlet, % wet basis: the outlet slot's, or the next
+        one in that has product; None when it carries none (PLAN 5.8c)."""
+        for d, w in zip(reversed(self.slots), reversed(self.water), strict=False):
+            if d > 0.0:
+                return 100.0 * w / (d + w)
+        return None
 
     def inlet_room(self) -> float:
         return 0.0 if self.blocked else max(0.0, self.slot_max - self.slots[0])
@@ -189,17 +228,35 @@ class Carrier(Link):
         return [min(1.0, s / self.slot_max) for s in self.slots]
 
 
+@dataclass
+class DryerRing(Carrier):
+    """A dryer's product side (PLAN 5.8c, ADR-0007 decision 10): a carrier whose slots the zone
+    in ``core/flownet.py`` (:class:`~openfactory.core.flownet.DryerAir`) dries and heats. The
+    ``wet_feed`` fault multiplies the water of what enters it by ``wet_factor``; that water, at
+    the entering product's temperature, is counted in ``injected_water`` and ``injected_heat``."""
+
+    wet_factor: float = 1.0
+    solid_cp: float = 1500.0
+    injected_water: float = 0.0
+    injected_heat: float = 0.0
+
+
 class Network:
     """The solids network of a scene: its nodes, and its links in the order they step."""
 
-    def __init__(self, nodes: list[Node], links: list[Link]) -> None:
+    def __init__(self, nodes: list[Node], links: list[Link], wet: bool = False) -> None:
         self.nodes = {n.id: n for n in nodes}
         self.links = {lk.id: lk for lk in links}
         self.order = _downstream_first(links, self.nodes)
         self.ticks = 0
+        #: Water and heat are carried (PLAN 5.8c); off, the network moves dry mass as before.
+        self.wet = wet
+        for lk in links:
+            if isinstance(lk, Carrier):
+                lk.wet = wet
 
     @classmethod
-    def build(cls, nodes: Iterable[Node], links: Iterable[Link]) -> Network:
+    def build(cls, nodes: Iterable[Node], links: Iterable[Link], wet: bool = False) -> Network:
         """A network, or ValueError for an end that names nothing it can join: a link's ``from``
         is a bin or a supply, or (for a carrier only) another link; its ``to`` is a bin, a
         discharge or a carrier."""
@@ -225,7 +282,7 @@ class Network:
                                  "an elevator, a bulk belt) is fed by a link")  # fmt: skip
             if dst is lk:
                 raise ValueError(f"{lk.id}: feeds itself")
-        return cls(nodes, links)
+        return cls(nodes, links, wet)
 
     # -- one tick ----------------------------------------------------------------------------
 
@@ -252,6 +309,9 @@ class Network:
                 node.given = 0.0
             elif isinstance(node, Discharge):
                 node.taken = 0.0
+                node.water_taken = 0.0
+            elif self.wet:
+                node.arrived = node.arrived_water = 0.0  # type: ignore[attr-defined]
         for lk in self.links.values():
             lk.moved, lk.blocked = 0.0, False
             if isinstance(lk, Carrier):
@@ -269,11 +329,17 @@ class Network:
         if want <= 0.0:
             return
         room = 0.0 if lk.plugged else self._room(lk.to, dt)
+        if self.wet and room > 0.0 and isinstance(self.nodes.get(lk.to), Bin):
+            room /= 1.0 + _ratio(src)  # a bin's room is in total mass; this moves dry
         mass = min(want, room)
         lk.blocked = mass < want - MASS_TOL
         if mass > 0.0:
+            if self.wet:
+                water, heat = _draw(src, mass)
             src.take(mass)
             self._put(lk.to, mass)
+            if self.wet:
+                self._deposit(lk.to, mass, water, heat)
             lk.moved += mass
             lk.total += mass
 
@@ -283,10 +349,16 @@ class Network:
             head = lk.slots[-1]
             if head > 0.0:
                 room = 0.0 if lk.plugged else self._room(lk.to, dt)
+                if self.wet and room > 0.0 and isinstance(self.nodes.get(lk.to), Bin):
+                    room /= 1.0 + lk.water[-1] / head
                 mass = min(head, room)
                 if mass > 0.0:
+                    if self.wet:
+                        water, heat = _slot_share(lk, mass, head)
                     self._put(lk.to, mass)
                     lk.slots[-1] = head - mass if mass < head else 0.0
+                    if self.wet:
+                        self._deposit(lk.to, mass, water, heat)
                     lk.moved += mass
                     lk.total += mass
                 if mass < head - MASS_TOL:  # blocked: it holds what it has, takes nothing in
@@ -294,6 +366,9 @@ class Network:
                     lk.phase = 1.0 - 2 * PHASE_TOL  # one advance owed: tried again next tick
                     return
             lk.slots.insert(0, lk.slots.pop())  # the empty outlet slot comes round to the inlet
+            if self.wet:
+                lk.water.insert(0, lk.water.pop())
+                lk.heat.insert(0, lk.heat.pop())
             lk.phase -= 1.0
         if lk.phase < 0.0:
             lk.phase = 0.0
@@ -302,8 +377,36 @@ class Network:
             return
         want = min(lk.capacity * _fraction(lk.speed) * dt, src.available(dt), lk.inlet_room())
         if want > 0.0:
+            if self.wet:
+                water, heat = _draw(src, want)
             src.take(want)
             lk.slots[0] += want
+            if self.wet:
+                self._deposit(lk.id, want, water, heat)
+
+    def _deposit(self, end: str, mass: float, water: float, heat: float) -> None:
+        """Water and heat arriving with ``mass`` kg of dry solid at ``end`` (a wet network)."""
+        node = self.nodes.get(end)
+        if isinstance(node, Bin):
+            node.water += water
+            node.heat += heat
+            node.arrived += mass
+            node.arrived_water += water
+        elif isinstance(node, Discharge):
+            node.water_total += water
+            node.heat_total += heat
+            node.water_taken += water
+        elif node is None:
+            lk = self.links[end]
+            if isinstance(lk, DryerRing) and lk.wet_factor != 1.0 and water > 0.0:
+                extra = water * (lk.wet_factor - 1.0)  # the wet_feed fault, at its temperature
+                temp = heat / (mass * lk.solid_cp + water * C_WATER)
+                lk.injected_water += extra
+                lk.injected_heat += extra * C_WATER * temp
+                water += extra
+                heat += extra * C_WATER * temp
+            lk.water[0] += water  # type: ignore[attr-defined]
+            lk.heat[0] += heat  # type: ignore[attr-defined]
 
     # -- what a test or a check reads --------------------------------------------------------
 
@@ -316,8 +419,77 @@ class Network:
     def supplied(self) -> float:
         return math.fsum(n.total for n in self.nodes.values() if isinstance(n, Supply))
 
+    def water_held(self) -> float:
+        """Every bin's and carrier slot's water, kg (PLAN 5.8c)."""
+        bins = [n.water for n in self.nodes.values() if isinstance(n, Bin)]
+        return math.fsum(bins + [w for lk in self._carriers() for w in lk.water])
+
+    def heat_held(self) -> float:
+        """Every bin's and carrier slot's enthalpy, J above 0 °C (PLAN 5.8c)."""
+        bins = [n.heat for n in self.nodes.values() if isinstance(n, Bin)]
+        return math.fsum(bins + [h for lk in self._carriers() for h in lk.heat])
+
+    def water_supplied(self) -> float:
+        return math.fsum(n.water_total for n in self.nodes.values() if isinstance(n, Supply))
+
+    def heat_supplied(self) -> float:
+        return math.fsum(n.heat_total for n in self.nodes.values() if isinstance(n, Supply))
+
+    def water_discharged(self) -> float:
+        return math.fsum(n.water_total for n in self.nodes.values() if isinstance(n, Discharge))
+
+    def heat_discharged(self) -> float:
+        return math.fsum(n.heat_total for n in self.nodes.values() if isinstance(n, Discharge))
+
+    def _carriers(self) -> list[Carrier]:
+        return [lk for lk in self.links.values() if isinstance(lk, Carrier)]
+
     def discharged(self) -> float:
         return math.fsum(n.total for n in self.nodes.values() if isinstance(n, Discharge))
+
+
+#: Water's specific heat in a product, J/(kg·K): the liquid network's (core/flownet.py).
+C_WATER = 4184.1
+
+
+def _ratio(src: Node) -> float:
+    """Water per kg of dry solid of what ``src`` gives."""
+    if isinstance(src, Supply):
+        return src.water_ratio
+    if isinstance(src, Bin) and src.mass > 0.0:
+        return src.water / src.mass
+    return 0.0
+
+
+def _draw(src: Node, mass: float) -> tuple[float, float]:
+    """Water and heat leaving ``src`` with ``mass`` kg of dry solid (before its ``take``)."""
+    if isinstance(src, Supply):
+        water, heat = mass * src.water_ratio, mass * src.heat_per_kg
+        src.water_total += water
+        src.heat_total += heat
+        return water, heat
+    assert isinstance(src, Bin)
+    if mass >= src.mass:
+        water, heat = src.water, src.heat
+    else:
+        share = mass / src.mass
+        water, heat = src.water * share, src.heat * share
+    src.water -= water
+    src.heat -= heat
+    return water, heat
+
+
+def _slot_share(lk: Carrier, mass: float, head: float) -> tuple[float, float]:
+    """Water and heat leaving a carrier's outlet slot with ``mass`` of its ``head`` kg."""
+    if mass >= head:
+        water, heat = lk.water[-1], lk.heat[-1]
+        lk.water[-1] = lk.heat[-1] = 0.0
+        return water, heat
+    share = mass / head
+    water, heat = lk.water[-1] * share, lk.heat[-1] * share
+    lk.water[-1] -= water
+    lk.heat[-1] -= heat
+    return water, heat
 
 
 def _fraction(speed: float) -> float:

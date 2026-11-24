@@ -242,13 +242,17 @@ def build(
     airnet = build_airnet(components, scene.scene.ambient_c)
     if flownet is not None and airnet is not None:
         flownet.partners.append(airnet)  # one energy solve across both (ADR-0007 decision 1)
-    if flownet is not None or airnet is not None:
+    if (
+        flownet is not None
+        or airnet is not None
+        or any(c.type == "transmitter" for c in components)
+    ):
         by_id_ = {c.id: c for c in components}
         for comp in components:
             built = getattr(comp, "flow_built", None)
             if built is not None:
                 built(by_id_)  # a pipe or duct sizes itself from where its ends are
-    solidsnet = build_solidsnet(components)
+    solidsnet = build_solidsnet(components, scene.scene.ambient_c)
     by_id = {c.id: c for c in components}
     for comp in components:
         bind = getattr(comp, "bind", None)
@@ -302,20 +306,30 @@ def build_airnet(components: list[Component], ambient: float = 20.0) -> AirNetwo
     return AirNetwork.build(nodes, links, ambient=ambient)  # type: ignore[return-value]
 
 
-def build_solidsnet(components: list[Component]) -> SolidsNetwork | None:
+def build_solidsnet(components: list[Component], ambient: float = 20.0) -> SolidsNetwork | None:
     """The solids network of the bulk components (``solids_nodes()`` and ``solids_links()``,
     PLAN 5.7a), in scene order; None when there are none, so a scene with no bulk type steps
-    exactly as before."""
+    exactly as before. It is wet (PLAN 5.8c: it carries water and heat) when a material it
+    holds has moisture or it has a dryer; a bin's or supply's heat starts at ``ambient`` (the
+    scene's ``ambient_c``) or its own temperature."""
     nodes = [n for c in components for n in getattr(c, "solids_nodes", list)()]
     links = [lk for c in components for lk in getattr(c, "solids_links", list)()]
     if not nodes and not links:
         return None
-    net = SolidsNetwork.build(nodes, links)
+    wet = any(
+        c.type == "dryer"
+        or (getattr(c.config, "_material", None) is not None and c.config._material.moisture > 0)
+        for c in components
+    )
+    net = SolidsNetwork.build(nodes, links, wet=wet)
     by_id = {c.id: c for c in components}
     for comp in components:
         built = getattr(comp, "solids_built", None)
         if built is not None:
             built(by_id)  # a link's chutes from where its ends are
+        warm = getattr(comp, "solids_heat", None)
+        if warm is not None:
+            warm(ambient)  # water and heat at the start (PLAN 5.8c)
     return net
 
 

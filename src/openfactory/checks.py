@@ -39,6 +39,11 @@ Process checks (PLAN 3.3, ADR-0005 decision 10), from the run's
   band, in the transmitter's units, and the run reached T. It grades a process value where it is
   measured: an exchanger's outlet, a duct's air.
 
+- ``moisture_within: {BIN_OR_DISCHARGE: {band: [lo, hi], after_s: T, window_s: W}}`` (PLAN 5.8c,
+  ADR-0007 decision 14): from T to the end, in each whole window of W seconds (default 10), the
+  mass-weighted moisture (% wet basis) of the product arriving is within the band. A window with
+  no product arriving fails (a stopped line is not a dry product), and so does a run that ends
+  before T and one window.
 - ``never_saturated: true`` (PLAN 5.8b, ADR-0007 decisions 4 and 14): no air stream (any link
   of the air network, at what it delivers) was ever above 100 %RH. Air keeps its water, with no
   condensation, so a stream cooled below its dew point stays above saturation and fails this.
@@ -268,6 +273,27 @@ def _process(checks: Checks, loaded: Any) -> list[CheckResult]:
             continue
         detail = (f"{len(made)} batch{'es' if len(made) != 1 else ''}, {min(made):.2f} to "
                   f"{max(made):.2f} kg")  # fmt: skip
+        out.append(CheckResult(name, not bad, detail, bool(bad)))
+
+    for cid, mspec in checks.moisture_within.items():  # PLAN 5.8c
+        lo, hi = mspec.band
+        name = f"moisture_within {cid}: {lo:g} to {hi:g} % after {mspec.after_s:g} s"
+        whole = int((watch.reached - mspec.after_s + 1e-9) // mspec.window_s)
+        windows = watch.arrivals[cid][: max(whole, 0)]
+        if whole < 1:
+            out.append(CheckResult(name, False, f"the run ended before {mspec.after_s:g} s and "
+                                   f"one {mspec.window_s:g} s window"))  # fmt: skip
+            continue
+        empty = [i for i, (d, _) in enumerate(windows) if d <= 0.0]
+        if empty:
+            at = mspec.after_s + empty[0] * mspec.window_s
+            out.append(CheckResult(name, False, f"no product arrived in the window from {at:g} s",
+                                   True))  # fmt: skip
+            continue
+        values = [100.0 * w / (d + w) for d, w in windows]
+        bad = [v for v in values if not lo - 1e-9 <= v <= hi + 1e-9]
+        detail = (f"{len(values)} window{'s' if len(values) != 1 else ''} of "
+                  f"{mspec.window_s:g} s, {min(values):.2f} to {max(values):.2f} %")  # fmt: skip
         out.append(CheckResult(name, not bad, detail, bool(bad)))
 
     # PLAN 5.14g: a failed process check's subject is the tank, pump or valve it names

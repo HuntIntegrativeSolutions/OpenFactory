@@ -184,6 +184,7 @@ from and drops into in its own `params`, `from` and `to`, by tag. See "Bulk item
 | `air_junction` | a plenum or a tee where ducts meet | | | `node` |
 | `fan` | a fan or blower | | `run` DO, `speed` AO, `running` DI, `flow_sw` DI | `inlet`, `outlet` |
 | `damper` | a control or shut-off damper | | `position` AO, `position_fb` AI, `opened` DI, `closed` DI | `inlet`, `outlet` |
+| `burner` | a heat source in an air stream (a duct burner, an air heater), for a temperature loop only | | `run` DO, `firing_rate` AO, `flame` DI | `inlet`, `outlet` |
 | `transmitter` | a transmitter: level, flow, pressure, temperature | `measures`, `range` | `pv` AI | |
 | `vfd_motor` | a variable-speed drive on a pump or belt | `drives` | `run` DO, `speed` AO, `reset` DO, `running` DI, `speed_fb` AI, `fault` DI | |
 | `pushbutton` | a push button | | `pressed` DI | |
@@ -199,6 +200,7 @@ from and drops into in its own `params`, `from` and `to`, by tag. See "Bulk item
 | `screw_conveyor` | a screw conveyor or screw feeder | | `run` DO, `speed` AO, `running` DI, `motion` DI, `plugged` DI | its own from, to |
 | `bucket_elevator` | a bucket elevator | | `run` DO, `running` DI, `motion` DI, `plugged` DI | its own from, to |
 | `bulk_belt` | a belt conveyor carrying bulk, with its belt scale | | `run` DO, `speed` AO, `running` DI, `motion` DI, `rate` AI | its own from, to |
+| `dryer` | a continuous dryer (a rotary drum, a belt dryer): product through it, hot air across it | `air_from`, `air_to` (its air side's ends come from its connection rows) | `run` DO, `speed` AO, `running` DI, `motion` DI, `plugged` DI, `temp` AI, `moisture` AI | its own from, to for the product; `air`, one line into it and one out |
 | `unknown` | anything else: a stand-in carrying its I/O | | any names you choose | |
 
 **A needed parameter the drawings do not print.** Never make one up silently and never scale
@@ -286,7 +288,8 @@ that each take from one item and drop into the next, and an end (a `bin`, or a
 `bucket_elevator`, `bulk_belt`) names both in its `params`: `from:` the item above it and `to:`
 the item it drops into, by tag (`{from: SI-1, to: SC-1}`). Never write a connection row for a
 bulk item; `check` refuses one. A link may drop into a carrier (an airlock into a screw), and a
-carrier's `from` may then be that feeder.
+carrier's `from` may then be that feeder. A `dryer` is a bulk link for its product too, and an
+air link for its air: see "Burners and dryers" below.
 
 **Material.** List each material once, at the top level, in `materials:`, with its bulk density
 in kg/m³ and where you read it (`- {name: flour, bulk_density: 600, ref: [{sheet: DS-1}]}`). The
@@ -335,6 +338,35 @@ symbol a `rotary_airlock`; `SG`, `KG` or a slide-gate symbol a `slide_gate`; `SC
 a `bulk_belt` (a `belt_conveyor` carries parts). A truck bay or a line arriving from another
 drawing is a `bulk_supply`; the inlet of a mixer, mill or bagger off the drawing a
 `bulk_discharge`.
+
+### Burners and dryers
+
+This scene models no burner management and no combustion safety. That sentence goes into every
+scene made from a takeoff with a burner: a `burner` is a heat source for a temperature loop and
+nothing else (PLAN 5.8c, ADR-0007 decision 9). Read only its heat and its air off the drawings; leave the
+fuel train, the burner management system, its flame scanner, purge and interlocks out of the
+takeoff altogether, and tell the person so. Scaffold writes the sentence into the scene.
+
+- A **burner** is an air link, joined by connection rows (`{from: SF-1.outlet, to: BU-1.inlet}`).
+  `max_kw` is its net heat to the air at full fire (a data sheet's firing rate in kW, or in
+  BTU/h × 0.000293; take the net heat, less the stack loss, when the sheet gives both);
+  `min_fire_pct` its turndown (a 10:1 burner is 10 %); `min_air_kg_s` the least air it needs, in
+  kg/s of dry air (m³/h of standard air × 1.2 / 3600). `check` and lint warn when full fire on
+  that air would raise it more than 500 K: read the numbers again.
+- A **dryer** is a bulk link for its product (`params: {from: RV-1, to: GO-1}`) and an air link
+  for its air: its air side is a line end of its own, `DR-1.air`, with one connection row into it
+  and one out (`{from: BU-1.outlet, to: DR-1.air}`, `{from: DR-1.air, to: ST-1}`), joined
+  directly as an exchanger's side is. From its data sheet: `capacity_kg_s` (its dry-product rating;
+  t/h ÷ 3.6), `travel_s` (its residence time), `design_air_m3h` and `design_drop_pa` (its air at
+  standard air and the drop across it), `design_air_c` (the exhaust or zone temperature its
+  rating is at). `zone_heat_capacity_kj_per_k` and `ua_w_per_k` are seldom printed: leave the
+  defaults and ask.
+- **Moisture.** A material that carries water gives it in `materials:`: `moisture` (% wet basis,
+  as the product arrives), `specific_heat` (kJ/(kg·K) of the dry solid), `equilibrium_moisture`
+  and `drying_constant_per_s` (from a drying curve: the constant `k` of `X − X_e` falling as
+  `exp(−k·t)` at the dryer's design temperature). A grain's moisture is on its intake data or the
+  dryer's rating ("in 22 %, out 15 %"); the drying constant is on no drawing: ask, or work it out
+  from the rating's in and out moisture and the residence time and say how.
 
 ## 4. Reading a P&ID
 

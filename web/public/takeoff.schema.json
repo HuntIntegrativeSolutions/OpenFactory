@@ -633,6 +633,64 @@
           "title": "Bulk Density",
           "type": "number"
         },
+        "moisture": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Water it carries, % wet basis (PLAN 5.8c).",
+          "title": "Moisture"
+        },
+        "specific_heat": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Specific heat of the dry solid, kJ/(kg·K) (PLAN 5.8c).",
+          "title": "Specific Heat"
+        },
+        "equilibrium_moisture": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The moisture a dryer takes it toward, % wet basis.",
+          "title": "Equilibrium Moisture"
+        },
+        "drying_constant_per_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "First-order drying constant at a dryer's design_air_c, 1/s.",
+          "title": "Drying Constant Per S"
+        },
         "description": {
           "anyOf": [
             {

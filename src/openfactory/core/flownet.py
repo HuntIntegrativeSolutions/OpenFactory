@@ -67,6 +67,27 @@ stores energy: the enthalpy each tank, supply and drain gains or gives is counte
 (``heat_added``, ``heat_delivered``, ``heat_received``, ``overflow_heat``, J above 0 °C), and the
 tanks' enthalpy changes by exactly what those counters say, every tick, to rounding.
 
+**Burners and dryers** (PLAN 5.8c, ADR-0007 decisions 9 and 10). A :class:`Burner` is an air
+link that adds ``heat_w`` to the air through it while that air is at least ``min_air`` kg/s: its
+outlet is ``T_in + Q / (ṁ·(cp_a + w·cp_v))``, a constant term in the solve; below its minimum air,
+or with no flow, it adds nothing (the no-flow rule). It models no fuel and no combustion. A
+:class:`DryerAir` is a dryer's air side with its zone: one unknown, always solved, for the zone
+and the product on the dryer's ring (:mod:`openfactory.core.solidsnet`'s :class:`DryerRing`)
+together, by a backward Euler step. With ``C`` the zone's heat capacity, ``A = C + Σ(D·c_s +
+W·c_w)`` over the ring's slots, ``H0 = C·T_old + Σ H`` their enthalpy,
+``G = t·ṁ·(cp_a + w_in·cp_v)``
+the air's, ``U = t·UA`` the loss's and ``e`` the water evaporated in the step, energy balances
+exactly when ``T·(A + G + U) + e·(h_fg + (cp_v − c_w)·T) = H0 + G·T_in + U·T_amb``. The drying is
+Lewis's first-order rate toward the equilibrium, ``k = k_d·(T − T_amb)/(T_d − T_amb)``, so ``e =
+β·(T − T_amb)`` with ``β = t·k_d/(T_d − T_amb)·Σ max(W − X_e·D, 0)``: the balance is a quadratic in
+``T``, solved in closed form (the root that tends to the linear one as the vapour term vanishes).
+Below ambient it is solved again with no drying, and where the rate would take a slot below its
+equilibrium in the step, with all the excess driven off. Every weight is non-negative, so the zone
+never overshoots at any flow or tick. The air leaves at the zone's temperature carrying ``w_in +
+e/(ṁ·t)``; a solve with a dryer runs its humidity and temperatures twice (three in a loop through
+one, up to :data:`DRYER_PASSES`), so what flows downstream carries the water the zone gave. The
+water and enthalpy go to the ring's slots when the air network takes its accounts, once a step.
+
 Properties are water's at 20 °C:
 NIST Chemistry WebBook (SRD 69), density 998.21 kg/m³ and Cp 4.1841 kJ/(kg·K) at 0.101 MPa
 (IAPWS-95), read 2026-11-07.
@@ -521,6 +542,151 @@ class HeatExchanger:
         return min(eps * c_min / c_h, 1.0), min(eps * c_min / c_c, 1.0)
 
 
+@dataclass(eq=False)
+class _Constant:
+    """A constant term of the energy solve (a burner's rise, a dryer's own terms)."""
+
+    temperature: float
+
+
+#: Water's specific heat in a product, J/(kg·K): the liquid network's (constant, ADR-0005).
+C_WATER = SPECIFIC_HEAT
+#: Passes of the humidity and temperature solve when a dryer is in it (a loop through one needs
+#: them to settle; with none it settles in two).
+DRYER_PASSES = 40
+
+
+@dataclass(eq=False)
+class Burner(Resistance):
+    """A burner in the air network (PLAN 5.8c): a resistance ``r_geom`` from its design point that
+    adds ``heat_w`` to the air through it while that is at least ``min_air`` kg/s of dry air."""
+
+    r_geom: float = 0.0
+    fluid = "air"
+    temperature: float = 20.0
+    humidity: float = 0.0
+    volume: float = 1 / RHO_STD
+    heat_w: float = 0.0
+    min_air: float = 0.1
+    #: Heat it gave the air in total (J), and whether it gave any in the last solve.
+    heat_added: float = 0.0
+    firing: bool = False
+
+    def set_air(self, v: float, w: float) -> None:
+        self.volume = v
+        self.r = self.r_geom * (1 + w) * v
+
+    def heats(self) -> bool:
+        return self.heat_w > 0.0 and self.flow >= self.min_air
+
+
+@dataclass(eq=False)
+class DryerAir(Resistance):
+    """A dryer's air side and zone (PLAN 5.8c, ADR-0007 decision 10; module docstring, "Burners
+    and dryers"). ``temperature`` is the zone's (and its air's out); ``ring`` the dryer's product
+    ring in the solids network, set by the component."""
+
+    r_geom: float = 0.0
+    fluid = "air"
+    temperature: float = 20.0
+    humidity: float = 0.0
+    volume: float = 1 / RHO_STD
+    #: Zone heat capacity (J/K), loss (W/K), design temperature (°C), drying constant (1/s),
+    #: equilibrium water per kg dry solid, dry solid's specific heat (J/(kg·K)).
+    capacity: float = 50e3
+    zone_ua: float = 0.0
+    #: The zone's temperature at the start of the solve's step.
+    zone_old: float = 20.0
+    design_c: float = 120.0
+    drying: float = 0.0
+    equilibrium: float = 0.0
+    solid_cp: float = 1500.0
+    ambient: float = 20.0
+    ring: Any = None
+    #: Humidity it gives the air, kg water per kg dry air (its inlet's plus what it drove off).
+    w_out: float = 0.0
+    #: The last solve's evaporation (kg) and the step it was for (s), until it is applied.
+    pending: float = 0.0
+    span: float = 0.0
+    _a: float = 0.0
+    _h0: float = 0.0
+    _x: float = 0.0
+    evaporated: float = 0.0
+    evaporated_last: float = 0.0
+    heat_lost: float = 0.0
+
+    def set_air(self, v: float, w: float) -> None:
+        self.volume = v
+        self.r = self.r_geom * (1 + w) * v
+
+    def _excess(self) -> float:
+        ring = self.ring
+        if ring is None or not ring.water:
+            return 0.0
+        xe = self.equilibrium
+        return sum(max(w - xe * d, 0.0) for w, d in zip(ring.water, ring.slots, strict=True))
+
+    def prepare_zone(self) -> None:
+        """Take the ring's sums once for a solve (the ring does not change during it):
+        ``(A, H0)``, the zone and the ring's heat capacity (J/K) and enthalpy (J), and the water
+        above equilibrium (kg)."""
+        ring = self.ring
+        if ring is None or not ring.water:
+            self._a, self._h0, self._x = self.capacity, self.capacity * self.zone_old, 0.0
+            return
+        dry, water, heat = sum(ring.slots), sum(ring.water), sum(ring.heat)
+        self._a = self.capacity + dry * self.solid_cp + water * C_WATER
+        self._h0 = self.capacity * self.zone_old + heat
+        self._x = self._excess()
+
+    def solve_zone(self, t_in: float, t: float) -> float:
+        """The zone's temperature at the end of a step of ``t`` s with air in at ``t_in``; sets
+        :attr:`pending` (the water it drives off) and :attr:`w_out` (module docstring)."""
+        m = abs(self.flow)
+        amb = self.ambient
+        a, h0 = self._a, self._h0
+        g = t * m * air_cp(self.humidity) if m > 0.0 else 0.0
+        u = t * self.zone_ua
+        rhs = h0 + g * t_in + u * amb
+        base = a + g + u
+        excess = self._x if m > 0.0 and self.drying > 0.0 and self.design_c > amb else 0.0
+        e = 0.0
+        temp = rhs / base
+        if excess > 0.0 and temp > amb:
+            beta = t * self.drying / (self.design_c - amb) * excess
+            d = CP_VAPOUR - C_WATER
+            a2, a1 = beta * d, base + beta * (H_FG - d * amb)
+            a0 = -(rhs + beta * H_FG * amb)
+            temp = -2 * a0 / (a1 + math.sqrt(a1 * a1 - 4 * a2 * a0))
+            e = beta * (temp - amb)
+            if temp <= amb:
+                e, temp = 0.0, rhs / base
+            elif e > excess:  # the rate would pass the equilibrium in this step: all of it
+                e = excess
+                temp = (rhs - e * H_FG) / (base + e * d)
+        self.pending, self.span = e, t
+        self.w_out = self.humidity + (e / (m * t) if m > 0.0 else 0.0)
+        return temp
+
+    def apply(self) -> None:
+        """Move the solve's evaporation off the ring and bring the ring to the zone's
+        temperature; count the zone's loss (call once a step, after the solve)."""
+        t, e, temp = self.span, self.pending, self.temperature
+        ring = self.ring
+        if ring is not None and ring.water:
+            excess = self._x
+            xe = self.equilibrium
+            share = e / excess if excess > 0.0 else 0.0
+            for i, (d, w) in enumerate(zip(ring.slots, ring.water, strict=True)):
+                left = w - share * max(w - xe * d, 0.0) if share < 1.0 else min(w, xe * d)
+                ring.water[i] = left
+                ring.heat[i] = (d * self.solid_cp + left * C_WATER) * temp
+        self.heat_lost += t * self.zone_ua * (temp - self.ambient)
+        self.evaporated += e
+        self.evaporated_last = e
+        self.pending = 0.0
+
+
 def flow_m3h(lk: Link) -> float:
     """A link's flow on a port, m³/h: liquid's volume flow, or air's at actual conditions (its
     dry-air mass flow times the specific volume at its inlet), positive from ``from`` to ``to``."""
@@ -757,8 +923,10 @@ class Network:
         for j in net.junctions:
             j.temperature = ambient
         for lk in links:
-            if isinstance(lk, HeatExchangerSide | AirResistance | Fan):
+            if isinstance(lk, HeatExchangerSide | AirResistance | Fan | Burner | DryerAir):
                 lk.temperature = ambient
+            if isinstance(lk, DryerAir):
+                lk.ambient = lk.zone_old = ambient
         attached = {id(e[0]) for lk in links for e in (lk.start, lk.end)}  # type: ignore[index]
         for node in net.junctions:
             if id(node) not in attached:
@@ -1010,6 +1178,8 @@ class Network:
         """Move every tank and fixed node ``t`` seconds along the current flows."""
         if t <= 0:
             return
+        for partner in self.partners:  # the air network's dryers step with the sub-step
+            partner.span = t  # type: ignore[attr-defined]
         delivered = self.solve_temperatures()
         mixed = self._mix()
 
@@ -1123,8 +1293,32 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
     capacity rates ``ṁ·(cp_a + w·cp_v)`` weigh its mixing; liquid weighs by volume flow.
     Returns the temperature each flowing link delivers at its outlet, by ``id(link)``."""
     airs = [net for net in nets if isinstance(net, AirNetwork)]
-    for net in airs:
-        net.mix_humidity()
+    dryers = [lk for net in airs for lk in net.links if isinstance(lk, DryerAir)]
+    if not dryers:
+        for net in airs:
+            net.mix_humidity()
+        return _solve_pass(nets, airs, [])
+    for net in airs:  # PLAN 5.8c: each dryer's step and the zone it starts from
+        for lk in net.links:
+            if isinstance(lk, DryerAir):
+                lk.span = net.span
+                lk.zone_old = lk.temperature
+                lk.prepare_zone()
+    before = [lk.w_out for lk in dryers]
+    for _ in range(DRYER_PASSES):
+        offsets = {id(lk): lk.w_out - lk.humidity for lk in dryers}
+        for net in airs:
+            net.mix_humidity(offsets)
+        delivered = _solve_pass(nets, airs, dryers)
+        after = [lk.w_out for lk in dryers]
+        if after == before:
+            return delivered
+        before = after
+    raise FlowNetError("air network: a dryer's humidity did not settle")
+
+
+def _solve_pass(nets: Sequence[Network], airs: list[Any], dryers: list[Any]) -> dict[int, float]:
+    """One solve of the temperatures for the humidities as mixed (see :func:`solve_energy`)."""
     if len(nets) == 1:  # the usual case: one network, its own lists
         junctions, links, exchangers = nets[0].junctions, nets[0].links, nets[0].exchangers
     else:
@@ -1137,6 +1331,16 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
                     exchangers.append(ex)
     lossy = [lk for net in airs for lk in net.links if _lossy(lk)]  # only air links lose heat
     ambient = {id(lk): _Ambient(net.ambient) for net in airs for lk in net.links if _lossy(lk)}
+    rises: dict[int, float] = {}  # PLAN 5.8c: a firing burner delivers its own outlet
+    for net in airs:
+        for lk in net.links:
+            if isinstance(lk, Burner):
+                lk.firing = lk.heats()
+                if lk.firing:
+                    rises[id(lk)] = lk.heat_w / (lk.flow * air_cp(lk.humidity))
+                    ambient[id(lk)] = None  # type: ignore[assignment]
+    for lk in dryers:  # and a dryer its zone's
+        ambient[id(lk)] = None  # type: ignore[assignment]
     feeds: dict[int, list[Link]] = {id(j): [] for j in junctions}
     for lk in links:
         if lk.flow == 0.0:
@@ -1156,7 +1360,8 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
 
     def weight(lk: Link) -> float:
         if airs and getattr(lk, "fluid", "liquid") == "air":
-            return abs(lk.flow) * air_cp(lk.humidity)  # type: ignore[attr-defined]
+            w = lk.w_out if isinstance(lk, DryerAir) else lk.humidity  # type: ignore[attr-defined]
+            return abs(lk.flow) * air_cp(w)
         return abs(lk.flow)
 
     # each unknown is the weighted sum of its terms over its divisor
@@ -1180,6 +1385,13 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
             x = 1.0 - math.exp(-lk.ua / capacity_rate(lk))  # type: ignore[attr-defined]
             unknowns[id(lk)] = lk
             terms[id(lk)] = [(1.0 - x, inlet(lk)), (x, ambient[id(lk)])]
+    for key, rise in rises.items():
+        burner = next(lk for net in airs for lk in net.links if id(lk) == key)
+        unknowns[key] = burner
+        terms[key] = [(1.0, inlet(burner)), (1.0, _Constant(rise))]
+    for lk in dryers:  # always an unknown: the zone holds heat with no air through it
+        unknowns[id(lk)] = lk
+        terms[id(lk)] = [(1.0, inlet(lk))] if lk.flow != 0.0 else []
     solved: dict[int, float] = {}
 
     def value(obj: Any) -> float:
@@ -1192,6 +1404,10 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
         if len(part) == 1 and all(id(o) != part[0] for _, o in terms[part[0]]):
             key = part[0]
             obj = unknowns[key]
+            if isinstance(obj, DryerAir):  # its closed form (module docstring)
+                t_in = value(inlet(obj)) if obj.flow != 0.0 else 0.0
+                solved[key] = obj.solve_zone(t_in, obj.span)
+                continue
             if isinstance(obj, Junction):  # the flow-weighted mean, as the mixing summed it
                 q_sum, heat = 0.0, 0.0
                 for q, o in terms[key]:
@@ -1204,6 +1420,10 @@ def solve_energy(nets: Sequence[Network]) -> dict[int, float]:
                     total += w * value(o)
                 solved[key] = total
             continue
+        if any(isinstance(unknowns[k], DryerAir) for k in part):
+            raise FlowNetError(
+                "air network: a recirculation loop through a dryer is not modelled (PLAN 5.8c)"
+            )
         inside = {k: i for i, k in enumerate(part)}
         fed = any(w != 0.0 and id(o) not in inside for k in part for w, o in terms[k])
         if not fed:  # a loop only itself feeds: it keeps what it had (ADR-0007 decision 1)
@@ -1270,20 +1490,29 @@ class AirNetwork(Network):
             node = (lk.start if lk.flow >= 0 else lk.end)[0]  # type: ignore[index]
             lk.set_air(specific_volume(node.temperature, node.humidity), node.humidity)  # type: ignore[attr-defined, union-attr]
 
-    def mix_humidity(self) -> None:
+    def mix_humidity(self, offsets: dict[int, float] | None = None) -> None:
         """Each junction's humidity ratio, by dry-air mass flow (:func:`mix_scalars`); each
-        flowing link carries its inlet's."""
+        flowing link carries its inlet's, and a dryer (``offsets``, PLAN 5.8c) adds the water
+        it drives off (its :attr:`DryerAir.w_out`)."""
         weights = {id(lk): abs(lk.flow) for lk in self.links if lk.flow != 0.0}
-        out = mix_scalars(self.junctions, self.links, weights, lambda n: {"w": n.humidity})
+        out = mix_scalars(self.junctions, self.links, weights, lambda n: {"w": n.humidity}, offsets)
         for j in self.junctions:
             j.humidity = out[id(j)].get("w", j.humidity)
         for lk in self.links:
             if lk.flow != 0.0:
                 node = (lk.start if lk.flow > 0 else lk.end)[0]  # type: ignore[index]
                 lk.humidity = node.humidity  # type: ignore[attr-defined, union-attr]
+        if offsets:
+            for lk in self.links:
+                if isinstance(lk, DryerAir):
+                    lk.w_out = lk.humidity + offsets[id(lk)]
+
+    #: The step the next energy solve is for, s (a dryer's zone needs it; PLAN 5.8c).
+    span: float = 0.02
 
     def finish(self, dt: float) -> None:
         """The energy solve and the accounts for a tick, when no liquid network leads it."""
+        self.span = dt
         self.account(dt, solve_energy([self]))
 
     def account(self, t: float, delivered: dict[int, float]) -> None:
@@ -1295,6 +1524,16 @@ class AirNetwork(Network):
             m = abs(lk.flow) * t
             w = lk.humidity  # type: ignore[attr-defined]
             a, b = src[0], dst[0]  # type: ignore[index]
+            if isinstance(lk, Burner) and lk.firing:
+                lk.heat_added += lk.heat_w * t
+            if isinstance(lk, DryerAir):  # what leaves carries the water it drove off
+                w_b = lk.w_out
+                if isinstance(b, FixedHead):
+                    b.received += m
+                    b.mass_received += m * (1 + w_b)
+                    b.water_received += m * w_b
+                    b.heat_received += m * air_enthalpy(delivered[id(lk)], w_b)
+                b = None
             if isinstance(a, FixedHead):
                 a.delivered += m
                 a.mass_delivered += m * (1 + w)
@@ -1307,13 +1546,17 @@ class AirNetwork(Network):
                 b.heat_received += m * air_enthalpy(delivered[id(lk)], w)
             if _lossy(lk):
                 lk.heat_lost += m * air_cp(w) * (a.temperature - lk.temperature)  # type: ignore[attr-defined, union-attr]
-            if relative_humidity(delivered[id(lk)], w) > 100.0:
+            w_seen = lk.w_out if isinstance(lk, DryerAir) else w
+            if relative_humidity(delivered[id(lk)], w_seen) > 100.0:
                 saturated = True
                 if self.air.first_saturated is None:
                     self.air.first_saturated = lk.id
         self.saturated = saturated
         if saturated:
             self.air.saturated_ticks += 1
+        for lk in self.links:  # PLAN 5.8c: each dryer's step, once, after its solve
+            if isinstance(lk, DryerAir):
+                lk.apply()
 
 
 def mix_scalars(
@@ -1321,6 +1564,7 @@ def mix_scalars(
     links: Sequence[Link],
     weights: dict[int, float],
     read: Any,
+    offsets: dict[int, float] | None = None,
 ) -> dict[int, dict[str, float]]:
     """Passive scalars (ingredient fractions, a humidity ratio) at every junction for the current
     flows (PLAN 5.8b, ADR-0007 decisions 1 and 4): each junction that flow enters is the
@@ -1359,8 +1603,9 @@ def mix_scalars(
             for lk in feeds[key]:
                 q = weights[id(lk)]
                 q_sum += q
+                add = offsets.get(id(lk), 0.0) if offsets else 0.0  # a dryer's water (5.8c)
                 for name, x in value(inlet(lk)).items():
-                    mixed[name] = mixed.get(name, 0.0) + q * x
+                    mixed[name] = mixed.get(name, 0.0) + q * (x + add if add else x)
             if q_sum > 0:
                 solved[key] = {k: v / q_sum for k, v in mixed.items()}
             else:
@@ -1385,10 +1630,12 @@ def mix_scalars(
                     w = weights[id(lk)]
                     a[i][i] += w
                     src = inlet(lk)
+                    add = offsets.get(id(lk), 0.0) if offsets else 0.0
                     if id(src) in inside:
                         a[i][inside[id(src)]] -= w
+                        b[i] += w * add
                     else:
-                        b[i] += w * value(src).get(name, 0.0)
+                        b[i] += w * (value(src).get(name, 0.0) + add)
             for k, x in zip(part, _solve_dense(a, b), strict=True):
                 result[k][name] = x
         solved.update(result)

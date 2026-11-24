@@ -969,7 +969,7 @@ shipped scenes do: `TK_01_LT_AI` (level), `TK_01_TT_AI`, `PIPE_01_FT_AI`, `J_01_
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `measures` | required | `TANK.level`, `TANK.temperature`, `TANK.fraction.<ingredient>`, `LINK.flow`, `JUNCTION.pressure`, `HX.side.temperature`, or an air point's `temperature`, `pressure`, `flow` or `humidity` |
+| `measures` | required | `TANK.level`, `TANK.temperature`, `TANK.fraction.<ingredient>`, `LINK.flow`, `JUNCTION.pressure`, `HX.side.temperature`, an air point's `temperature`, `pressure`, `flow` or `humidity` (a burner's and a dryer's too; a dryer's temperature is its zone's), or the `moisture` of a bin, a carrier or a dryer's product (PLAN 5.8c) |
 | `range` | required | `[lo, hi]`: the span of `pv` (4 to 20 mA) |
 | `units` | m, °C, %, m³/h, bar (Pa on air), %RH | Engineering units of `pv` |
 | `lag_s` | 0 | First-order filter time constant, s |
@@ -1181,6 +1181,52 @@ of its rate; `drift` and `noisy` act on `position_fb`.
 **Pipe ports** (PLAN 5.8b, `pipe`, the air network's): `inlet` (role in) and `outlet` (role out), both at the origin. A link's `from` and `to`
 join them.
 
+### `burner`
+
+This scene models no burner management and no combustion safety. Neither does this type, and no
+scene with it does (ADR-0007 decision 9): a burner is a heat source for a temperature loop and
+nothing else. It models no fuel, no flame, no combustion, no flue gas, no ignition, no purge, no
+interlock and no safety function of any kind. A scene with a burner carries that sentence in its
+`description` (lint E111), and the viewer shows it in a banner while the scene is open.
+
+Origin: the burner's centre, in its duct (PLAN 5.8c). A link of the air network between `from`
+and `to` that adds heat to the air through it: firing at `f` (0 to 1) it adds `f × max_kw`, so
+its air leaves at `T_in + Q / (ṁ·(cp_a + w·cp_v))`. `run` is the fire command and `firing_rate`
+the rate (unbound: 100 %), held at `min_fire_pct` or above while it fires. `flame` is a training
+signal for the program's logic, not a model of a flame detector: it goes true `light_off_s` after
+`run` while at least `min_air_kg_s` of air flows through it, and false at once when `run` drops,
+the air falls below that, or the `flame_out` fault is set. With `flame` false it adds no heat, and
+in a tick with less than `min_air_kg_s` of air through it, none (the no-flow rule). Its heat is
+not clamped: lint warns **W221** when its full fire on its minimum air would raise that air more
+than 500 K, and **W220** when no fan can move air through it. Its pressure drop is a resistance
+from its design point.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from`, `to` | required | Its ends, as a duct's |
+| `max_kw` | 100 | Net heat to the air at full fire, kW |
+| `min_fire_pct` | 10 | Turndown: the least firing rate while it fires, % |
+| `light_off_s` | 2 | From the fire command (with air) to `flame` and heat, s |
+| `min_air_kg_s` | 0.1 | Below this air flow (dry air) it gives no heat and no flame, kg/s |
+| `design_air_m3h` | 3600 | Air flow its pressure drop is stated at, m³/h, standard air |
+| `design_drop_pa` | 100 | Its pressure drop at `design_air_m3h`, Pa |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `run` | DO | yes | Fire command |
+| `firing_rate` | AO | no | Firing rate, 0 to 100 %, held at `min_fire_pct` or above while firing |
+| `flame` | DI | no | Flame: a training signal, not a flame detector |
+
+Faults: `flame_out`, `drift`.
+The first takes the flame and the heat away until it is cleared; the second walks the firing
+rate away from the command by its rate, % a second. No fault makes it fire uncommanded or with
+no air. A
+transmitter reads its outlet air (`measures: BRN_01.temperature`, `.flow`, `.pressure`,
+`.humidity`).
+
+**Pipe ports** (PLAN 5.8c, `pipe`, the air network's): `inlet` (role in) and `outlet` (role out),
+both at the origin. A link's `from` and `to` join them.
+
 ## Bulk solids
 
 Bulk components (PLAN 5.7a) live in the solids network, not on the conveyors and not in the
@@ -1253,6 +1299,7 @@ gate, an airlock, a screw) takes what it gives. Its state reports what it gave.
 |---|---|---|
 | `material` | none | What it gives: a name in `materials:` (lint E106 when unset, E107 when undeclared) |
 | `capacity_kg_s` | none | Most it gives a second, kg/s; unset, unlimited |
+| `temperature_c` | scene's `ambient_c` | Temperature of what it gives, °C (PLAN 5.8c; it matters only when its material carries moisture or the scene has a dryer) |
 
 | Port | Kind | Required | Meaning |
 |---|---|---|---|
@@ -1439,6 +1486,66 @@ Faults: `trip`, `slipping`, `stuck_on`, `stuck_off`, `drift`. A trip stops the b
 `running` and `motion`; **`slipping`** makes the belt move at `factor` of its speed (default
 0.5) while `running` stays true and the underspeed switch drops; the scale reads what the belt
 truly carries; `drift` walks the scale's reading.
+
+### `dryer`
+
+Origin: the centre of its product inlet end; the drum runs `length` along local +x (PLAN 5.8c,
+ADR-0007 decision 10). A continuous dryer in two networks at once: its **product side** is a
+carrier of the solids network from `from` to `to` (a ring of slots, `capacity_kg_s` and
+`travel_s`, run, blocked and stopped as a screw is), and its **air side** a link of the air network
+from `air_from` to `air_to` (a resistance from `design_air_m3h` and `design_drop_pa`; a link joins
+it by naming it, `to: DRY_01`, and it names the link back in `air_from`). Between them is **one
+well-mixed zone**, of heat capacity `zone_heat_capacity_kj_per_k` with a loss `ua_w_per_k` to the
+scene's ambient. Each tick the zone and the product on the ring come to one temperature by a
+backward Euler step with the air in, the loss and the water driven off, so the zone never
+overshoots at any air flow or tick. Each slot loses water toward its material's
+`equilibrium_moisture` at a first-order rate (Lewis 1921), `k = drying_constant_per_s × (T −
+T_amb) / (design_air_c − T_amb)`: none at or below ambient, never below the equilibrium. The water
+enters the air, which leaves at the zone's temperature; product leaves at it too. `temp` is the
+zone's temperature (the exhaust a program controls on); `moisture` the product's at its outlet, %
+wet basis, holding its last reading while none is there. A dryer's air side is lint **E112** when
+`air_from` or `air_to` names nothing or something outside the air network.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from` | required | Product in: a feeder, a carrier, a bin or a bulk supply |
+| `to` | required | Product out: a bin, a bulk discharge or a carrier |
+| `air_from` | required | Air in: an air link or node that names it back |
+| `air_to` | required | Air out: an air link or node that names it back |
+| `capacity_kg_s` | 1.0 | Rated product flow, kg/s of dry solid |
+| `travel_s` | 60 | Product inlet to outlet at full speed, s |
+| `design_air_c` | 120 | Zone temperature at which the material dries at its constant, °C |
+| `design_air_m3h` | 3000 | Air flow its air side's drop is stated at, m³/h, standard air |
+| `design_drop_pa` | 300 | Air side drop at `design_air_m3h`, Pa |
+| `zone_heat_capacity_kj_per_k` | 50 | Heat capacity of the zone (its air and steel), kJ/K |
+| `ua_w_per_k` | 0 | Zone heat loss to ambient, W/K |
+| `length` | 6.0 | Drum length, m (drawing only) |
+| `diameter` | 1.5 | Drum diameter, m (drawing only) |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `run` | DO | yes | Run command |
+| `speed` | AO | no | Speed command, 0 to 100 % |
+| `running` | DI | no | Running feedback |
+| `motion` | DI | no | Zero-speed switch: on while the drum turns |
+| `plugged` | DI | no | Plug switch at its product outlet |
+| `temp` | AI | no | Zone (exhaust) temperature, 0 to 200 °C |
+| `moisture` | AI | no | Product moisture at its outlet, 0 to 50 % wet basis |
+
+Faults: `trip`, `plugged`, `slipping`, `stuck_on`, `stuck_off`, `drift`, `wet_feed` (the product
+entering carries `factor` × its water, default 1.5; the extra water is counted so the balances
+close). A transmitter reads its zone (`measures: DRY_01.temperature`), its air (`.flow`,
+`.pressure`, `.humidity`, what it gives the air) and its product (`DRY_01.moisture`).
+
+**Moisture and heat in the solids network** (PLAN 5.8c, ADR-0007 decision 11). A material may
+carry `moisture` (% wet basis), `specific_heat`, `equilibrium_moisture` and
+`drying_constant_per_s` ([the scene format](scene-format.md)). When one does, or the scene has a
+dryer, every bin and carrier slot holds its dry mass, its water and its enthalpy: links move dry
+mass by the rules above and the water and heat in proportion; capacities and rates are in dry
+mass; a bin's `initial_mass_kg`, its capacity, `weight` and `level` are on the total (dry and
+water). Only a dryer changes them. A transmitter reads a bin's or a carrier's moisture
+(`measures: BIN_01.moisture`, `SC_01.moisture`), and `moisture_within` grades it. A scene with
+neither runs exactly as before.
 
 ## Scenery
 

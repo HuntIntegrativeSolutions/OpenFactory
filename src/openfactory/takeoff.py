@@ -216,6 +216,18 @@ class TakeoffMaterial(StrictModel):
 
     name: MaterialName = Field(description="What bins and supplies call it (params.material).")
     bulk_density: float = Field(gt=0, description="Bulk density, kg/m³.")
+    moisture: float | None = Field(
+        None, ge=0, lt=100, description="Water it carries, % wet basis (PLAN 5.8c)."
+    )
+    specific_heat: float | None = Field(
+        None, gt=0, description="Specific heat of the dry solid, kJ/(kg·K) (PLAN 5.8c)."
+    )
+    equilibrium_moisture: float | None = Field(
+        None, ge=0, lt=100, description="The moisture a dryer takes it toward, % wet basis."
+    )
+    drying_constant_per_s: float | None = Field(
+        None, ge=0, description="First-order drying constant at a dryer's design_air_c, 1/s."
+    )
     description: Text | None = None
     ref: list[Ref] = Field(default_factory=list)
 
@@ -649,16 +661,18 @@ def link_ports(row: Equipment) -> tuple[str, ...]:
         return ("bottom", "top", *(row.params.get("nozzles") or {}))
     if row.type == "heat_exchanger":
         return ("hot", "cold")
+    if row.type == "dryer":  # its air side (PLAN 5.8c); its product side is params.from/to
+        return ("air",)
     return PIPE_PORT_NAMES.get(row.type, ())
 
 
 def _check_exchangers(model: Takeoff, err: Any) -> None:
-    """Each side of a heat exchanger (PLAN 5.8a) has one connection into it and one out of it:
-    a side is a link of the flow network, with one ``from`` and one ``to``."""
+    """Each side of a heat exchanger (PLAN 5.8a), and a dryer's air side (PLAN 5.8c), has one
+    connection into it and one out of it: a side is a link, with one ``from`` and one ``to``."""
     for e in model.equipment:
-        if e.type != "heat_exchanger":
+        if e.type not in ("heat_exchanger", "dryer"):
             continue
-        for side in ("hot", "cold"):
+        for side in ("hot", "cold") if e.type == "heat_exchanger" else ("air",):
             name = f"{e.tag}.{side}"
             into = [c for c in model.connections if c.to == name]
             out_of = [c for c in model.connections if c.from_ == name]
@@ -765,7 +779,11 @@ def check(loaded: Loaded) -> list[Finding]:
             if item is None:
                 err(c, f"connection end {end!r}: {tag} is not an equipment tag")
                 continue
-            if item.type in BULK_TYPES:
+            if item.type == "dryer" and port != "air":  # PLAN 5.8c: only its air side
+                err(c, f"{tag} is a dryer; a connection row joins its air side ({tag}.air); its "
+                       "product is joined by its own from: and to:")  # fmt: skip
+                continue
+            if item.type in BULK_TYPES and item.type != "dryer":
                 err(c, f"{tag} is a bulk item; bulk items are joined by their own from: and to:, "
                        "not by a connection row")  # fmt: skip
                 continue

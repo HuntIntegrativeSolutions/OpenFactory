@@ -55,6 +55,10 @@ injecting replaces the current one. The kinds (:data:`FAULT_KINDS`) and their pa
   true; its underspeed switch drops below 80 %. The types apply it.
 - ``fouled`` (PLAN 5.8a, ADR-0007 decision 8): a heat exchanger's plates are fouled, so it passes
   heat at ``factor`` of its clean conductance (default 0.5). The type applies it.
+- ``flame_out`` (PLAN 5.8c, ADR-0007 decision 9): a burner's ``flame`` signal drops and it adds no
+  heat until cleared. A training signal, not a model of a flame failure.
+- ``wet_feed`` (PLAN 5.8c, ADR-0007 decision 10): the product entering a dryer carries ``factor``
+  times its water (default 1.5); the extra water is counted so the balances still close.
 
 Faults on DI/AI outputs are applied in :meth:`Component.write`, before the raw value is kept;
 ``jammed`` and ``slow`` reach the type's motion through :attr:`Component.speed_factor`. The fault's
@@ -82,7 +86,7 @@ from openfactory.core.world import World
 
 FAULT_KINDS = (
     "stuck_on", "stuck_off", "jammed", "slow", "misaligned", "noisy", "drift", "signal_fail",
-    "bridge", "plugged", "trip", "slipping", "fouled",
+    "bridge", "plugged", "trip", "slipping", "fouled", "flame_out", "wet_feed",
 )  # fmt: skip
 #: Parameters each fault kind accepts, with their defaults.
 FAULT_PARAMS: dict[str, dict[str, Any]] = {
@@ -99,6 +103,8 @@ FAULT_PARAMS: dict[str, dict[str, Any]] = {
     "trip": {},
     "slipping": {"factor": 0.5},
     "fouled": {"factor": 0.5},
+    "flame_out": {},
+    "wet_feed": {"factor": 1.5},
 }
 
 
@@ -282,6 +288,8 @@ class Component(ABC):
             raise ValueError(
                 f"{self.id}: {kind} factor must be between 0 and 1, not {values['factor']}"
             )
+        elif kind == "wet_feed" and not float(values["factor"]) > 0:
+            raise ValueError(f"{self.id}: wet_feed factor must be above 0, not {values['factor']}")
         elif kind == "noisy" and (float(values["rate"]) <= 0 or float(values["duration_s"]) <= 0):
             raise ValueError(f"{self.id}: noisy rate and duration_s must be positive")
         for key, value in values.items():

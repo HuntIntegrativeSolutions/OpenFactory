@@ -402,3 +402,69 @@ export const bulkBelt: Builder = (g) => {
     },
   };
 };
+
+/**
+ * Dryer (PLAN 5.8c, ADR-0007 decision 10): origin at the centre of the product inlet end, the drum
+ * running `length` along local +x. A translucent drum on two tyres with its feed and discharge
+ * housings, the product on it as a ridge of 16 segments (a carrier's), a motor green while it
+ * turns, and the plug lamp. Temperature and moisture are values in its label and HUD, not a colour
+ * (ISA-101).
+ */
+export const dryer: Builder = (g) => {
+  const group = new THREE.Group();
+  group.name = g.id;
+  chutes(group, g);
+  const length = num(g, "length", 6);
+  const d = num(g, "diameter", 1.5);
+  const body = placed(g);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(d / 2, d / 2, length, 32, 1, true), shellMaterial());
+  drum.rotation.z = Math.PI / 2;
+  drum.position.x = length / 2;
+  drum.name = "drum";
+  for (const x of [length * 0.2, length * 0.8]) {
+    const tyre = new THREE.Mesh(new THREE.TorusGeometry(d / 2 + 0.03, 0.05, 8, 32), new THREE.MeshStandardMaterial({ color: NEUTRAL.structure, roughness: 0.5 }));
+    tyre.rotation.y = Math.PI / 2;
+    tyre.position.x = x;
+    body.add(tyre);
+  }
+  const feed = box([0.4, d * 1.6, d * 1.6], NEUTRAL.frame, [-0.2, 0, 0]);
+  const outlet = box([0.4, d * 1.6, d * 1.6], NEUTRAL.frame, [length + 0.2, -0.15, 0]);
+  const motor = asStatus(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.4, 20), new THREE.MeshStandardMaterial({ color: ISA101.stopped, roughness: 0.5, metalness: 0.3 })));
+  motor.rotation.x = Math.PI / 2;
+  motor.position.set(length * 0.5, -d / 2 - 0.1, d / 2 + 0.3);
+  motor.name = "motor";
+  body.add(drum, feed, outlet, motor);
+  const segments = 16;
+  const fillMat = new THREE.MeshStandardMaterial({ color: MATERIAL, roughness: 0.9, metalness: 0 });
+  const ridge: THREE.Mesh[] = [];
+  for (let i = 0; i < segments; i++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry((length / segments) * 0.96, 1, d * 0.6), fillMat);
+    seg.position.x = (i + 0.5) * (length / segments);
+    seg.visible = false;
+    seg.name = "load";
+    ridge.push(seg);
+    body.add(seg);
+  }
+  const lamp = plugLamp(new THREE.Vector3(length + 0.2, d * 0.8 + 0.1, 0));
+  body.add(lamp);
+  group.add(body);
+  return {
+    id: g.id,
+    type: g.type,
+    object: group,
+    labelAnchor: new THREE.Vector3(g.position[0], g.position[1] + d + 0.3, g.position[2]),
+    pickable: [drum],
+    update(state) {
+      setColor(motor, state.turning ? ISA101.running : ISA101.stopped);
+      const load = Array.isArray(state.load) ? (state.load as number[]) : [];
+      ridge.forEach((seg, i) => {
+        const fill = Math.min(Math.max(Number(load[i] ?? 0), 0), 1);
+        seg.visible = fill > 1e-3;
+        const h = Math.max(fill * d * 0.35, 1e-4);
+        seg.scale.y = h;
+        seg.position.y = -d / 2 + 0.05 + h / 2;
+      });
+      setColor(lamp, state.plugged ? ISA101.alarmMedium : ISA101.stopped);
+    },
+  };
+};

@@ -103,6 +103,15 @@ The whole sample is `docs/samples/wash-skid/wash-skid.takeoff.yaml`.
   a P&ID or a general arrangement (its capacity, travel time and material) is in
   [the authoring guide](authoring-from-drawings.md#bulk-items). A worked takeoff is
   `tests/takeoffs/flour-feed.takeoff.yaml`, made up for the tests.
+- **Burners, dryers and moisture** (PLAN 5.8c). A `burner` is an air item joined by connection
+  rows (`BU-1.inlet`, `BU-1.outlet`); a `dryer` is a bulk link for its product (`params.from`,
+  `params.to`) and its air side is the line end `DR-1.air`, with one connection row into it and
+  one out, joined directly as a heat exchanger's side is; a connection row naming a dryer without
+  `.air` is an error. A material may give `moisture`, `specific_heat`, `equilibrium_moisture` and
+  `drying_constant_per_s`; scaffold writes those given. A scene scaffolded with a burner carries
+  "This scene models no burner management and no combustion safety." in its description and
+  header. How to read them is in [the authoring guide](authoring-from-drawings.md#burners-and-dryers).
+  A worked takeoff is `tests/takeoffs/grain-dryer.takeoff.yaml`, made up for the tests.
 - **Where it was read.** `ref` lists every place the row appears: a sheet and its grid zone, or
   a list and its row. An `assumed` row with no `ref` is an item the drawing does not show.
 - **Confidence.** `read` (printed on the drawing), `inferred` (deduced from it) or `assumed`

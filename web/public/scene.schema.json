@@ -1727,8 +1727,21 @@
             }
           ],
           "default": null,
-          "description": "Most it gives a second, kg/s. Unset: unlimited.",
+          "description": "Most it gives a second, kg/s of dry solid. Unset: unlimited.",
           "title": "Capacity Kg S"
+        },
+        "temperature_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Temperature of what it gives, °C (PLAN 5.8c). Default: the scene's ambient_c.",
+          "title": "Temperature C"
         },
         "io": {
           "$ref": "#/$defs/BulkSupplyIO"
@@ -1767,6 +1780,209 @@
         }
       },
       "title": "BulkSupplyIO",
+      "type": "object"
+    },
+    "Burner": {
+      "additionalProperties": false,
+      "description": "Origin: the burner's centre, in its duct. A heat source in an air stream for a\ntemperature loop, a training picture only (PLAN 5.8c, ADR-0007 decision 9). This scene\nmodels no burner management and no combustion safety: no fuel, no flame, no purge, no\ninterlock.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: an air inlet, outlet, junction, or air link.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end, as `from`.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "type": {
+          "const": "burner",
+          "title": "Type",
+          "type": "string"
+        },
+        "max_kw": {
+          "default": 100.0,
+          "description": "Net heat to the air at full fire, kW.",
+          "exclusiveMinimum": 0,
+          "title": "Max Kw",
+          "type": "number"
+        },
+        "min_fire_pct": {
+          "default": 10.0,
+          "description": "Turndown: the least firing rate while firing, %.",
+          "exclusiveMaximum": 100,
+          "minimum": 0,
+          "title": "Min Fire Pct",
+          "type": "number"
+        },
+        "light_off_s": {
+          "default": 2.0,
+          "description": "From fire command (with air) to `flame` and heat, s.",
+          "minimum": 0,
+          "title": "Light Off S",
+          "type": "number"
+        },
+        "min_air_kg_s": {
+          "default": 0.1,
+          "description": "Below this air flow (kg/s of dry air) it gives no heat and no flame.",
+          "exclusiveMinimum": 0,
+          "title": "Min Air Kg S",
+          "type": "number"
+        },
+        "design_air_m3h": {
+          "default": 3600.0,
+          "description": "Air flow its pressure drop is stated at, m³/h at standard air.",
+          "exclusiveMinimum": 0,
+          "title": "Design Air M3H",
+          "type": "number"
+        },
+        "design_drop_pa": {
+          "default": 100.0,
+          "description": "Its pressure drop at design_air_m3h, Pa.",
+          "exclusiveMinimum": 0,
+          "title": "Design Drop Pa",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/BurnerIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type",
+        "io"
+      ],
+      "title": "Burner",
+      "type": "object"
+    },
+    "BurnerIO": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DoTagSpec"
+            }
+          ],
+          "description": "Fire command",
+          "title": "Run",
+          "x-io-kind": "DO"
+        },
+        "firing_rate": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AoTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Firing rate, held at min_fire_pct or above while firing",
+          "title": "Firing Rate",
+          "x-io-kind": "AO",
+          "x-range": [
+            0.0,
+            100.0
+          ],
+          "x-units": "%"
+        },
+        "flame": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Flame: a training signal for the program, not a model of a flame detector",
+          "title": "Flame",
+          "x-io-kind": "DI"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "title": "BurnerIO",
       "type": "object"
     },
     "Checks": {
@@ -1960,6 +2176,19 @@
             "maxLength": 40
           },
           "title": "Batch Within",
+          "type": "object"
+        },
+        "moisture_within": {
+          "description": "Bin or bulk discharge -> {band, after_s, window_s}: from after_s to the end, the mass-weighted moisture (% wet basis) of the product arriving in each window_s stays in the band, product arrives in every window, and the run reaches after_s (PLAN 5.8c).",
+          "patternProperties": {
+            "^[A-Z][A-Z0-9_]*$": {
+              "$ref": "#/$defs/MoistureBand"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 40
+          },
+          "title": "Moisture Within",
           "type": "object"
         }
       },
@@ -2264,12 +2493,14 @@
               "bulk_belt",
               "bulk_discharge",
               "bulk_supply",
+              "burner",
               "color_sensor",
               "counter_display",
               "damper",
               "distance_sensor",
               "diverter_arm",
               "drain",
+              "dryer",
               "duct",
               "fan",
               "heat_exchanger",
@@ -3565,6 +3796,330 @@
       "title": "DrainIO",
       "type": "object"
     },
+    "Dryer": {
+      "additionalProperties": false,
+      "description": "Origin: the centre of the product inlet end; the drum runs ``length`` along local +x. A\ncontinuous dryer (PLAN 5.8c, ADR-0007 decision 10): a carrier of the solids network from\n``from`` to ``to`` and a link of the air network from ``air_from`` to ``air_to``, with one\nwell-mixed air zone between them.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: a bin or a bulk_supply.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end: a bin, a bulk_discharge, or a carrier (screw_conveyor, bucket_elevator, bulk_belt).",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "capacity_kg_s": {
+          "default": 1.0,
+          "description": "Rated product flow, kg/s of dry solid.",
+          "exclusiveMinimum": 0,
+          "title": "Capacity Kg S",
+          "type": "number"
+        },
+        "type": {
+          "const": "dryer",
+          "title": "Type",
+          "type": "string"
+        },
+        "travel_s": {
+          "default": 60.0,
+          "description": "Product inlet to outlet at full speed, s.",
+          "exclusiveMinimum": 0,
+          "title": "Travel S",
+          "type": "number"
+        },
+        "air_from": {
+          "description": "Air in: an air link or node that names it back.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "Air From",
+          "type": "string"
+        },
+        "air_to": {
+          "description": "Air out: an air link or node that names it back.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "Air To",
+          "type": "string"
+        },
+        "design_air_c": {
+          "default": 120.0,
+          "description": "Zone temperature at which the material dries at its constant, °C.",
+          "title": "Design Air C",
+          "type": "number"
+        },
+        "design_air_m3h": {
+          "default": 3000.0,
+          "description": "Air flow its air side's drop is stated at, m³/h at standard air.",
+          "exclusiveMinimum": 0,
+          "title": "Design Air M3H",
+          "type": "number"
+        },
+        "design_drop_pa": {
+          "default": 300.0,
+          "description": "Air side drop at design, Pa.",
+          "exclusiveMinimum": 0,
+          "title": "Design Drop Pa",
+          "type": "number"
+        },
+        "zone_heat_capacity_kj_per_k": {
+          "default": 50.0,
+          "description": "Heat capacity of the zone (its air and steel), kJ/K.",
+          "exclusiveMinimum": 0,
+          "title": "Zone Heat Capacity Kj Per K",
+          "type": "number"
+        },
+        "ua_w_per_k": {
+          "default": 0.0,
+          "description": "Zone heat loss to ambient, W/K.",
+          "minimum": 0,
+          "title": "Ua W Per K",
+          "type": "number"
+        },
+        "length": {
+          "default": 6.0,
+          "description": "Drum length, m (drawing only).",
+          "exclusiveMinimum": 0,
+          "title": "Length",
+          "type": "number"
+        },
+        "diameter": {
+          "default": 1.5,
+          "description": "Drum diameter, m (drawing only).",
+          "exclusiveMinimum": 0,
+          "title": "Diameter",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/DryerIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type",
+        "air_from",
+        "air_to",
+        "io"
+      ],
+      "title": "Dryer",
+      "type": "object"
+    },
+    "DryerIO": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DoTagSpec"
+            }
+          ],
+          "description": "Run command",
+          "title": "Run",
+          "x-io-kind": "DO"
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AoTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Speed command",
+          "title": "Speed",
+          "x-io-kind": "AO",
+          "x-range": [
+            0.0,
+            100.0
+          ],
+          "x-units": "%"
+        },
+        "running": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Running feedback",
+          "title": "Running",
+          "x-io-kind": "DI"
+        },
+        "motion": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Zero-speed switch: on while the drum turns",
+          "title": "Motion",
+          "x-io-kind": "DI"
+        },
+        "plugged": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Plug switch at its product outlet",
+          "title": "Plugged",
+          "x-io-kind": "DI"
+        },
+        "temp": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Zone (exhaust) temperature",
+          "title": "Temp",
+          "x-io-kind": "AI",
+          "x-range": [
+            0.0,
+            200.0
+          ],
+          "x-units": "°C"
+        },
+        "moisture": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Product moisture at its outlet, % wet basis",
+          "title": "Moisture",
+          "x-io-kind": "AI",
+          "x-range": [
+            0.0,
+            50.0
+          ],
+          "x-units": "%"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "title": "DryerIO",
+      "type": "object"
+    },
     "Duct": {
       "additionalProperties": false,
       "description": "Origin: anywhere along it (an implicit junction made with it downstream sits here). A duct\nrun: ``Δp = (f·L/D + Σk)·ρv²/2`` (PLAN 5.8b, ADR-0007 decision 6).",
@@ -4797,6 +5352,36 @@
           "title": "Bulk Density",
           "type": "number"
         },
+        "moisture": {
+          "default": 0.0,
+          "description": "Water the product carries as a supply gives it and a bin starts with, % wet basis (PLAN 5.8c, ADR-0007 decision 11).",
+          "exclusiveMaximum": 100,
+          "minimum": 0,
+          "title": "Moisture",
+          "type": "number"
+        },
+        "specific_heat": {
+          "default": 1.5,
+          "description": "Specific heat of the dry solid, kJ/(kg·K) (PLAN 5.8c).",
+          "exclusiveMinimum": 0,
+          "title": "Specific Heat",
+          "type": "number"
+        },
+        "equilibrium_moisture": {
+          "default": 0.0,
+          "description": "The moisture a dryer takes it toward and not below, % wet basis.",
+          "exclusiveMaximum": 100,
+          "minimum": 0,
+          "title": "Equilibrium Moisture",
+          "type": "number"
+        },
+        "drying_constant_per_s": {
+          "default": 0.0,
+          "description": "First-order drying constant at a dryer's design_air_c, 1/s (Lewis 1921).",
+          "minimum": 0,
+          "title": "Drying Constant Per S",
+          "type": "number"
+        },
         "description": {
           "anyOf": [
             {
@@ -4891,6 +5476,46 @@
         "file"
       ],
       "title": "MeshSpec",
+      "type": "object"
+    },
+    "MoistureBand": {
+      "additionalProperties": false,
+      "description": "A product moisture band (PLAN 5.8c, ADR-0007 decision 14): % wet basis.",
+      "properties": {
+        "band": {
+          "description": "[lo, hi], % wet basis.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Band",
+          "type": "array"
+        },
+        "after_s": {
+          "default": 0.0,
+          "description": "From this simulated time to the end of the run.",
+          "minimum": 0,
+          "title": "After S",
+          "type": "number"
+        },
+        "window_s": {
+          "default": 10.0,
+          "description": "Each window's arrivals are weighed together, s.",
+          "exclusiveMinimum": 0,
+          "title": "Window S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "band"
+      ],
+      "title": "MoistureBand",
       "type": "object"
     },
     "NoIO": {
@@ -8103,8 +8728,8 @@
           "type": "string"
         },
         "measures": {
-          "description": "What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, LINK.flow, JUNCTION.pressure (a consumer drain's too), or a heat exchanger side's outlet temperature or flow, HX.hot.temperature or HX.cold.flow. On the air network (PLAN 5.8b): a duct's, damper's, fan's or air junction's temperature, pressure (Pa, gauge; a link's at its `to` end), flow (m³/h at actual conditions) or humidity (%RH), and an air side's temperature, flow or humidity.",
-          "pattern": "^[A-Z][A-Z0-9_]*\\.((hot|cold)\\.)?(level|temperature|flow|pressure|humidity|fraction\\.[a-z][a-z0-9_]*)$",
+          "description": "What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, LINK.flow, JUNCTION.pressure (a consumer drain's too), or a heat exchanger side's outlet temperature or flow, HX.hot.temperature or HX.cold.flow. On the air network (PLAN 5.8b): a duct's, damper's, fan's or air junction's temperature, pressure (Pa, gauge; a link's at its `to` end), flow (m³/h at actual conditions) or humidity (%RH), and an air side's temperature, flow or humidity. PLAN 5.8c: a burner's or a dryer's air (a dryer's temperature is its zone's), and the moisture (% wet basis) of a bin's contents or of a carrier's or dryer's product at its outlet, BIN.moisture.",
+          "pattern": "^[A-Z][A-Z0-9_]*\\.((hot|cold)\\.)?(level|temperature|flow|pressure|humidity|moisture|fraction\\.[a-z][a-z0-9_]*)$",
           "title": "Measures",
           "type": "string"
         },
@@ -9272,6 +9897,12 @@
           },
           {
             "$ref": "#/$defs/BulkBelt"
+          },
+          {
+            "$ref": "#/$defs/Burner"
+          },
+          {
+            "$ref": "#/$defs/Dryer"
           },
           {
             "$ref": "#/$defs/Scenery"

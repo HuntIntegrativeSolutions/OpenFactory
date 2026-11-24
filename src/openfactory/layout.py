@@ -82,19 +82,21 @@ STEP_M = 0.2
 MAX_STEPS = 50
 
 NODE_TYPES = ("tank", "supply", "drain", "junction", "air_inlet", "air_outlet", "air_junction")
-LINK_TYPES = ("valve_onoff", "valve_control", "pump", "fan", "damper")
+LINK_TYPES = ("valve_onoff", "valve_control", "pump", "fan", "damper", "burner")
 #: A heat exchanger (PLAN 5.8a) stands on the floor on the process line, in flow order.
 PROCESS = (*NODE_TYPES, *LINK_TYPES, "heat_exchanger")
 #: The air network's items (PLAN 5.8b): on their own line, this far beside the process line (m)
 #: and at duct height.
-AIR_ITEMS = ("air_inlet", "air_outlet", "air_junction", "fan", "damper")
+AIR_ITEMS = ("air_inlet", "air_outlet", "air_junction", "fan", "damper", "burner")
 AIR_LINE_Z_M = 2.5
 AIR_LINE_Y_M = 1.2
 BELTS = ("belt_conveyor", "roller_conveyor")
 CONVEYORS = (*BELTS, "turntable", "lift")
 RAIL_DEVICES = ("photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm")
 #: The solids network's types (PLAN 5.7b), and those of them that are links (``from``/``to``).
-BULK_LINKS = ("rotary_airlock", "slide_gate", "screw_conveyor", "bucket_elevator", "bulk_belt")
+BULK_LINKS = (
+    "rotary_airlock", "slide_gate", "screw_conveyor", "bucket_elevator", "bulk_belt", "dryer",
+)  # fmt: skip
 BULK = ("bin", "bulk_supply", "bulk_discharge", *BULK_LINKS)
 #: The clear drop between a bulk body and the body under it that it feeds, m.
 CHUTE_M = 0.15

@@ -20,6 +20,7 @@
 // Reconnect: when the state socket reconnects, the server may have restarted with another scene,
 // so the viewer refetches /api/scene, rebuilds the plant if the document changed, and always starts
 // a fresh physics world, part set, and event link (frames are ignored until that is done).
+import { BurnerBanner } from "./burnerbanner";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
@@ -457,6 +458,7 @@ function clearScene(): void {
 }
 
 function buildScene(doc: SceneDocument, frame = true): void {
+  burnerBanner.update(doc.components.map((g) => g.type)); // PLAN 5.8c, ADR-0007 decision 9
   const floorY = floorFor(doc.components);
   views = doc.components.map((g) => buildComponent(g, { floorY }));
   tagsOf = boundTags(doc);
@@ -514,6 +516,7 @@ function wireClicks(): void {
   });
 }
 
+const burnerBanner = new BurnerBanner(); // PLAN 5.8c: a scene with a burner says so
 let doc: SceneDocument | null = null; // the scene the plant was built from
 let loading = true; // (re)loading the scene: frames are ignored
 let rapier: Rapier | null = null;
@@ -1172,7 +1175,7 @@ window.addEventListener("keydown", (e) => {
 
 async function start(): Promise<void> {
   await loadScene();
-  app!.append(scaleBox, copyViewButton, labelsControl, captureButton, captureBox, captureStatus, explainPanel.element, pauseControls.controls, pauseControls.banner);
+  app!.append(scaleBox, copyViewButton, labelsControl, captureButton, captureBox, captureStatus, explainPanel.element, pauseControls.controls, pauseControls.banner, burnerBanner.element);
   if (pauseOffered()) {
     fetch("/api/pause")
       .then((r) => (r.ok ? r.json() : null))

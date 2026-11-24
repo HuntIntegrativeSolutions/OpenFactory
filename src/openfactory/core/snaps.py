@@ -254,6 +254,7 @@ PIPE_PORT_NAMES: dict[str, tuple[str, ...]] = {
     "duct": ("inlet", "outlet"),
     "fan": ("inlet", "outlet"),
     "damper": ("inlet", "outlet"),
+    "burner": ("inlet", "outlet"),
 }
 
 

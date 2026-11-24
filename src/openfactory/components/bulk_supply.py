@@ -33,6 +33,17 @@ class BulkSupply(Component):
     def solids_nodes(self) -> list[solidsnet.Node]:
         return [self.node]
 
+    def solids_heat(self, ambient: float) -> None:
+        """What it gives carries its material's moisture at its temperature (PLAN 5.8c)."""
+        material = self.config._material
+        if material is None:
+            return
+        temp = self.config.temperature_c  # type: ignore[attr-defined]
+        temp = ambient if temp is None else temp
+        x = material.dry_basis()
+        self.node.water_ratio = x
+        self.node.heat_per_kg = (material.specific_heat * 1000 + x * solidsnet.C_WATER) * temp
+
     def step(self, dt: float) -> None:
         self.dt = dt
         self.node.enabled = bool(self.read("enable", default=True))

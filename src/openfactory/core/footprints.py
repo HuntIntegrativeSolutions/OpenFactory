@@ -36,6 +36,8 @@ Per type (local axes; a conveyor's origin is the centre of its infeed end at bel
   discharge's mouth and stub; a bucket elevator's casing from boot to head and its head
   (PLAN 5.7b); a bulk belt as a belt conveyor's body, its frame to 0.1 m below the belt. A
   link's chutes are not a body.
+- a burner (PLAN 5.8c): its casing round its duct; a dryer: its drum along local +x, ``diameter``
+  across, with the feed housing before it and the discharge housing after it.
 
 :func:`runs` gives the straight runs a link is drawn through (a pipe from its ``points``, a valve
 or pump through its own origin), each a box as thick as the line, for routing and the overlap
@@ -190,6 +192,12 @@ def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR09
     if type_name == "damper":
         half = air_face(cfg) / 2 + 0.04
         return [(-0.06, 0.06, -half, half, -half, half)]
+    if type_name == "burner":  # its casing round the duct (PLAN 5.8c)
+        return [(-0.35, 0.35, -0.3, 0.3, -0.3, 0.3)]
+    if type_name == "dryer":  # the drum along local +x, and its feed and discharge housings
+        r, length = g(cfg, "diameter") / 2, g(cfg, "length")
+        return [(0.0, length, -r, r, -r, r), (-0.4, 0.0, -r * 0.8, r * 0.8, -r * 0.8, r * 0.8),
+                (length, length + 0.4, -r - 0.3, r * 0.8, -r * 0.8, r * 0.8)]  # fmt: skip
     if type_name == "bin":
         return _bin(cfg)
     if type_name == "screw_conveyor":

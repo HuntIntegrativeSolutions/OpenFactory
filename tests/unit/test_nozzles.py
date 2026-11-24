@@ -129,6 +129,7 @@ def test_each_process_type_has_its_pipe_ports():
         "duct",
         "fan",
         "damper",
+        "burner",  # PLAN 5.8c: an air link, by the same rule
     }
     air = load_scene(REPO / "scenes" / "air-heating-coil.yaml")
     found = {c.type: [(p.name, p.role) for p in pipe_ports(c)] for c in air.components}

@@ -578,6 +578,9 @@ class ComponentBase(StrictModel):
         description="Placed by `openfactory layout` (PLAN 5.5), not from a drawing; "
         "`openfactory layout SCENE` moves only these.",
     )
+    #: A bulk item's material (PLAN 5.8c): a bin's or supply's own, a link's from upstream; set
+    #: when the scene is validated.
+    _material: Any = PrivateAttr(default=None)
 
 
 class BeltConveyorIO(IOModel):
@@ -1570,8 +1573,10 @@ class Damper(_AirLink, _Section):
 
 #: Air network types (PLAN 5.8b, ADR-0007 decisions 2 to 7).
 AIR_NODE_TYPES = frozenset({"air_inlet", "air_outlet", "air_junction"})
-AIR_LINK_TYPES = frozenset({"duct", "fan", "damper"})
-AIR_TYPES = AIR_NODE_TYPES | AIR_LINK_TYPES
+AIR_LINK_TYPES = frozenset({"duct", "fan", "damper", "burner"})
+#: The dryer is in both the solids and the air network (PLAN 5.8c, ADR-0007 decision 10): its air
+#: side is joined by ``air_from`` and ``air_to``.
+AIR_TYPES = AIR_NODE_TYPES | AIR_LINK_TYPES | {"dryer"}
 
 
 #: An exchanger's sides, as a link end names them (``HX_01.hot``).
@@ -1586,13 +1591,23 @@ MEASURE_UNITS = {
     "flow": "m³/h",
     "pressure": "bar",
     "humidity": "%RH",
+    "moisture": "%",
 }
 #: On an air point, pressure is in Pa (PLAN 5.8b, ADR-0007 decision 14).
 AIR_MEASURE_UNITS = {**MEASURE_UNITS, "pressure": "Pa"}
 #: Which component types offer each quantity.
 MEASURE_ON = {
     "level": {"tank"},
-    "temperature": {"tank", "heat_exchanger", "duct", "damper", "fan", "air_junction"},
+    "temperature": {
+        "tank",
+        "heat_exchanger",
+        "duct",
+        "damper",
+        "fan",
+        "air_junction",
+        "burner",
+        "dryer",
+    },  # fmt: skip
     "fraction": {"tank"},
     "flow": {
         "pipe",
@@ -1603,9 +1618,13 @@ MEASURE_ON = {
         "duct",
         "damper",
         "fan",
+        "burner",
+        "dryer",
     },  # fmt: skip
-    "pressure": {"junction", "drain", "duct", "damper", "fan", "air_junction"},
-    "humidity": {"heat_exchanger", "duct", "damper", "fan", "air_junction"},
+    "pressure": {"junction", "drain", "duct", "damper", "fan", "air_junction", "burner", "dryer"},
+    "humidity": {"heat_exchanger", "duct", "damper", "fan", "air_junction", "burner", "dryer"},
+    #: PLAN 5.8c: a bin's contents, a carrier's product at its outlet, % wet basis.
+    "moisture": {"bin", "screw_conveyor", "bucket_elevator", "bulk_belt", "dryer"},
 }
 
 
@@ -1628,7 +1647,7 @@ class Transmitter(ComponentBase):
         str,
         StringConstraints(
             pattern=r"^[A-Z][A-Z0-9_]*\.((hot|cold)\.)?"
-            r"(level|temperature|flow|pressure|humidity|fraction\.[a-z][a-z0-9_]*)$"
+            r"(level|temperature|flow|pressure|humidity|moisture|fraction\.[a-z][a-z0-9_]*)$"
         ),
     ] = Field(
         description="What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, "
@@ -1636,7 +1655,9 @@ class Transmitter(ComponentBase):
         "outlet temperature or flow, HX.hot.temperature or HX.cold.flow. On the air network "
         "(PLAN 5.8b): a duct's, damper's, fan's or air junction's temperature, pressure (Pa, "
         "gauge; a link's at its `to` end), flow (m³/h at actual conditions) or humidity (%RH), "
-        "and an air side's temperature, flow or humidity."
+        "and an air side's temperature, flow or humidity. PLAN 5.8c: a burner's or a dryer's "
+        "air (a dryer's temperature is its zone's), and the moisture (% wet basis) of a bin's "
+        "contents or of a carrier's or dryer's product at its outlet, BIN.moisture."
     )
     range: tuple[float, float] = Field(description="[lo, hi]: the span of pv (4 to 20 mA).")
     units: Annotated[str, StringConstraints(min_length=1, max_length=16)] | None = Field(
@@ -1695,7 +1716,28 @@ class Material(StrictModel):
     bulk_density: PositiveFloat = Field(
         description="Bulk density, kg/m³: a bin's level and capacity follow from it."
     )
+    moisture: Annotated[float, Field(ge=0, lt=100)] = Field(
+        0.0,
+        description="Water the product carries as a supply gives it and a bin starts with, % wet "
+        "basis (PLAN 5.8c, ADR-0007 decision 11).",
+    )
+    specific_heat: PositiveFloat = Field(
+        1.5, description="Specific heat of the dry solid, kJ/(kg·K) (PLAN 5.8c)."
+    )
+    equilibrium_moisture: Annotated[float, Field(ge=0, lt=100)] = Field(
+        0.0, description="The moisture a dryer takes it toward and not below, % wet basis."
+    )
+    drying_constant_per_s: float = Field(
+        0.0,
+        ge=0,
+        description="First-order drying constant at a dryer's design_air_c, 1/s (Lewis 1921).",
+    )
     description: str | None = Field(None, description="What it is, for the reader.")
+
+    def dry_basis(self, pct: float | None = None) -> float:
+        """Water per kg of dry solid of ``pct`` % wet basis (its ``moisture`` by default)."""
+        x = (self.moisture if pct is None else pct) / 100
+        return x / (1 - x)
 
 
 class BinIO(IOModel):
@@ -1806,7 +1848,11 @@ class BulkSupply(ComponentBase):
         None, description="What it gives: a name in `materials:` (lint E106 when unset)."
     )
     capacity_kg_s: PositiveFloat | None = Field(
-        None, description="Most it gives a second, kg/s. Unset: unlimited."
+        None, description="Most it gives a second, kg/s of dry solid. Unset: unlimited."
+    )
+    temperature_c: float | None = Field(
+        None,
+        description="Temperature of what it gives, °C (PLAN 5.8c). Default: the scene's ambient_c.",
     )
     io: BulkSupplyIO = Field(default_factory=BulkSupplyIO)
 
@@ -1954,6 +2000,106 @@ class BulkBelt(_BulkLink):
         return self
 
 
+class BurnerIO(IOModel):
+    run: DoTag = port("DO", "Fire command", required=True)
+    firing_rate: AoTag | None = port(
+        "AO", "Firing rate, held at min_fire_pct or above while firing", range=(0.0, 100.0),
+        units="%",
+    )  # fmt: skip
+    flame: DiTag | None = port(
+        "DI", "Flame: a training signal for the program, not a model of a flame detector"
+    )
+
+
+#: The sentence a scene with a burner carries in its description, header, guide and CONTEXT
+#: (ADR-0007 decision 9, ruled 2026-11-22).
+BURNER_SENTENCE = "This scene models no burner management and no combustion safety."
+
+
+class Burner(_AirLink):
+    """Origin: the burner's centre, in its duct. A heat source in an air stream for a
+    temperature loop, a training picture only (PLAN 5.8c, ADR-0007 decision 9). This scene
+    models no burner management and no combustion safety: no fuel, no flame, no purge, no
+    interlock."""
+
+    type: Literal["burner"]
+    max_kw: PositiveFloat = Field(100.0, description="Net heat to the air at full fire, kW.")
+    min_fire_pct: Annotated[float, Field(ge=0, lt=100)] = Field(
+        10.0, description="Turndown: the least firing rate while firing, %."
+    )
+    light_off_s: float = Field(
+        2.0, ge=0, description="From fire command (with air) to `flame` and heat, s."
+    )
+    min_air_kg_s: PositiveFloat = Field(
+        0.1, description="Below this air flow (kg/s of dry air) it gives no heat and no flame."
+    )
+    design_air_m3h: PositiveFloat = Field(
+        3600.0, description="Air flow its pressure drop is stated at, m³/h at standard air."
+    )
+    design_drop_pa: PositiveFloat = Field(
+        100.0, description="Its pressure drop at design_air_m3h, Pa."
+    )
+    io: BurnerIO
+
+    def rise_k(self) -> float:
+        """Its full fire's rise on its minimum air, K: ``max_kw / (min_air_kg_s × cp_air)``."""
+        return self.max_kw * 1000 / (self.min_air_kg_s * 1006.1)
+
+
+class DryerIO(IOModel):
+    run: DoTag = port("DO", "Run command", required=True)
+    speed: AoTag | None = port("AO", "Speed command", range=(0.0, 100.0), units="%")
+    running: DiTag | None = port("DI", "Running feedback")
+    motion: DiTag | None = port("DI", "Zero-speed switch: on while the drum turns")
+    plugged: DiTag | None = port("DI", "Plug switch at its product outlet")
+    temp: AiTag | None = port("AI", "Zone (exhaust) temperature", range=(0.0, 200.0), units="°C")
+    moisture: AiTag | None = port(
+        "AI", "Product moisture at its outlet, % wet basis", range=(0.0, 50.0), units="%"
+    )
+
+
+class Dryer(_BulkLink):
+    """Origin: the centre of the product inlet end; the drum runs ``length`` along local +x. A
+    continuous dryer (PLAN 5.8c, ADR-0007 decision 10): a carrier of the solids network from
+    ``from`` to ``to`` and a link of the air network from ``air_from`` to ``air_to``, with one
+    well-mixed air zone between them."""
+
+    type: Literal["dryer"]
+    capacity_kg_s: PositiveFloat = Field(1.0, description="Rated product flow, kg/s of dry solid.")
+    travel_s: PositiveFloat = Field(60.0, description="Product inlet to outlet at full speed, s.")
+    air_from: LinkEnd = Field(description="Air in: an air link or node that names it back.")
+    air_to: LinkEnd = Field(description="Air out: an air link or node that names it back.")
+    design_air_c: float = Field(
+        120.0, description="Zone temperature at which the material dries at its constant, °C."
+    )
+    design_air_m3h: PositiveFloat = Field(
+        3000.0, description="Air flow its air side's drop is stated at, m³/h at standard air."
+    )
+    design_drop_pa: PositiveFloat = Field(300.0, description="Air side drop at design, Pa.")
+    zone_heat_capacity_kj_per_k: PositiveFloat = Field(
+        50.0, description="Heat capacity of the zone (its air and steel), kJ/K."
+    )
+    ua_w_per_k: float = Field(0.0, ge=0, description="Zone heat loss to ambient, W/K.")
+    length: PositiveFloat = Field(6.0, description="Drum length, m (drawing only).")
+    diameter: PositiveFloat = Field(1.5, description="Drum diameter, m (drawing only).")
+    io: DryerIO
+
+    @model_validator(mode="after")
+    def _design(self) -> Dryer:
+        if self.design_air_c <= 0:
+            raise ValueError(f"{self.id}: design_air_c must be above 0 °C")
+        return self
+
+
+@dataclass(frozen=True)
+class _DryerAirSide:
+    """A dryer's air side as the end checks see a link: its ``air_from`` and ``air_to``."""
+
+    from_: str
+    to: str
+    network: str = "air"
+
+
 class SceneryIO(IOModel):
     """No ports: scenery has no I/O (PLAN 5.2c)."""
 
@@ -2026,14 +2172,15 @@ BULK_TYPES = frozenset(
         "slide_gate",
         "bucket_elevator",
         "bulk_belt",
+        "dryer",
     }  # fmt: skip
 )
 #: Bulk types that are links of the solids network (``from``/``to``); the carriers carry.
 BULK_LINK_TYPES = frozenset(
-    {"rotary_airlock", "screw_conveyor", "slide_gate", "bucket_elevator", "bulk_belt"}
+    {"rotary_airlock", "screw_conveyor", "slide_gate", "bucket_elevator", "bulk_belt", "dryer"}
 )
 #: Bulk links that carry for a travel time: another link may drop into their inlet.
-BULK_CARRIER_TYPES = frozenset({"screw_conveyor", "bucket_elevator", "bulk_belt"})
+BULK_CARRIER_TYPES = frozenset({"screw_conveyor", "bucket_elevator", "bulk_belt", "dryer"})
 
 
 Component = Annotated[
@@ -2080,6 +2227,8 @@ Component = Annotated[
     | SlideGate
     | BucketElevator
     | BulkBelt
+    | Burner
+    | Dryer
     | Scenery,
     Field(discriminator="type"),
 ]
@@ -2131,6 +2280,8 @@ COMPONENT_MODELS: dict[str, type[ComponentBase]] = {
         SlideGate,
         BucketElevator,
         BulkBelt,
+        Burner,
+        Dryer,
         Scenery,
     )
 }
@@ -2336,6 +2487,8 @@ SceneComponent = Annotated[
     | Annotated[SlideGate, Tag("slide_gate")]
     | Annotated[BucketElevator, Tag("bucket_elevator")]
     | Annotated[BulkBelt, Tag("bulk_belt")]
+    | Annotated[Burner, Tag("burner")]
+    | Annotated[Dryer, Tag("dryer")]
     | Annotated[Scenery, Tag("scenery")]
     | Annotated[CompositeInstance, Tag("composite")],
     Discriminator(_component_kind),
@@ -2453,6 +2606,22 @@ class ValueBand(StrictModel):
         return self
 
 
+class MoistureBand(StrictModel):
+    """A product moisture band (PLAN 5.8c, ADR-0007 decision 14): % wet basis."""
+
+    band: tuple[float, float] = Field(description="[lo, hi], % wet basis.")
+    after_s: float = Field(0.0, ge=0, description="From this simulated time to the end of the run.")
+    window_s: PositiveFloat = Field(
+        10.0, description="Each window's arrivals are weighed together, s."
+    )
+
+    @model_validator(mode="after")
+    def _ordered(self) -> MoistureBand:
+        if not self.band[0] < self.band[1]:
+            raise ValueError("band [lo, hi] needs lo < hi")
+        return self
+
+
 class BatchBand(StrictModel):
     """A batch a bin must make (PLAN 5.7a): its mass when its outflow starts, within a band."""
 
@@ -2540,12 +2709,19 @@ class Checks(StrictModel):
         "bin its mass is a batch, within tolerance_kg of target_kg; at least one batch in the "
         "run (PLAN 5.7a, ADR-0006).",
     )
+    moisture_within: dict[ComponentId, MoistureBand] = Field(
+        default_factory=dict,
+        description="Bin or bulk discharge -> {band, after_s, window_s}: from after_s to the end, "
+        "the mass-weighted moisture (% wet basis) of the product arriving in each window_s stays "
+        "in the band, product arrives in every window, and the run reaches after_s (PLAN 5.8c).",
+    )
 
     def watches_process(self) -> bool:
         return bool(
             self.never_empty
             or self.never_full
             or self.batch_within
+            or self.moisture_within
             or self.level_within
             or self.never_overflow
             or self.never_dry
@@ -2699,10 +2875,27 @@ class Scene(StrictModel):
         """Each bin learns its material's bulk density (PLAN 5.7a), and starts within its
         capacity. A bin naming no declared material is lint's (E106, E107), not a load error."""
         density: dict[str, float] = {}
+        named: dict[str, Material] = {}
         for m in self.materials or []:
             if m.name in density:
                 raise ValueError(f"materials: {m.name!r} is declared twice")
             density[m.name] = m.bulk_density
+            named[m.name] = m
+        by_id = {c.id: c for c in self.components}
+
+        def upstream(cid: str, seen: frozenset[str] = frozenset()) -> Material | None:
+            comp = by_id.get(cid)
+            if comp is None or cid in seen:
+                return None
+            if comp.type in ("bin", "bulk_supply"):
+                return named.get(comp.material)  # type: ignore[attr-defined]
+            if comp.type in BULK_LINK_TYPES:
+                return upstream(comp.from_.partition(".")[0], seen | {cid})  # type: ignore[attr-defined]
+            return None
+
+        for comp in self.components:  # PLAN 5.8c: each bulk item knows its material
+            if comp.type in BULK_TYPES and comp.type != "bulk_discharge":
+                comp._material = upstream(comp.id)
         for comp in self.components:
             if isinstance(comp, Bin) and comp.material in density:
                 comp._density = density[comp.material]
@@ -2908,6 +3101,11 @@ class Scene(StrictModel):
                     )
             if comp.type in LINK_TYPES or comp.type in AIR_LINK_TYPES:
                 ends = [(comp.id, f"{comp.id}", comp)]
+            elif comp.type == "dryer":  # its air side (PLAN 5.8c); an end naming nothing is E112
+                air_side = _DryerAirSide(comp.air_from, comp.air_to)  # type: ignore[attr-defined]
+                if not all(r.partition(".")[0] in by_id for r in (air_side.from_, air_side.to)):
+                    continue
+                ends = [(comp.id, f"{comp.id}.air", air_side)]
             elif comp.type == "heat_exchanger":
                 ends = [(f"{comp.id}.{r}", f"{comp.id}.{r}", comp.side(r)) for r in EXCHANGER_SIDES]  # type: ignore[attr-defined]
             else:
@@ -3017,6 +3215,15 @@ class Scene(StrictModel):
                 )
             if nozzle:
                 raise ValueError(f"{where}: {name} is a {other.type}: it has no nozzles")
+            if other.type == "dryer":  # its air side, by air_from and air_to (PLAN 5.8c)
+                back = other.air_from if side == "to" else other.air_to  # type: ignore[attr-defined]
+                if back != me:
+                    other_side = "air_from" if side == "to" else "air_to"
+                    raise ValueError(
+                        f"{where} names the dryer {name}, so {name}.{other_side} must name "
+                        f"{me} (it names {back!r})"
+                    )
+                continue
             if other.type in AIR_LINK_TYPES:
                 back = other.from_ if side == "to" else other.to  # type: ignore[attr-defined]
                 if back != me:
@@ -3116,6 +3323,12 @@ class Scene(StrictModel):
             ("never_full", self.checks.never_full, "bin"),
             ("batch_within", list(self.checks.batch_within), "bin"),
         )
+        for cid in self.checks.moisture_within:
+            if types.get(cid) not in ("bin", "bulk_discharge"):
+                found = f"a {types[cid]}" if cid in types else "not in the scene"
+                raise ValueError(
+                    f"checks.moisture_within: {cid!r} is {found}, not a bin or bulk_discharge"
+                )
         if self.checks.never_saturated and not any(c.type in AIR_TYPES for c in self.components):
             raise ValueError("checks.never_saturated: the scene has no air network")
         for key, ids, kind in process:

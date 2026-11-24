@@ -60,7 +60,8 @@ def scene_of(tmp_path: Path, data: dict | None = None):
 def test_the_sample_takes_every_bulk_type_and_passes_check() -> None:
     loaded = tk.load(SAMPLE)
     assert loaded.model is not None, loaded.findings
-    assert {e.type for e in loaded.model.equipment} == BULK_TYPES
+    # every bulk type but the dryer (PLAN 5.8c), whose sample is grain-dryer.takeoff.yaml
+    assert {e.type for e in loaded.model.equipment} == BULK_TYPES - {"dryer"}
     assert [str(f) for f in tk.check(loaded)] == []
 
 

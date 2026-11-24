@@ -119,6 +119,11 @@ class ProcessWatch:
     _taking: dict[str, bool] = field(default_factory=dict)
     #: Material came into the bin on a tick no link took from it, since one last did.
     _fed: dict[str, bool] = field(default_factory=dict)
+    #: ``moisture_within`` (PLAN 5.8c): each watched bin's or discharge's arrivals, as
+    #: (dry kg, water kg) per window from its ``after_s``, and the time the run reached.
+    arrivals: dict[str, list[list[float]]] = field(default_factory=dict)
+    _moisture: dict[str, Any] = field(default_factory=dict)
+    reached: float = 0.0
 
     @classmethod
     def build(cls, checks: Any, components: list[Any]) -> ProcessWatch | None:
@@ -164,9 +169,26 @@ class ProcessWatch:
             ]
             watch._taking[bid] = False
             watch._fed[bid] = False
+        for cid, spec in checks.moisture_within.items():
+            watch._moisture[cid] = (by_id[cid].node, spec)
+            watch.arrivals[cid] = []
         return watch
 
     def record(self, time: float) -> None:
+        self.reached = time
+        for cid, (node, spec) in self._moisture.items():  # PLAN 5.8c: what arrived this tick
+            if time <= spec.after_s + 1e-9:
+                continue
+            k = int((time - spec.after_s - 1e-9) // spec.window_s)
+            windows = self.arrivals[cid]
+            while len(windows) <= k:
+                windows.append([0.0, 0.0])
+            if hasattr(node, "arrived"):
+                windows[k][0] += node.arrived
+                windows[k][1] += node.arrived_water
+            else:
+                windows[k][0] += node.taken
+                windows[k][1] += node.water_taken
         for tid, after_s in self.after.items():
             if time + TIME_EPS >= after_s:
                 self.bands[tid].add(self.tanks[tid].node.level)

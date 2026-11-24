@@ -140,7 +140,8 @@ def test_faults_stuck_and_signal_fail_at_the_ne43_levels():
         ({"measures": "TK_09.level"}, "TK_09 is no component; level is measured on a tank"),
         (
             {"measures": "TK_01.flow"},
-            "TK_01 is a tank; flow is measured on a damper, duct, fan, heat_exchanger, pipe, pump",
+            "TK_01 is a tank; flow is measured on a burner, damper, dryer, duct, fan, "
+            "heat_exchanger, pipe, pump",
         ),
         ({"measures": "TK_01.volume"}, "String should match pattern"),
         ({"range": [2.0, 0.0]}, "range \\[lo, hi\\] needs lo < hi"),

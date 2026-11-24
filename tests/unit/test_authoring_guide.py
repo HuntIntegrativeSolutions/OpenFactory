@@ -67,6 +67,8 @@ def test_the_type_table_is_the_codes():
             assert "`bottom`, `top`" in ends
         elif kind == "heat_exchanger":  # PLAN 5.8a: a connection names a side
             assert re.findall(r"`([a-z]+)`", ends) == ["hot", "cold"], ends
+        elif kind == "dryer":  # PLAN 5.8c: a connection names its air side
+            assert re.findall(r"`([a-z]+)`", ends) == ["air"], ends
         else:
             assert re.findall(r"`([a-z]+)`", ends) == list(PIPE_PORT_NAMES.get(kind, ())), kind
 
@@ -107,3 +109,13 @@ def test_the_guide_says_how_to_read_a_heat_exchanger() -> None:
         "kW",
     ):
         assert word in body, word
+
+
+def test_the_guide_says_how_to_read_a_burner_and_a_dryer() -> None:
+    """PLAN 5.8c: a burner's heat and air, a dryer's two sides and ratings, a material's moisture;
+    and the burner's sentence, with the safety functions left out of the takeoff."""
+    section = TEXT.split("### Burners and dryers", 1)[1].split("\n## ", 1)[0]
+    assert "This scene models no burner management and no combustion safety." in section
+    for word in ("max_kw", "min_air_kg_s", "DR-1.air", "capacity_kg_s", "travel_s",
+                 "moisture", "drying_constant_per_s", "equilibrium_moisture"):  # fmt: skip
+        assert word in section, word

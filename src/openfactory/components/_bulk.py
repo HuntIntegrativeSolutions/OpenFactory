@@ -25,6 +25,8 @@ def outlet_point(comp: Any) -> list[float]:
         return _ahead(comp, cfg.width, cfg.height)
     if comp.type == "bulk_belt":
         return _ahead(comp, cfg.length, 0.0)
+    if comp.type == "dryer":  # its discharge end, under the drum
+        return _ahead(comp, cfg.length, -cfg.diameter / 2)
     return [float(v) for v in comp.config.position]
 
 

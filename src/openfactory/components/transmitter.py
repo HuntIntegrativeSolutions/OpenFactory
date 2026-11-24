@@ -44,6 +44,12 @@ class Transmitter(Component):
     def flow_built(self, by_id: dict[str, Any]) -> None:
         name, quantity, *rest = self.config.measures.split(".")  # type: ignore[attr-defined]
         target = by_id[name]
+        if quantity == "moisture":  # PLAN 5.8c: a bin's contents, a carrier's product out
+            self._read = _moisture_reader(target)
+            return
+        if target.type == "dryer":  # its air side; its temperature is its zone's
+            self._read = _link_reader(target.air, quantity)
+            return
         if target.type == "heat_exchanger":  # HX_01.cold.temperature: that side's outlet
             side = target.side(quantity)
             if rest[0] == "temperature":
@@ -117,21 +123,49 @@ def _air_reader(target: Any, quantity: str) -> Callable[[], float]:
     import math
 
     link = getattr(target, "link", None)
-    node = target.node if link is None else None
+    if link is not None:
+        return _link_reader(link, quantity)
+    node = target.node
 
     def head(n: Any) -> float:
         return n.head if math.isfinite(n.head) else 0.0
 
-    if link is not None:
-        if quantity == "temperature":
-            return lambda: link.temperature  # type: ignore[no-any-return]
-        if quantity == "flow":
-            return lambda: flownet.flow_m3h(link)
-        if quantity == "pressure":
-            return lambda: head(link.end[0])
-        return lambda: flownet.relative_humidity(link.temperature, link.humidity)
     if quantity == "temperature":
         return lambda: node.temperature  # type: ignore[no-any-return]
     if quantity == "pressure":
         return lambda: head(node)
     return lambda: flownet.relative_humidity(node.temperature, node.humidity)
+
+
+def _link_reader(link: Any, quantity: str) -> Callable[[], float]:
+    """What a transmitter reads on an air link: its outlet's temperature, flow (m³/h actual),
+    pressure at its ``to`` end, or humidity (%RH; a dryer's is what it gives the air)."""
+    import math
+
+    if quantity == "temperature":
+        return lambda: link.temperature  # type: ignore[no-any-return]
+    if quantity == "flow":
+        return lambda: flownet.flow_m3h(link)
+    if quantity == "pressure":
+        return lambda: (lambda n: n.head if math.isfinite(n.head) else 0.0)(link.end[0])  # type: ignore[no-any-return]
+    w = (lambda: link.w_out) if isinstance(link, flownet.DryerAir) else (lambda: link.humidity)
+    return lambda: flownet.relative_humidity(link.temperature, w())
+
+
+def _moisture_reader(target: Any) -> Callable[[], float]:
+    """Moisture, % wet basis (PLAN 5.8c): a bin's contents; a carrier's (or a dryer's) product at
+    its outlet, holding its last reading while none is there."""
+    if target.type == "bin":
+        return target.moisture  # type: ignore[no-any-return]
+    if target.type == "dryer":
+        return lambda: target.moisture  # type: ignore[no-any-return]
+    ring = target.link
+    last = [0.0]
+
+    def read() -> float:
+        now = ring.moisture() if ring.water else None
+        if now is not None:
+            last[0] = now
+        return last[0]
+
+    return read
