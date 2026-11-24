@@ -26,12 +26,12 @@
    "python": "CPython 3.11.15 (Clang 22.1.3 )"
   },
   "tank-level-pid": {
-   "score": 0.002333,
-   "step_ms": 0.262,
-   "calibration_ms": 112.18,
+   "score": 0.002989,
+   "step_ms": 0.56,
+   "calibration_ms": 187.253,
    "parts": 3,
-   "candidate_ms": 41.172,
-   "candidate_score": 0.006356,
+   "candidate_ms": 73.14,
+   "candidate_score": 0.007652,
    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
    "python": "CPython 3.11.15 (Clang 22.1.3 )"
   }

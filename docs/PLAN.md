@@ -1313,6 +1313,30 @@ runs the sorting program against it; a box visibly gets pushed.
         0.18 to 0.26 ms a tick here, the script's scan included, score 0.0023 to 0.0024 over
         four runs. Its entry was measured with the new `--update --only tank-level-pid`, so the
         conveyor entries (and the switch rule's local values) are unchanged.
+      - *Re-pinned (2026-11-23, ruled the same day, ruling 2):* tank-level-pid's margin had
+        shrunk (the fresh-clone CI of 0159ebe measured +26.4 %, of 143056d +14.6 to +18.3 %).
+        Scored with the gate's own measure (`bench.measure`, `candidate_score`) at `d889c7a`
+        (before the air network), `67c6bab` and `143056d`, nine runs each, interleaved in
+        rotating order, each commit from its own clone, load average 4.4 to 5.1:
+        - `d889c7a`: 0.007053, 0.006957, 0.007176, 0.007256, 0.007004, 0.006796, 0.007383,
+          0.006774, 0.007250; median 0.007053, range 8.6 % of it;
+        - `67c6bab`: 0.008009, 0.007438, 0.007596, 0.007230, 0.007744, 0.007186, 0.007424,
+          0.007076, 0.007768; median 0.007438, range 12.5 %;
+        - `143056d`: 0.007485, 0.007857, 0.007708, 0.007606, 0.007340, 0.008223, 0.007356,
+          0.007226, 0.007220; median 0.007485, range 13.4 %.
+        `143056d` is 6.1 % above `d889c7a` by median, inside each commit's range, so by the
+        ruling's test it was not removed. It is not noise: `143056d` was slower in 7 of 9
+        paired rounds (signed-rank sum 3 for the faster rounds, under the 5 that n = 9 needs),
+        and `67c6bab` alone in 8 of 9, so about 6 % is code, entering with `67c6bab` (the
+        ingredient fractions solved as temperatures are). A profile of 1,000 ticks agrees: 915.5
+        Python calls a tick at `143056d` against 880.5 at `d889c7a` (21 more `id`, a
+        `solve_energy` and a `mix_scalars` frame). The other 11 % is the machine:
+        `d889c7a`, which has no air code, scores 11 % above the 2026-11-10 baseline (0.006356).
+        The machine was not quiet: load 4.4 to 5.1, a file-sync service at about 18 % CPU.
+        Re-pinned by `bench.py --update --only tank-level-pid`: candidate score 0.007652 (step
+        0.560 ms, candidate 73.14 ms; the old calibration's 0.002989), inside the `143056d`
+        runs; a gate run right after: +4.9 %, ok. The 25 % limit is unchanged; the conveyor
+        entries are unchanged.
       **60 fps at 200 parts (ruled 2026-11-04):** measure frame time on the software renderer
       and on the owner's machine through a number in the stats overlay; instance part meshes and
       merge static belt geometry if needed; report before and after.
