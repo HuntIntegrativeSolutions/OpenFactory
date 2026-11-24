@@ -376,6 +376,8 @@ CC-BY GLTF models replace primitives where it helps readability.
 | `duct` | — | — | Air link: `(f·L/D + Σk)·ρv²/2`, round or rectangular, at its upstream density; optional loss to ambient. | 5 (5.8b) |
 | `fan` | run, speed (opt) | running, flow_sw | Air link: the pump's curve in Pa at standard air, scaled by inlet density; affinity laws by speed; trip and slipping faults. | 5 (5.8b) |
 | `damper` | position (AO, opt) | position_fb (AI), opened, closed | Air link: `open_k` on its face, a linear or equal-percentage capacity with leakage; strokes in `travel_s`; fail position; jammed fault. | 5 (5.8b) |
+| `burner` | run, firing_rate (opt) | flame (a training signal) | Air link adding `firing × max_kw` to its air (`T_in + Q/(ṁ·cp)`), held at its turndown while firing, no heat below `min_air_kg_s`; no fuel, no combustion, no safety function: a scene with one says so (lint E111, a viewer banner); flame_out and drift faults; rise warning W221. | 5 (5.8c) |
+| `dryer` | run, speed (opt) | running, motion, plugged, temp (AI), moisture (AI) | Carrier of the solids network and link of the air network with one zone: backward Euler on zone and product, first-order drying toward the equilibrium moisture with the rate scaled by the zone's rise; water into the air; wet_feed fault. | 5 (5.8c) |
 | `scenery` | — | — | A body only: a box of `size` in `color`, or a mesh; no I/O, no physics, parts pass through. The body of the `driven_item` and `variable_item` library composites. | 5 (5.2c) |
 
 #### Milestone 1 behavior as built
@@ -4714,7 +4716,7 @@ trusts it.
         ingredient by mass. Not started before the owner orders it.
   - [ ] 5.7d Later (ruling 4): bagging and any bulk-to-parts type (a bag filler making cartons).
         Not started before the owner orders it.
-- [ ] 5.8 Air and heat. ADR first: temperature added to the flow network. Then fan or blower,
+- [x] 5.8 Air and heat. ADR first: temperature added to the flow network. Then fan or blower,
       damper, heat exchanger, dryer, burner. A simulated burner is a training picture only: no
       burner management, no flame safety, and the scene says so.
       *ADR (2026-11-22, second set, ruling 5):* [ADR-0007](adr/ADR-0007-air-and-heat.md),
@@ -4851,8 +4853,9 @@ trusts it.
           interleaved, load 4 to 5), before (`67c6bab`) and after: `tank-level-pid` 306, 394,
           370 and 397, 341, 395; `hx-temperature-loop` 548, 566, 529 and 525, 454, 577;
           `air-heating-coil` 710, 839, 788 (no before: it cannot load without the air types).
-  - [ ] 5.8c `burner`, `dryer`, and moisture and temperature in the solids network (decisions
-        9 to 11, amending ADR-0006), with the scene `grain-dryer`. Next round (ruling 4). Done
+  - [x] 5.8c `burner`, `dryer`, and moisture and temperature in the solids network (decisions
+        9 to 11, amending ADR-0006), with the scene `grain-dryer` (renamed
+        `bulk-dryer-moisture` by the round's order, 2026-11-23). Next round (ruling 4). Done
         when:
         - water and energy balance every tick;
         - a burner's statement is enforced by a lint error and shown in a viewer banner, and the
@@ -4862,6 +4865,62 @@ trusts it.
         - `grain-dryer` has checks that a do-nothing program and a wrong program fail at
           300 s;
         - everything else 5.8a lists is done for these types too.
+        *Done (2026-11-23, ruled the same day, ruling 3):*
+        - `burner` (`components/burner.py`, `flownet.Burner`): an air link adding `firing ×
+          max_kw` to its air, `T_in + Q/(ṁ·cp)`, a constant term in the energy solve; held at
+          `min_fire_pct` while firing; `flame` after `light_off_s` with at least `min_air_kg_s`
+          of air, and no heat in a tick with less (the no-flow rule); no clamp. Faults
+          `flame_out`, `drift`. It models no flame, no fuel train, no purge and no interlock;
+          the component reference opens with the sentence, lint E111 requires it in a burner
+          scene's description, the viewer shows it in a banner (`web/src/burnerbanner.ts`),
+          `context_md` writes it, and `tests/unit/test_burner_scenes.py` fails a shipped burner
+          scene whose header, description, guide or CONTEXT lacks it. Lint W220 (no fan in its
+          part of the air network), W221 (the rise above 500 K, `max_kw / (min_air_kg_s ×
+          cp_air)`).
+        - `dryer` (`components/dryer.py`; `solidsnet.DryerRing` and `flownet.DryerAir`): a carrier
+          and an air link with one zone, solved with the product on its ring as one lump by a
+          backward Euler step whose balance (evaporation linear in the rise, the vapour's
+          enthalpy at the new temperature) is a quadratic, solved in closed form; no drying at or
+          below ambient, never below the equilibrium. Ports run, speed, running, motion,
+          plugged, temp, moisture; faults those of a carrier and `wet_feed`. Lint E112. ADR-0007,
+          "As built: 5.8c", has the decisions beyond the ADR (the ring in the lump, the water
+          in the same tick's solve, a loop through a dryer refused).
+        - Moisture and heat in the solids network: a `wet` mode, on with a moist material or a
+          dryer; materials gain `moisture`, `specific_heat`, `equilibrium_moisture`,
+          `drying_constant_per_s`; a supply `temperature_c`. Every bulk scene records the same
+          bytes at 60 s (`build_kit --check`: every kit current; run references unchanged).
+        - `moisture_within` (whole windows of `window_s` after `after_s`, each arrival's
+          mass-weighted moisture in the band, a window with none failing); a transmitter reads
+          `<bin or carrier or dryer>.moisture` and a dryer's zone `temperature`.
+        - `tests/unit/test_dryer.py` (18), hand-worked: 10 kW on 0.5 kg/s at w = 0.005 rises
+          19.696 K; turndown and light-off; no air with the burner firing (temperatures hold at
+          ambient, no heat); flame out; water and energy balanced every tick through starts,
+          stops and a wet feed; the evaporation rate at the solved zone temperature; no product
+          (the zone at `(ṁ·cp·T_in + UA·T_amb)/(ṁ·cp + UA)`); stability at 0.02 s (the
+          scheduler's only rate) and 0.002 s, a 10 J/K zone at 14 times its design air
+          (explicit Euler's `ṁ·cp·dt/C` 4.8): monotone, never above its air, both ending at
+          183.812038 °C; lint E111, E112, W220, W221; the transmitters; `moisture_within`.
+          Over 300 s on the test line: water worst 1.1e-11 kg (6.244 kg evaporated), energy
+          worst 1.8e-4 J of 32.88 MJ fired.
+        - The scene `bulk-dryer-moisture` (`grain-dryer` in ADR question 12, renamed by the
+          round's order): an airlock feeds wet grain (22 %) into a rotary dryer; a fan and a
+          burner heat the air; a PI loop on the exhaust (70 °C) sets the firing rate; at 120 s
+          the feed steps from 70 % to 100 %. Stand-in: 60 s, exhaust 67.01 to 69.60 °C from 40
+          s, grain 16.03 to 16.17 %; 300 s, 67.01 to 70.00 °C and 15.90 to 16.17 %. OpenPLC v3
+          (`b5d4135`, native, 100 ms polling): 60 s, 66.28 to 69.43 °C and 16.07 to 16.21 %;
+          300 s, 66.27 to 70.00 °C and 15.90 to 16.21 %. A do-nothing program fails both
+          process checks at 60 s and 300 s (15.00 °C, no grain); a tenth of the gain fails them
+          at both. Over 300 s: water worst 9.9e-12 kg (15.58 kg into the air), energy worst
+          1.5e-4 J of 109.04 MJ fired. Stand-in, OpenPLC program, lockfiles, guide, kit.
+        - Takeoff, scaffold, layout and the authoring guide: `burner` an air row,
+          `dryer` a bulk row with its air side `DR-1.air`, the materials' moisture keys; scaffold
+          writes the sentence. Sample `tests/takeoffs/grain-dryer.takeoff.yaml`.
+        - Tick time, µs per tick (stand-in scan and step, 60 s, five runs interleaved, load 3.3
+          to 3.9), before (`3e8eeef`) and after: `air-heating-coil` 523, 725, 571, 598, 683
+          and 544, 458, 452, 538, 447; `silo-batch-weigh` 202, 180, 179, 184, 172 and 132,
+          130, 276, 130, 308; `bulk-dryer-moisture` 874, 826, 842, 1019, 854 (no before: it
+          cannot load without the new types). The gate's score on `tank-level-pid`, five runs:
+          0.007542 before, 0.007472 after (medians).
 - [ ] 5.9 Process fill-ins. Check valve, relief valve, agitator, filter, and flow, pressure and
       temperature kinds of transmitter where missing.
 - [ ] 5.10 Discrete fill-ins. Curve, incline, scale or checkweigher, code reader, stack light,

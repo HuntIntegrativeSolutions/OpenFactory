@@ -417,6 +417,52 @@ its checks at 60 s and 300 s.
   line number (`500x400-SA-1`, `315-SA-3`); a connection between an air item and a liquid one is
   an error. Layout puts the air items on their own line beside the process line.
 
+### As built: 5.8c (2026-11-23)
+
+- **The burner** is `Burner` in `core/flownet.py`, an air link whose outlet is `T_in + Q/(ṁ·cp)`:
+  in the energy solve, its inlet's temperature plus a constant term. It adds heat only in a solve
+  where at least `min_air_kg_s` of air flows through it (the no-flow rule), so nothing heats still
+  air; `flame` follows decision 9 (light-off after `run` with that air, false at once otherwise).
+  Its pressure drop is a resistance from `design_air_m3h` and `design_drop_pa` (decision 9 gave it
+  none). Its `drift` fault walks its firing rate. Lint E111 (the sentence), W220 (no fan in its part
+  of the air network), W221 (the rise). Every shipped burner scene carries the sentence in its
+  header, description, guide and CONTEXT (`tests/unit/test_burner_scenes.py`); `context_md` writes
+  it on its own line; the viewer's banner shows it.
+- **The dryer** is a `DryerRing` (a carrier, `core/solidsnet.py`) and a `DryerAir` (an air link,
+  `core/flownet.py`) on one component. Decision 10's zone takes the product on the ring into its
+  lump: the zone and every slot come to one temperature each step, with the slots' enthalpy as
+  state, so the term `ṁ_product·c_product` at the inlet temperature becomes the ring's storage, and
+  product just in joins at the next step at its own temperature. With evaporation linear in the
+  rise and the vapour's enthalpy taken at the zone's new temperature, the step's balance is a
+  quadratic in `T_new`; it is solved in closed form (the root that tends to the linear one), so
+  energy closes to rounding with no iteration. Below ambient it is solved without drying; where the
+  rate would take a slot below its equilibrium in a step, all the excess goes. The water leaves the
+  slots and enters the air in the same step: the air solve runs before the solids step (decision 13
+  has the solids step dry with the last tick's zone; the implicit zone of decision 10's amendment
+  needs the water with the zone it is solved with). A solve with a dryer mixes humidity and solves
+  temperatures twice, so downstream air carries the water; a recirculation loop through a dryer is
+  refused at run time (not modelled in 5.8c). Lint E112 (an air end naming nothing or a non-air
+  item). The `wet_feed` fault's extra water is counted (`injected_water`, `injected_heat`).
+- **Moisture in the solids network** (decision 11) is a `wet` mode of the network, on when a
+  material has moisture or a scene has a dryer: water and enthalpy beside each kg of dry solid, in
+  bins (well mixed), slots, supplies (`water_ratio`, `heat_per_kg` from the material and the
+  supply's `temperature_c`) and discharges. Capacities, slots and rates are dry mass; a bin's
+  `initial_mass_kg`, capacity, weight and level are on the total. Every bulk scene with neither
+  records the same bytes.
+- **The largest tick.** The scheduler has one rate, 50 Hz (`Runtime`, `DEFAULT_RATE_HZ`), so the
+  stability test runs at 0.02 s and at 0.002 s.
+- **Checks and transmitters.** `moisture_within` on a bin or a bulk discharge: in each whole window
+  (`window_s`, default 10 s) from `after_s`, the mass-weighted moisture of what arrived in the band;
+  a window with nothing arriving fails. A transmitter reads `<bin or carrier>.moisture` and a
+  dryer's `temperature` (its zone), `flow`, `pressure` and `humidity`.
+- **The scene** is `bulk-dryer-moisture` (question 12 named it `grain-dryer`; renamed by the round's
+  order, 2026-11-23): a rotary airlock feeding wet grain into a rotary dryer, a fan and a burner,
+  a PI loop on the exhaust temperature, and a feed step at 120 s.
+- **The takeoff** has `burner` (an air link, joined by connection rows) and `dryer` (a bulk link by
+  `params.from`/`to`, its air side a line end `DR-1.air` with one connection in and one out, joined
+  directly as an exchanger's side is), and the materials' moisture keys. Scaffold writes the
+  sentence into a scene with a burner.
+
 ## Options rejected, and why
 
 - **Compressible air with pressure dynamics** (air stored in ducts and chambers, solved in time).

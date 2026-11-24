@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="35.00" TargetName="OpenFactory" TargetType="Controller" ContainsContext="true" Owner="OpenFactory">
+<Controller Use="Context" Name="OpenFactory">
+<Tags>
+<Tag Name="BRN_01_FL_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Air Burner — Flame: a training signal for the program, not a model of a flame detector]]></Description>
+</Tag>
+<Tag Name="DRY_01_PLUG_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Grain Rotary Dryer — Plug switch at its product outlet]]></Description>
+</Tag>
+<Tag Name="DRY_01_RUN_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Grain Rotary Dryer — Running feedback]]></Description>
+</Tag>
+<Tag Name="DRY_01_ZSS_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Grain Rotary Dryer — Zero-speed switch: on while the drum turns]]></Description>
+</Tag>
+<Tag Name="FAN_01_FS_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Supply Air Fan — Airflow switch]]></Description>
+</Tag>
+<Tag Name="FAN_01_RUN_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Supply Air Fan — Running feedback]]></Description>
+</Tag>
+<Tag Name="RV_01_PLUG_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Feed Rotary Airlock — Plug switch at its outlet]]></Description>
+</Tag>
+<Tag Name="RV_01_RUN_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Feed Rotary Airlock — Running feedback]]></Description>
+</Tag>
+<Tag Name="SIM_HEARTBEAT_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops]]></Description>
+</Tag>
+<Tag Name="BRN_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Air Burner — Fire command]]></Description>
+</Tag>
+<Tag Name="DRY_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Grain Rotary Dryer — Run command]]></Description>
+</Tag>
+<Tag Name="FAN_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Supply Air Fan — Run command]]></Description>
+</Tag>
+<Tag Name="RV_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Feed Rotary Airlock — Run command]]></Description>
+</Tag>
+<Tag Name="MT_01_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dried Grain Moisture — Process value [0 to 40 %]]]></Description>
+</Tag>
+<Tag Name="TT_01_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Exhaust Air Temperature — Process value [0 to 150 °C]]]></Description>
+</Tag>
+<Tag Name="TT_02_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Inlet Air Temperature — Process value [0 to 300 °C]]]></Description>
+</Tag>
+<Tag Name="BRN_01_FR_AO" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Air Burner — Firing rate, held at min_fire_pct or above while firing [0 to 100 %]]]></Description>
+</Tag>
+<Tag Name="RV_01_SPD_AO" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Dryer Feed Rotary Airlock — Speed command [0 to 100 %]]]></Description>
+</Tag>
+</Tags>
+</Controller>
+</RSLogix5000Content>

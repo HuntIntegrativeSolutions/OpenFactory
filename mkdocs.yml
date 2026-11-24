@@ -74,6 +74,7 @@ nav:
       - guides/silo-batch-weigh.md
       - guides/hx-temperature-loop.md
       - guides/air-heating-coil.md
+      - guides/bulk-dryer-moisture.md
   - Reference:
       - scene-format.md
       - editor.md

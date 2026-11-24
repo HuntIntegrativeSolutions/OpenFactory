@@ -1,0 +1,156 @@
+# OpenFactory example scene — training and demo use only. Not a safety-rated simulation.
+# This scene models no burner management and no combustion safety.
+# PLAN 5.8c (ADR-0007 decisions 9 to 11): a rotary dryer drying wet grain. A rotary airlock feeds
+# wet grain (22 % moisture) from an intake line into a rotary dryer; dried grain leaves to a
+# conveyor. A fan draws outside air through a burner and across the dryer, and the moist air
+# leaves by a stack. The PLC holds the dryer's exhaust temperature at 70 °C with a PI loop on the
+# burner's firing rate; at 120 s the feed steps up by 43 % (the airlock from 70 % to 100 %), the
+# disturbance the loop must reject. The burner is a heat source for that loop and nothing else:
+# no fuel, no flame, no purge and no interlock are modelled.
+# Guide: docs/guides/bulk-dryer-moisture.md. PLC programs: examples/openplc/bulk-dryer-moisture.st
+# (OpenPLC) and examples/pyplc/bulk-dryer-moisture.py (stand-in script).
+openfactory: "0.1"
+scene:
+  name: bulk-dryer-moisture
+  description: A PI loop in the PLC holds a grain dryer's exhaust at 70 °C on a burner's firing rate while the wet feed steps up. This scene models no burner management and no combustion safety.
+  author: HIS Controls
+  seed: 31
+  units: meters
+  ambient_c: 15
+plc:
+  protocol: modbus_tcp
+checks:                            # PLAN 5.8c: `openfactory test` grades a program against these
+  duration_s: 60
+  value_within:
+    TT_01: {band: [66, 74], after_s: 40}  # the exhaust held at 70 °C, through the feed step
+  moisture_within:
+    DIS_01: {band: [13, 19], after_s: 40, window_s: 10}  # the grain dried to 16 % or so
+  never_saturated: true            # no air stream above 100 %RH
+materials:
+  - name: grain
+    bulk_density: 720
+    moisture: 22
+    specific_heat: 1.6
+    equilibrium_moisture: 12
+    drying_constant_per_s: 0.06
+    description: Shelled grain from the field, before drying (its constants are illustrative).
+components:
+  # --- the product -------------------------------------------------------------------------
+  - id: LN_01
+    type: bulk_supply
+    description: Wet Grain Intake Line
+    position: [-3.5, 3.2, 0]
+    material: grain
+  - id: RV_01
+    type: rotary_airlock
+    description: Dryer Feed Rotary Airlock
+    position: [-3.5, 2.6, 0]
+    from: LN_01
+    to: DRY_01
+    capacity_kg_s: 0.7
+    io:
+      run: RV_01_RUN_DO
+      speed: RV_01_SPD_AO
+      running: RV_01_RUN_DI
+      plugged: RV_01_PLUG_DI
+  - id: DRY_01
+    type: dryer
+    description: Grain Rotary Dryer
+    position: [-3, 1.5, 0]
+    from: RV_01
+    to: DIS_01
+    air_from: BRN_01
+    air_to: DU_02
+    capacity_kg_s: 1.0
+    travel_s: 20
+    design_air_c: 80
+    design_air_m3h: 7000
+    design_drop_pa: 500
+    zone_heat_capacity_kj_per_k: 50
+    ua_w_per_k: 40
+    length: 6
+    diameter: 1.5
+    io:
+      run: DRY_01_RUN_DO
+      running: DRY_01_RUN_DI
+      motion: DRY_01_ZSS_DI
+      plugged: DRY_01_PLUG_DI
+  - id: DIS_01
+    type: bulk_discharge
+    description: Dried Grain Out Conveyor
+    position: [4, 0.6, 0]
+  # --- the air -----------------------------------------------------------------------------
+  - id: AI_01
+    type: air_inlet
+    description: Dryer Air Intake
+    position: [-9, 2.5, 3]
+    temperature_c: 15
+    humidity_pct: 60
+  - id: FAN_01
+    type: fan
+    description: Dryer Supply Air Fan
+    position: [-7, 2.5, 3]
+    from: AI_01
+    to: BRN_01
+    design_flow_m3h: 7500
+    design_pressure_pa: 1200
+    io:
+      run: FAN_01_RUN_DO
+      running: FAN_01_RUN_DI
+      flow_sw: FAN_01_FS_DI
+  - id: BRN_01
+    type: burner
+    description: Dryer Air Burner
+    position: [-5, 2.5, 3]
+    from: FAN_01
+    to: DRY_01
+    max_kw: 500
+    min_fire_pct: 10
+    light_off_s: 2
+    min_air_kg_s: 1.2
+    design_air_m3h: 7000
+    design_drop_pa: 150
+    io:
+      run: BRN_01_RUN_DO
+      firing_rate: BRN_01_FR_AO
+      flame: BRN_01_FL_DI
+  - id: DU_02
+    type: duct
+    description: Dryer Exhaust Duct
+    position: [4, 3.5, 3]
+    from: DRY_01
+    to: AO_01
+    diameter: 0.6
+    length: 6
+    path: [[3.0, 4.2, 0], [5, 4.2, 3]]
+  - id: AO_01
+    type: air_outlet
+    description: Dryer Exhaust Stack
+    position: [5, 5, 3]
+  # --- the measurements ----------------------------------------------------------------------
+  - id: TT_01
+    type: transmitter
+    description: Dryer Exhaust Air Temperature
+    position: [5.8, 4.4, 3.8]
+    measures: DRY_01.temperature
+    range: [0, 150]
+    lag_s: 2
+    io:
+      pv: TT_01_AI
+  - id: TT_02
+    type: transmitter
+    description: Dryer Inlet Air Temperature
+    position: [-4.2, 2.9, 3]
+    measures: BRN_01.temperature
+    range: [0, 300]
+    io:
+      pv: TT_02_AI
+  - id: MT_01
+    type: transmitter
+    description: Dried Grain Moisture
+    position: [3.4, 1.2, -1.4]
+    measures: DRY_01.moisture
+    range: [0, 40]
+    lag_s: 2
+    io:
+      pv: MT_01_AI

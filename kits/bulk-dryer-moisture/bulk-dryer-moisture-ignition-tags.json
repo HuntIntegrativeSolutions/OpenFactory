@@ -1,0 +1,521 @@
+{
+  "tags": [
+    {
+      "name": "_types_",
+      "tagType": "Folder",
+      "tags": [
+        {
+          "name": "OF_Burner",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_FiringRate": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Flame": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Fire command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Float4",
+              "documentation": "Firing rate, held at min_fire_pct or above while firing",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "FiringRate",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_FiringRate}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Flame: a training signal for the program, not a model of a flame detector",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Flame",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Flame}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Dryer",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Motion": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Plugged": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Zero-speed switch: on while the drum turns",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Motion",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Motion}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Plug switch at its product outlet",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Plugged",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Plugged}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Fan",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_FlowSw": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Airflow switch",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "FlowSw",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_FlowSw}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_RotaryAirlock",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Plugged": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Speed": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Float4",
+              "documentation": "Speed command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Speed",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Speed}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Plug switch at its outlet",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Plugged",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Plugged}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Transmitter",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Process value",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Pv",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Pv}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BULK_DRYER_MOISTURE",
+      "tagType": "Folder",
+      "tags": [
+        {
+          "documentation": "Dryer Feed Rotary Airlock",
+          "name": "RV_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "RV_01"
+            },
+            "Tag_Plugged": {
+              "dataType": "String",
+              "value": "RV_01_PLUG_DI"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "RV_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "RV_01_RUN_DI"
+            },
+            "Tag_Speed": {
+              "dataType": "String",
+              "value": "RV_01_SPD_AO"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 100.0,
+              "engLow": 0.0,
+              "engUnit": "%",
+              "name": "Speed"
+            }
+          ],
+          "typeId": "OF_RotaryAirlock"
+        },
+        {
+          "documentation": "Grain Rotary Dryer",
+          "name": "DRY_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "DRY_01"
+            },
+            "Tag_Motion": {
+              "dataType": "String",
+              "value": "DRY_01_ZSS_DI"
+            },
+            "Tag_Plugged": {
+              "dataType": "String",
+              "value": "DRY_01_PLUG_DI"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "DRY_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "DRY_01_RUN_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_Dryer"
+        },
+        {
+          "documentation": "Dryer Supply Air Fan",
+          "name": "FAN_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "FAN_01"
+            },
+            "Tag_FlowSw": {
+              "dataType": "String",
+              "value": "FAN_01_FS_DI"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "FAN_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "FAN_01_RUN_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_Fan"
+        },
+        {
+          "documentation": "Dryer Air Burner",
+          "name": "BRN_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "BRN_01"
+            },
+            "Tag_FiringRate": {
+              "dataType": "String",
+              "value": "BRN_01_FR_AO"
+            },
+            "Tag_Flame": {
+              "dataType": "String",
+              "value": "BRN_01_FL_DI"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "BRN_01_RUN_DO"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 100.0,
+              "engLow": 0.0,
+              "engUnit": "%",
+              "name": "FiringRate"
+            }
+          ],
+          "typeId": "OF_Burner"
+        },
+        {
+          "documentation": "Dryer Exhaust Air Temperature",
+          "name": "TT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "TT_01"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "TT_01_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 150.0,
+              "engLow": 0.0,
+              "engUnit": "°C",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "documentation": "Dryer Inlet Air Temperature",
+          "name": "TT_02",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "TT_02"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "TT_02_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 300.0,
+              "engLow": 0.0,
+              "engUnit": "°C",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "documentation": "Dried Grain Moisture",
+          "name": "MT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "MT_01"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "MT_01_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 40.0,
+              "engLow": 0.0,
+              "engUnit": "%",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "accessRights": "Read_Only",
+          "dataType": "Boolean",
+          "documentation": "OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops",
+          "enabled": true,
+          "historyEnabled": false,
+          "name": "SIM_HEARTBEAT",
+          "opcItemPath": "nsu=urn:openfactory:sim;s=SIM_HEARTBEAT_DI",
+          "opcServer": "OpenFactory",
+          "tagType": "AtomicTag",
+          "valueSource": "opc"
+        }
+      ]
+    }
+  ],
+  "version": "8.3.0"
+}
