@@ -167,6 +167,8 @@ from and drops into in its own `params`, `from` and `to`, by tag. See "Bulk item
 | `diverter_arm` | a swinging diverter arm | `length` | `extend` DO, `extended` DI, `retracted` DI | |
 | `distance_sensor` | an analog distance or height sensor | | `distance` AI, `switching` AI | |
 | `color_sensor` | a colour or mark sensor | `teach` | `match` DI, `detect` DI | |
+| `code_reader` | a barcode or 2D code reader | | `read` DI, `code` AI, `no_read` DI | |
+| `scale` | a weigh platform or load cells under a belt (a checkweigher's) | | `weight` AI | |
 | `pick_and_place` | a pick-and-place unit | `travel`, `stroke` | `traverse` DO, `lower` DO, `grip` DO, `at_pick` DI, `at_place` DI, `lowered` DI, `holding` DI, `contact` DI | |
 | `box_emitter` | a parts source for a demo | `interval_s`, `parts` | `enable` DO | |
 | `part_remover` | a parts sink past a belt's end | `size` | | |

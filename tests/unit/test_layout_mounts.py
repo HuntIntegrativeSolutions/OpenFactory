@@ -24,6 +24,8 @@ NEEDS = {
     "pusher": ({"stroke": 0.6, "extend_time_s": 0.4}, ("extend", "DO")),
     "stopper": ({}, ("raise", "DO")),
     "diverter_arm": ({"length": 0.4}, ("extend", "DO")),
+    "code_reader": ({}, ("read", "DI")),  # PLAN 5.10
+    "scale": ({}, ("weight", "AI")),
 }
 CASES = [(t, r, {}) for t in MOUNT_TYPES for r in ("left", "right")]
 CASES += [("distance_sensor", r, {"axis": "-y"}) for r in ("left", "right")]  # on the centre

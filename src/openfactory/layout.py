@@ -93,7 +93,8 @@ AIR_LINE_Z_M = 2.5
 AIR_LINE_Y_M = 1.2
 BELTS = ("belt_conveyor", "roller_conveyor")
 CONVEYORS = (*BELTS, "turntable", "lift")
-RAIL_DEVICES = ("photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm")
+RAIL_DEVICES = ("photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm",
+                "code_reader", "scale")  # fmt: skip
 #: The solids network's types (PLAN 5.7b), and those of them that are links (``from``/``to``).
 BULK_LINKS = (
     "rotary_airlock", "slide_gate", "screw_conveyor", "bucket_elevator", "bulk_belt", "dryer",
@@ -485,14 +486,20 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
     def length(i: Item) -> float:
         return float(i.cfg.length)
 
+    def slope(i: Item) -> tuple[float, float]:
+        """``(cos, sin)`` of a belt's ``incline_deg`` (PLAN 5.10): its run and its rise."""
+        r = math.radians(float(getattr(i.cfg, "incline_deg", 0.0) or 0.0))
+        return math.cos(r), math.sin(r)
+
     def ends(i: Item, pos: Vec3, heading: float) -> tuple[Vec3, Vec3]:
-        """Infeed and discharge points of a conveyor at ``pos``."""
+        """Infeed and discharge points of a conveyor at ``pos`` (an incline's discharge raised)."""
         back = -length(i) / 2 if i.type == "turntable" else 0.0
+        c, s = slope(i)
         a = rotate_y((back, 0.0, 0.0), heading)
-        b = rotate_y((back + length(i), 0.0, 0.0), heading)
+        b = rotate_y((back + length(i) * c, 0.0, 0.0), heading)
         return (
             (pos[0] + a[0], pos[1], pos[2] + a[2]),
-            (pos[0] + b[0], pos[1], pos[2] + b[2]),
+            (pos[0] + b[0], pos[1] + length(i) * s, pos[2] + b[2]),
         )
 
     def origin_for_infeed(i: Item, infeed: Vec3, heading: float) -> Vec3:
@@ -519,8 +526,9 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
         elif down is not None:
             pos, heading = where(down)  # type: ignore[misc]
             infeed = ends(down, pos, heading)[0]
-            back = rotate_y((length(start), 0.0, 0.0), heading)
-            at = (infeed[0] - back[0], infeed[1], infeed[2] - back[2])
+            c, s = slope(start)
+            back = rotate_y((length(start) * c, 0.0, 0.0), heading)
+            at = (infeed[0] - back[0], infeed[1] - length(start) * s, infeed[2] - back[2])
             put(start, origin_for_infeed(start, at, heading), heading, f"before {down.id}")
         else:
             lb = _local_bounds(start)

@@ -502,6 +502,57 @@ export const colorSensor: Builder = (g, ctx) => {
   };
 };
 
+/**
+ * Code reader (PLAN 5.10): the distance sensor's beam from a reader head with a dark window. ISA-101:
+ * the beam is green while it reads a code, alarm yellow on a no-read, grey with nothing in its field.
+ */
+export const codeReader: Builder = (g, ctx) => {
+  const view = distanceSensor(g, ctx);
+  const down = g.axis === "-y";
+  const head = box([0.12, 0.05, 0.08], NEUTRAL.structure, down ? [0, 0.085, 0] : [0, 0, -0.085]);
+  head.name = "head";
+  const window = box([0.06, 0.004, 0.04], NEUTRAL.slat, down ? [0, 0.059, 0] : [0, 0, -0.058]);
+  if (!down) window.rotation.x = Math.PI / 2;
+  view.object.add(head, window);
+  const beam = view.object.getObjectByName("beam") as THREE.Mesh;
+  return {
+    ...view,
+    housing: [...(view.housing ?? []), head],
+    update(state) {
+      view.update(state);
+      setColor(beam, state.reading ? ISA101.running : state.no_read ? ISA101.alarmMedium : ISA101.stopped);
+    },
+  };
+};
+
+/**
+ * Scale (PLAN 5.10): origin at the centre of the platform's top. The platform under the belt it
+ * weighs (a plate `length` by `width`, just below the belt's underside) on four load cells. No
+ * status colour: what it weighs is its reading.
+ */
+export const scale: Builder = (g) => {
+  const group = placed(g);
+  const length = num(g, "length", 0.6);
+  const width = num(g, "width", 0.5);
+  const plate = box([length, 0.02, width + 0.06], NEUTRAL.frame, [0, -0.13, 0]);
+  plate.name = "platform";
+  group.add(plate);
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) {
+      group.add(box([0.06, 0.05, 0.06], NEUTRAL.structure, [x * (length / 2 - 0.05), -0.165, z * (width / 2 - 0.02)]));
+    }
+  }
+  return {
+    id: g.id,
+    type: g.type,
+    object: group,
+    labelAnchor: new THREE.Vector3(0, -0.2, width / 2 + 0.1),
+    pickable: [],
+    housing: [plate],
+    update() {},
+  };
+};
+
 /** The `#rrggbb` colour of a scenery body as a number; the neutral grey for anything else. */
 export function sceneryColor(value: unknown): number {
   return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? parseInt(value.slice(1), 16) : 0x8b939c;

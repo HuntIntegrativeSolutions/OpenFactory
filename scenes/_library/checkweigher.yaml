@@ -1,0 +1,21 @@
+# PLAN 5.10 library composite: a checkweigher, a short belt over a scale. Training and demo use
+# only. Not a safety-rated simulation.
+openfactory: "0.1"
+composite:
+  type: checkweigher
+  description: >-
+    A checkweigher: a short belt of `length` carried on a scale's platform the same size, so
+    `weight` reads the tare plus the mass of the parts on the belt (their `mass_kg`), settling
+    with `lag_s`. A program takes the weight while one part is on it (a photo eye at its
+    discharge, or the belt stopped under it) and rejects downstream.
+  params: {length: 0.6, width: 0.5, speed_mps: 0.5, capacity_kg: 10.0, tare_kg: 0.0, lag_s: 0.0}
+  parts:
+    - {id: belt, type: belt_conveyor, description: Weigh Belt, position: [0, 0, 0],
+       length: "{length}", width: "{width}", speed_mps: "{speed_mps}"}
+    - {id: cell, type: scale, description: Load Cell, position: ["{length} / 2", 0, 0],
+       length: "{length}", width: "{width}", capacity_kg: "{capacity_kg}",
+       tare_kg: "{tare_kg}", lag_s: "{lag_s}"}
+  io:
+    run: {to: belt.run}
+    running: {from: belt.running}
+    weight: {from: cell.weight}

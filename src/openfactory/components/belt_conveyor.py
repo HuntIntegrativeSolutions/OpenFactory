@@ -86,4 +86,6 @@ class BeltConveyor(Component):
         out = {**super().geometry(), "length": self.config.length, "width": self.config.width}
         if self.config.bidirectional:
             out["bidirectional"] = True
+        if getattr(self.config, "incline_deg", 0.0):  # PLAN 5.10: only when set, so documents
+            out["incline_deg"] = self.config.incline_deg  # of level belts stay as they were
         return out

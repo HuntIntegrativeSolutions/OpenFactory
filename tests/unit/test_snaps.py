@@ -126,6 +126,10 @@ def test_every_shipped_connection_meets_and_every_meeting_pair_is_connected():
         by_id = {c.id: c for c in scene.components}
         for conn in scene.connections:
             g = best_gap(by_id[conn.from_], by_id[conn.to])
+            inside = scene.composite_of(conn.from_)
+            if inside is not None and inside == scene.composite_of(conn.to):
+                assert g is not None and g.within(0.01, 30.0), (path.name, conn, g)  # a curve
+                continue
             assert g is not None and g.within(0.01, 1.0), (path.name, conn, g)
 
 

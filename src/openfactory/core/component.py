@@ -68,6 +68,8 @@ injecting replaces the current one. The kinds (:data:`FAULT_KINDS`) and their pa
   0.5), so the drop rises with throughput, not with time. Clearing it fits a clean element.
 - ``uncoupled`` (PLAN 5.9): an agitator's shaft coupling has failed, so the motor runs
   (``running`` true) and draws nothing. The type applies it.
+- ``no_read`` (PLAN 5.10): a code reader reads nothing; every part in its field is a no-read.
+  The type applies it.
 
 Faults on DI/AI outputs are applied in :meth:`Component.write`, before the raw value is kept;
 ``jammed`` and ``slow`` reach the type's motion through :attr:`Component.speed_factor`. The fault's
@@ -96,7 +98,7 @@ from openfactory.core.world import World
 FAULT_KINDS = (
     "stuck_on", "stuck_off", "jammed", "slow", "misaligned", "noisy", "drift", "signal_fail",
     "bridge", "plugged", "trip", "slipping", "fouled", "flame_out", "wet_feed",
-    "passing", "weeping", "blinding", "uncoupled",
+    "passing", "weeping", "blinding", "uncoupled", "no_read",
 )  # fmt: skip
 #: Parameters each fault kind accepts, with their defaults.
 FAULT_PARAMS: dict[str, dict[str, Any]] = {
@@ -119,6 +121,7 @@ FAULT_PARAMS: dict[str, dict[str, Any]] = {
     "weeping": {"factor": 0.02},
     "blinding": {"per_m3": 0.5},
     "uncoupled": {},
+    "no_read": {},
 }
 
 

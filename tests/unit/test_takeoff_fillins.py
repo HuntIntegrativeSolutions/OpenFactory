@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from openfactory import takeoff as tk
@@ -50,3 +51,29 @@ def test_scaffold_joins_the_links_lays_the_agitator_in_its_tank_and_the_scene_ru
     assert loaded.component("CHK_1").state()["flow_m3h"] > 0
     assert loaded.component("PSV_1").state()["lifted"] is True
     assert loaded.component("AG_1").state()["power_kw"] > 0
+
+
+INCLINE = Path(__file__).resolve().parents[1] / "takeoffs" / "incline-reader-scale.takeoff.yaml"
+
+
+def test_layout_puts_the_belt_after_an_incline_at_its_discharge_and_devices_on_the_belt(tmp_path):
+    """PLAN 5.10: a belt's `incline_deg` from the takeoff; layout puts the next belt's infeed at
+    the incline's raised discharge end, and the code reader and scale on the belt they share a
+    loop number with (CV-3)."""
+    import math
+
+    loaded = tk.load(INCLINE)
+    assert [str(f) for f in tk.check(loaded)] == []
+    result = scaffold(loaded)
+    data = yaml.safe_load(result.text)
+    raw = {c["id"]: c for c in data["components"]}
+    up, top = raw["CV_2"], raw["CV_3"]
+    assert up["incline_deg"] == 12
+    assert top["position"][1] == pytest.approx(up["position"][1] + 2 * math.sin(math.radians(12)),
+                                               abs=1e-3)  # fmt: skip
+    assert raw["BCR_3"]["position"][1] > top["position"][1]  # over the top belt
+    assert raw["WT_3"]["position"][1] == pytest.approx(top["position"][1], abs=1e-6)
+    assert not result.overlaps, result.overlaps
+    path = tmp_path / "incline.yaml"
+    path.write_text(result.text, encoding="utf-8")
+    assert [f for f in lint_scene(path) if f.level == "error"] == []

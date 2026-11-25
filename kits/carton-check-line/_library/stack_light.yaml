@@ -1,0 +1,23 @@
+# PLAN 5.10 library composite: a three-lamp stack light on a pole. Training and demo use only.
+# Not a safety-rated simulation.
+openfactory: "0.1"
+composite:
+  type: stack_light
+  description: >-
+    A stack light: red over amber over green lamps on a pole `height` tall, each lit by its own
+    command. Lamps only: no horn, no flashing of its own (a program flashes a lamp by switching
+    its command).
+  params: {height: 0.6}
+  parts:
+    - {id: pole, type: scenery, description: Pole, position: [0, "({height} - 0.3) / 2", 0],
+       size: [0.03, "{height} - 0.3", 0.03], color: "#6b7280"}
+    - {id: green, type: pilot_light, description: Green Lamp, color: green,
+       position: [0, "{height} - 0.25", 0]}
+    - {id: amber, type: pilot_light, description: Amber Lamp, color: amber,
+       position: [0, "{height} - 0.15", 0]}
+    - {id: red, type: pilot_light, description: Red Lamp, color: red,
+       position: [0, "{height} - 0.05", 0]}
+  io:
+    red: {to: red.on}
+    amber: {to: amber.on}
+    green: {to: green.on}

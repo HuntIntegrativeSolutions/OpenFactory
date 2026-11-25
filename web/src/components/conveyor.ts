@@ -15,14 +15,23 @@ const SLAT_PITCH = 0.25;
 export const beltConveyor: Builder = (g, ctx) => {
   const length = num(g, "length", 1);
   const width = num(g, "width", 0.5);
-  const group = placed(g);
+  const outer = placed(g);
+  // PLAN 5.10: an incline's belt, rails and drums are drawn in a frame pitched about local z,
+  // `length` along the slope; its legs stand plumb from the floor under it
+  const incline = THREE.MathUtils.degToRad(num(g, "incline_deg", 0));
+  const group = incline ? new THREE.Group() : outer;
+  if (incline) {
+    group.name = "incline";
+    group.rotation.z = incline;
+    outer.add(group);
+  }
 
   const belt = asStatus(box([length, BELT_T, width], ISA101.stopped, [length / 2, -BELT_T / 2, 0]));
   belt.name = "belt";
   group.add(belt);
-  const frame = railsAndLegs(g, ctx, length, width);
+  const frame = incline ? inclineFrame(g, ctx, length, width, incline, outer) : railsAndLegs(g, ctx, length, width);
   for (const x of [0, length]) frame.push(zCylinder(0.04, width, NEUTRAL.structure, [x, -0.045, 0]));
-  group.add(...frame);
+  group.add(...frame.filter((m) => m.parent === null));
 
   // One instanced mesh for all of a belt's slats: one draw call instead of one per slat (PLAN 2.9).
   const count = Math.max(1, Math.floor(length / SLAT_PITCH));
@@ -49,11 +58,12 @@ export const beltConveyor: Builder = (g, ctx) => {
   return {
     id: g.id,
     type: g.type,
-    object: group,
+    object: outer,
     labelAnchor: new THREE.Vector3(0, 0.12, -width / 2),
     pickable: [],
     housing: frame,
-    defaultHousing: frameModel(g, ctx, length, width, true),
+    // the frame model is straight and level: an incline keeps its primitive frame
+    defaultHousing: incline ? undefined : frameModel(g, ctx, length, width, true),
     update(state) {
       arrow?.update(state);
       setColor(belt, state.running ? ISA101.running : ISA101.stopped);
@@ -150,6 +160,29 @@ function pedestalModel(pedestal: number): DefaultHousing | undefined {
       { part: "base", at: [0, top - pedestal, 0] },
     ],
   };
+}
+
+/**
+ * An incline's frame (PLAN 5.10): its side rails in the pitched frame, and two pairs of plumb legs
+ * from the floor to the rails' underside, added to `outer` (the level group) where they stand.
+ */
+function inclineFrame(g: ComponentGeometry, ctx: BuildContext, length: number, width: number, pitch: number, outer: THREE.Group): THREE.Mesh[] {
+  const parts: THREE.Mesh[] = [];
+  for (const side of [-1, 1]) {
+    parts.push(box([length + 0.08, RAIL_H, 0.03], NEUTRAL.frame, [length / 2, -RAIL_H / 2 + 0.01, side * (width / 2 + 0.015)]));
+  }
+  for (const along of [0.15, length - 0.15]) {
+    const x = along * Math.cos(pitch);
+    const top = g.position[1] + along * Math.sin(pitch) - RAIL_H;
+    const height = top - ctx.floorY;
+    if (height <= 0.01) continue;
+    for (const side of [-1, 1]) {
+      const leg = box([0.05, height, 0.05], NEUTRAL.frame, [x, -RAIL_H + along * Math.sin(pitch) - height / 2, side * (width / 2 + 0.015)]);
+      outer.add(leg);
+      parts.push(leg);
+    }
+  }
+  return parts;
 }
 
 /** Side rails and floor legs of a straight conveyor: its fixed frame (PLAN 2.15 housing). */

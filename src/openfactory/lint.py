@@ -132,6 +132,9 @@ centre line, and the plate height after the loader's default.
   network could put across it: its highest head (a full tank, a supply) plus every pump's shutoff
   head, less its downstream end's (PLAN 5.9). It never lifts.
 
+- ``W224`` a ``belt_conveyor`` whose ``incline_deg`` is steeper than the scene's friction holds,
+  ``tan θ > μ`` (PLAN 5.10): a real part would slide back down it, and the core carries it anyway.
+
 - ``W216`` a file that a plant includes (PLAN 5.4c) with a Modbus lockfile beside it: run alone it
   has its own address map, which is not the plant's; ``--area`` runs it at the plant's.
 
@@ -235,7 +238,7 @@ def _footprint(comp) -> tuple[float, float, float, float]:
 #: Types that work on a conveyor: touching one is how they are used, not an overlap (W217).
 ON_A_CONVEYOR = frozenset({
     "photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm",
-    "box_emitter", "part_remover", "pick_and_place",
+    "box_emitter", "part_remover", "pick_and_place", "code_reader", "scale",
 })  # fmt: skip
 #: Panel devices, mounted on a face: touching a body or a cabinet is how they are fitted (W217).
 PANEL_TYPES = frozenset({"pushbutton", "pilot_light", "selector_switch", "counter_display"})
@@ -488,6 +491,15 @@ def lint_scene(
                 Finding("warning", "W208", f"composite {d.type} exposes no I/O (its io: block is "
                         "empty): no PLC can command or read an instance of it; add io entries "
                         "such as `run: {to: belt.run}`")
+            )  # fmt: skip
+    for comp in scene.components:  # W224 (PLAN 5.10): a slope the friction cannot hold
+        incline = getattr(comp, "incline_deg", 0.0)
+        if incline and math.tan(math.radians(abs(incline))) > scene.scene.friction:
+            findings.append(
+                Finding("warning", "W224", f"{named(comp.id)}: incline_deg {incline:g} is steeper "
+                        f"than the scene's friction {scene.scene.friction:g} holds (tan "
+                        f"{abs(incline):g} deg = {math.tan(math.radians(abs(incline))):.3g}); a "
+                        "real part would slide back, and the core carries it anyway")
             )  # fmt: skip
     findings += _flow_findings(loaded)
     findings += _air_findings(loaded)

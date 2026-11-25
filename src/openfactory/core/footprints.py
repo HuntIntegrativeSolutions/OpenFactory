@@ -140,6 +140,11 @@ def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR09
         return [(-0.1, 0.1, -0.06, 0.08 + actuator, -0.1, 0.1)]
     if type_name == "pump":
         return [(-0.15, 0.15, -0.17, 0.13, -0.35, 0.15)]
+    if type_name == "scale":  # PLAN 5.10: its platform and load cells under the belt
+        hl, hw = g(cfg, "length") / 2, g(cfg, "width") / 2 + 0.03
+        return [(-hl, hl, -0.19, -0.12, -hw, hw)]
+    if type_name == "code_reader":  # its head and window over the beam
+        return [(-0.06, 0.06, 0.0, 0.11, -0.04, 0.04)]
     if type_name == "check_valve":  # PLAN 5.9 (web/src/components/process.ts)
         return [(-0.1, 0.1, -0.06, 0.1, -0.08, 0.08)]
     if type_name == "relief_valve":

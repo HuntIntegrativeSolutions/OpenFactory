@@ -50,6 +50,8 @@ PREFIX: dict[str, str] = {
     "bucket_elevator": "BE",
     "bulk_belt": "BB",
     "color_sensor": "CS",
+    "code_reader": "BCR",
+    "scale": "WT",
     "counter_display": "CNT",
     "damper": "DMP",
     "distance_sensor": "DS",

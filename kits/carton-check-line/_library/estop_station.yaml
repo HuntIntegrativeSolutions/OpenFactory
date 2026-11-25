@@ -1,0 +1,20 @@
+# PLAN 5.10 library composite: an emergency-stop station as a plain input. It is not
+# safety-rated: no safety function is modelled or implied. Training and demo use only. Not a
+# safety-rated simulation.
+openfactory: "0.1"
+composite:
+  type: estop_station
+  description: >-
+    An emergency-stop station as a plain input, not safety-rated: a red maintained mushroom
+    button on a small enclosure, pressed and released in the viewer. `pressed` reads true while it
+    is pressed in; `healthy` is its opposite, as a normally closed contact wired to a PLC input
+    reads. It models no safety relay, no safety-rated input, no dual channel, no monitoring and
+    no reset: a program reads it as any other input, and nothing here is a safety function.
+  parts:
+    - {id: box, type: scenery, description: Enclosure, position: [0, 0.1, 0],
+       size: [0.16, 0.2, 0.12], color: "#4b5563"}
+    - {id: button, type: pushbutton, description: Emergency-Stop Button, mode: maintained,
+       color: red, position: [0, 0.12, 0.065]}
+  io:
+    pressed: {from: button.pressed}
+    healthy: {from: "not button.pressed"}

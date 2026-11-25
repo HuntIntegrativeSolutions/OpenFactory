@@ -20,8 +20,10 @@ y up from the belt top, ``s`` = -1 on the left rail, +1 on the right):
   heading); its height above the belt kept if it is 0.02 to 1 m, else 0.1 m.
 - ``distance_sensor`` looking across (axis ``+z``): its face 0.05 m outside the rail, facing
   across (the belt's heading on the left rail, plus 180 on the right); height kept as an eye's.
-- ``color_sensor``, ``distance_sensor`` looking down (``-y``): over the centre line, its height
-  kept as an eye's (0.1 m when outside 0.02 to 1 m).
+- ``color_sensor``, ``distance_sensor`` and ``code_reader`` looking down (``-y``): over the centre
+  line, its height kept as an eye's (0.1 m when outside 0.02 to 1 m). A ``code_reader`` looking
+  across (``+z``) stands as a distance sensor looking across (PLAN 5.10).
+- ``scale`` (PLAN 5.10): its platform's top at belt-top height on the centre line, under the belt.
 - ``pusher``: the retracted plate face 0.05 m outside the rail, extending across (heading as a
   distance sensor's); the plate's bottom 0.05 m above the belt: y = 0.05 + h/2 with
   ``plate_height`` h set. Unset, the loader sizes the plate to reach 3/4 of the tallest emitted
@@ -52,7 +54,8 @@ from openfactory.core.snaps import SnapPort
 #: Conveyor types with side rails (ruling 5).
 RAIL_TYPES = ("belt_conveyor", "roller_conveyor")
 #: Device types the drop rules place.
-MOUNT_TYPES = ("photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm")
+MOUNT_TYPES = ("photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm",
+               "code_reader", "scale")  # fmt: skip
 #: Each conveyor type's mount port names (the component reference lists them).
 RAIL_NAMES = ("rail_left", "rail_right")
 #: A face or plate stands this far outside the rail, clear of the parts.
@@ -159,10 +162,12 @@ def place_on_rail(
     above = _kept(float(current[1]) - top)
     across = rot if side < 0 else rot + 180.0  # local +z of the device points over the belt
     swing = None
-    if device_type == "photo_eye" or device_type == "color_sensor":
+    if device_type in ("photo_eye", "color_sensor"):
         local, heading = (x, above, 0.0), rot
-    elif device_type == "distance_sensor":
-        if params.get("axis", "+z") == "-y":
+    elif device_type == "scale":  # PLAN 5.10: its platform's top at the belt top, centred under it
+        local, heading = (x, 0.0, 0.0), rot
+    elif device_type in ("distance_sensor", "code_reader"):
+        if params.get("axis", "-y" if device_type == "code_reader" else "+z") == "-y":
             local, heading = (x, above, 0.0), rot
         else:
             local, heading = (x, above, side * (half + OUTSIDE_M)), across

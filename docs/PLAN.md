@@ -333,7 +333,7 @@ CC-BY GLTF models replace primitives where it helps readability.
 
 | Type | Inputs (DO/AO from PLC) | Outputs (DI/AI to PLC) | Behavior spec | MS |
 |------|------------------------|-----------------------|---------------|----|
-| `belt_conveyor` | run, speed (opt), reverse (with `bidirectional`, 2.5b) | running | Moves parts on its top surface at `speed_mps × speed%` when run, toward the infeed with reverse. Ramp 0.3 s. | 1 |
+| `belt_conveyor` | run, speed (opt), reverse (with `bidirectional`, 2.5b) | running | Moves parts on its top surface at `speed_mps × speed%` when run, toward the infeed with reverse. Ramp 0.3 s. `incline_deg` slopes it (5.10, an incline; lint W224). | 1 |
 | `photo_eye` | — | detect | True while any part intersects the beam segment. `debounce_ms` debounce (default 20, 2.5b). | 1 |
 | `pusher` | extend | extended, retracted | Linear actuator; moves parts it contacts. Both limits false mid-stroke. | 1 |
 | `box_emitter` | enable | — | Spawns a part every `interval_s ± jitter` while enabled, once its spawn volume is clear. Max parts in scene = 200. | 1 |
@@ -382,6 +382,8 @@ CC-BY GLTF models replace primitives where it helps readability.
 | `relief_valve` | — | lifted | Link of the flow network, a process element that opens at a set pressure: `Kv·√(Δp − set)` above `set_bar`, forward only, lifts in the solve; `weeping` fault; not a sizing tool, no safety function; lint W223. | 5 (5.9) |
 | `filter` | — | dp_hi | Link of the flow network: a resistance from its clean drop at its design flow; `blinding` fault grows it by the volume through it; a transmitter reads its `differential_pressure`; lint W222. | 5 (5.9) |
 | `agitator` | run | running, power (AI) | Tank fitting: draws `Np·ρ·N³·D⁵` while its impeller is covered, which heats the tank; `trip` and `uncoupled` faults; changes no mixing. | 5 (5.9) |
+| `scale` | — | weight (AI) | A load-cell platform under a belt: tare plus the `mass_kg` of the parts whose centre is over it, with a settling lag; the body of the `checkweigher` library composite. | 5 (5.10) |
+| `code_reader` | — | read, no_read, code (AI) | A fixed reader along its beam: a coded part reads its `code` (held), an uncoded one is a no-read; `no_read` fault. | 5 (5.10) |
 | `scenery` | — | — | A body only: a box of `size` in `color`, or a mesh; no I/O, no physics, parts pass through. The body of the `driven_item` and `variable_item` library composites. | 5 (5.2c) |
 
 #### Milestone 1 behavior as built
@@ -4958,8 +4960,31 @@ trusts it.
           branch off a junction and a pipe into a tank's top (routed through the tank) still
           overlap; the sample avoids both.
         - Every earlier kit records the same bytes; `tank-level-pid` scores 0.007847 (+2.5 %).
-- [ ] 5.10 Discrete fill-ins. Curve, incline, scale or checkweigher, code reader, stack light,
+- [x] 5.10 Discrete fill-ins. Curve, incline, scale or checkweigher, code reader, stack light,
       emergency-stop station (a plain input, not safety-rated). As composites where possible.
+      *Done (2026-11-24):*
+        - Composites (`scenes/_library/`): `curve` (four belt segments 30 degrees apart, so no
+          segment's footprint overlaps another's at 1 m radius or more; lint W213 skips a joint
+          inside one instance), `checkweigher` (a belt over a `scale`), `stack_light` (three
+          pilot lights on a pole), `estop_station` (a red maintained pushbutton with `pressed`
+          and `healthy`; a plain input, not safety-rated, as its description, components.md, the
+          scene's header and guide say, and a test holds them to). New types: `scale` (tare plus
+          the parts' `mass_kg`, a lag) and `code_reader` (a part's `code`, a no-read without one;
+          `no_read` fault); part specs gain `mass_kg` and `code`. The incline needed the core:
+          `incline_deg` on a belt (x along the slope, parts upright, landing on the slope,
+          hand-off at either end; lint W224 where `tan θ` passes the friction), not a type.
+          The viewer places parts on an incline and on a curve's segments at the core's position
+          (`follows_core`); without it a carton drifted 119 mm in the browser's physics after
+          the curve. New keys appear in documents only when set, so every earlier kit records
+          the same bytes.
+        - The scene `carton-check-line`: an infeed, the curve, an incline, a code reader, the
+          checkweigher, a reject pusher, the stack light and the station. Stand-in: 60 s, 6
+          cartons good, 3 light and 1 unlabelled rejected; 300 s, 41, 12 and 16. OpenPLC v3
+          (`b5d4135`, native, 100 ms polling): 60 s, 5, 2 and 1; 300 s, 40, 12 and 16. A
+          do-nothing program fails the three `parts_reached` checks. Stand-in, OpenPLC program,
+          lockfiles, guide, kit. Takeoff, scaffold, layout (the belt after an incline at its
+          raised discharge; reader and scale placed on a belt's rail) and the authoring guide;
+          sample `tests/takeoffs/incline-reader-scale.takeoff.yaml`.
 - [ ] 5.11 Plant surroundings. `scenery`: structure, platforms, panels, motors, building outline,
       with no I/O and no physics, placed from the layout drawing.
       *How it is built (ruled 2026-11-23, viewer practices 3 to 5 of task 4.15):*

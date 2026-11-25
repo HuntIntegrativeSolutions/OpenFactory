@@ -1,0 +1,41 @@
+# PLAN 5.10 library composite: a 90-degree belt curve, drawn and run as four straight belt
+# segments turning 30 degrees at each joint, each handing its parts to the next as conveyors
+# joined end to end do. Training and demo use only. Not a safety-rated simulation.
+openfactory: "0.1"
+composite:
+  type: curve
+  description: >-
+    A 90-degree belt curve turning left (toward world -z from its infeed heading): four straight
+    belt segments of equal length, the first along the infeed heading and each turned 30 degrees
+    from the one before, so the last runs at 90 degrees; its discharge end is `radius` along and
+    `radius` across from its infeed. Four, so no segment's footprint overlaps another's at a
+    radius of 1 m or more. All run by one command. A part keeps its place across the belt as it
+    crosses from one segment to the next; it is not turned (the core holds parts square to the
+    world axes). Connect a straight belt to its first segment (<ID>_S1) and its last (<ID>_S4) to
+    the next.
+  params: {radius: 1.0, width: 0.5, speed_mps: 0.5}
+  parts:
+    - {id: s1, type: belt_conveyor, description: Curve Segment 1, rotation_deg: 0,
+       position: [0, 0, 0],
+       length: "{radius} * 0.422650", width: "{width}", speed_mps: "{speed_mps}"}
+    - {id: s2, type: belt_conveyor, description: Curve Segment 2, rotation_deg: 30,
+       position: ["{radius} * 0.422650", 0, 0],
+       length: "{radius} * 0.422650", width: "{width}", speed_mps: "{speed_mps}"}
+    - {id: s3, type: belt_conveyor, description: Curve Segment 3, rotation_deg: 60,
+       position: ["{radius} * 0.788675", 0, "{radius} * -0.211325"],
+       length: "{radius} * 0.422650", width: "{width}", speed_mps: "{speed_mps}"}
+    - {id: s4, type: belt_conveyor, description: Curve Segment 4, rotation_deg: 90,
+       position: ["{radius} * 1.000000", 0, "{radius} * -0.577350"],
+       length: "{radius} * 0.422650", width: "{width}", speed_mps: "{speed_mps}"}
+  connections:
+    - {from: s1, to: s2}
+    - {from: s2, to: s3}
+    - {from: s3, to: s4}
+  io:
+    run: {command: DO}
+    running: {from: s1.running}
+  logic:
+    s1.run: "run"
+    s2.run: "run"
+    s3.run: "run"
+    s4.run: "run"

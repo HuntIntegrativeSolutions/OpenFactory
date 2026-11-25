@@ -76,6 +76,7 @@ nav:
       - guides/air-heating-coil.md
       - guides/bulk-dryer-moisture.md
       - guides/transfer-filter-mix.md
+      - guides/carton-check-line.md
   - Reference:
       - scene-format.md
       - editor.md

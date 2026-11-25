@@ -617,6 +617,11 @@ class BeltConveyor(_Reversible):
     length: PositiveFloat
     width: PositiveFloat
     speed_mps: PositiveFloat = Field(description="Surface speed at 100 % speed command.")
+    incline_deg: Annotated[float, Field(ge=-30, le=30)] = Field(
+        0.0,
+        description="Slope along the flow (PLAN 5.10), degrees: positive rises toward the "
+        "discharge end; `length` is measured along the belt. At most 30 either way.",
+    )
     io: BeltConveyorIO
 
 
@@ -862,12 +867,50 @@ class ColorSensor(ComponentBase):
     io: ColorSensorIO
 
 
+class ScaleIO(IOModel):
+    weight: AiTag = port("AI", "Weight on the platform", units="kg", range_from="capacity_kg",
+                         required=True)  # fmt: skip
+
+
+class Scale(ComponentBase):
+    """Origin: the centre of the platform's top, at the belt top it weighs. A load-cell platform
+    under a conveyor section (PLAN 5.10): the mass of the parts whose centre is over it."""
+
+    type: Literal["scale"]
+    length: PositiveFloat = Field(0.6, description="Platform length along local x, m.")
+    width: PositiveFloat = Field(0.5, description="Platform width along local z, m.")
+    capacity_kg: PositiveFloat = Field(10.0, description="Full scale, kg: the weight port's range.")
+    tare_kg: float = Field(0.0, ge=0, description="Empty weight on the load cells, kg.")
+    lag_s: float = Field(0.0, ge=0, description="First-order settling time constant, s.")
+    io: ScaleIO
+
+
+class CodeReaderIO(IOModel):
+    read: DiTag = port("DI", "Good read: a coded part in the field, its code read", required=True)
+    code: AiTag | None = port("AI", "Last code read", range=(0.0, 32767.0), units="")
+    no_read: DiTag | None = port("DI", "No read: a part in the field whose code was not read")
+
+
+class CodeReader(ComponentBase):
+    """Origin: the reader's window. A fixed code reader (PLAN 5.10): the code of the nearest part
+    in its field, along its beam as a ``color_sensor``'s."""
+
+    type: Literal["code_reader"]
+    axis: Literal["+z", "-y"] = Field("-y", description="Beam direction in the reader's frame.")
+    beam_length: PositiveFloat = Field(0.5, description="Reading range, meters.")
+    io: CodeReaderIO
+
+
 class PartSpec(StrictModel):
     name: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$", max_length=32)]
     size: Size3 = Field(description="Box size x, y, z in meters.")
     weight: PositiveFloat = Field(description="Relative selection weight within the emitter.")
     color: PartColor | None = Field(
         None, description="Part color, seen by a color_sensor; unset: plain cardboard."
+    )
+    mass_kg: PositiveFloat = Field(1.0, description="Mass, kg, what a scale weighs (PLAN 5.10).")
+    code: Annotated[int, Field(ge=0, le=32767)] | None = Field(
+        None, description="The code printed on it, read by a code_reader (PLAN 5.10); unset: none."
     )
 
 
@@ -2299,6 +2342,8 @@ Component = Annotated[
     | PickAndPlace
     | DistanceSensor
     | ColorSensor
+    | Scale
+    | CodeReader
     | PhotoEye
     | Pusher
     | BoxEmitter
@@ -2316,6 +2361,10 @@ Component = Annotated[
     | ValveControl
     | Pump
     | Heater
+    | CheckValve
+    | ReliefValve
+    | Filter
+    | Agitator
     | HeatExchanger
     | AirInlet
     | AirOutlet
@@ -2352,6 +2401,8 @@ COMPONENT_MODELS: dict[str, type[ComponentBase]] = {
         PickAndPlace,
         DistanceSensor,
         ColorSensor,
+        Scale,
+        CodeReader,
         PhotoEye,
         Pusher,
         BoxEmitter,
@@ -2563,6 +2614,8 @@ SceneComponent = Annotated[
     | Annotated[PickAndPlace, Tag("pick_and_place")]
     | Annotated[DistanceSensor, Tag("distance_sensor")]
     | Annotated[ColorSensor, Tag("color_sensor")]
+    | Annotated[Scale, Tag("scale")]
+    | Annotated[CodeReader, Tag("code_reader")]
     | Annotated[PhotoEye, Tag("photo_eye")]
     | Annotated[Pusher, Tag("pusher")]
     | Annotated[BoxEmitter, Tag("box_emitter")]

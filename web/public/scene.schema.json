@@ -754,6 +754,14 @@
           "title": "Speed Mps",
           "type": "number"
         },
+        "incline_deg": {
+          "default": 0.0,
+          "description": "Slope along the flow (PLAN 5.10), degrees: positive rises toward the discharge end; `length` is measured along the belt. At most 30 either way.",
+          "maximum": 30,
+          "minimum": -30,
+          "title": "Incline Deg",
+          "type": "number"
+        },
         "io": {
           "$ref": "#/$defs/BeltConveyorIO"
         }
@@ -2512,6 +2520,167 @@
       "title": "Checks",
       "type": "object"
     },
+    "CodeReader": {
+      "additionalProperties": false,
+      "description": "Origin: the reader's window. A fixed code reader (PLAN 5.10): the code of the nearest part\nin its field, along its beam as a ``color_sensor``'s.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "code_reader",
+          "title": "Type",
+          "type": "string"
+        },
+        "axis": {
+          "default": "-y",
+          "description": "Beam direction in the reader's frame.",
+          "enum": [
+            "+z",
+            "-y"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "beam_length": {
+          "default": 0.5,
+          "description": "Reading range, meters.",
+          "exclusiveMinimum": 0,
+          "title": "Beam Length",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/CodeReaderIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "type",
+        "io"
+      ],
+      "title": "CodeReader",
+      "type": "object"
+    },
+    "CodeReaderIO": {
+      "additionalProperties": false,
+      "properties": {
+        "read": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            }
+          ],
+          "description": "Good read: a coded part in the field, its code read",
+          "title": "Read",
+          "x-io-kind": "DI"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Last code read",
+          "title": "Code",
+          "x-io-kind": "AI",
+          "x-range": [
+            0.0,
+            32767.0
+          ],
+          "x-units": ""
+        },
+        "no_read": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "No read: a part in the field whose code was not read",
+          "title": "No Read",
+          "x-io-kind": "DI"
+        }
+      },
+      "required": [
+        "read"
+      ],
+      "title": "CodeReaderIO",
+      "type": "object"
+    },
     "ColorSensor": {
       "additionalProperties": false,
       "description": "Origin: the sensor face. A diffuse sensor: the beam runs ``beam_length`` from it along\n``axis`` (``-y`` straight down, or ``+z`` across the flow) to the nearest part or belt.",
@@ -2813,6 +2982,7 @@
               "bulk_supply",
               "burner",
               "check_valve",
+              "code_reader",
               "color_sensor",
               "counter_display",
               "damper",
@@ -2838,6 +3008,7 @@
               "relief_valve",
               "roller_conveyor",
               "rotary_airlock",
+              "scale",
               "scenery",
               "screw_conveyor",
               "selector_switch",
@@ -6160,6 +6331,28 @@
           "default": null,
           "description": "Part color, seen by a color_sensor; unset: plain cardboard.",
           "title": "Color"
+        },
+        "mass_kg": {
+          "default": 1.0,
+          "description": "Mass, kg, what a scale weighs (PLAN 5.10).",
+          "exclusiveMinimum": 0,
+          "title": "Mass Kg",
+          "type": "number"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "maximum": 32767,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The code printed on it, read by a code_reader (PLAN 5.10); unset: none.",
+          "title": "Code"
         }
       },
       "required": [
@@ -7928,6 +8121,144 @@
         "run"
       ],
       "title": "RotaryAirlockIO",
+      "type": "object"
+    },
+    "Scale": {
+      "additionalProperties": false,
+      "description": "Origin: the centre of the platform's top, at the belt top it weighs. A load-cell platform\nunder a conveyor section (PLAN 5.10): the mass of the parts whose centre is over it.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "scale",
+          "title": "Type",
+          "type": "string"
+        },
+        "length": {
+          "default": 0.6,
+          "description": "Platform length along local x, m.",
+          "exclusiveMinimum": 0,
+          "title": "Length",
+          "type": "number"
+        },
+        "width": {
+          "default": 0.5,
+          "description": "Platform width along local z, m.",
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        },
+        "capacity_kg": {
+          "default": 10.0,
+          "description": "Full scale, kg: the weight port's range.",
+          "exclusiveMinimum": 0,
+          "title": "Capacity Kg",
+          "type": "number"
+        },
+        "tare_kg": {
+          "default": 0.0,
+          "description": "Empty weight on the load cells, kg.",
+          "minimum": 0,
+          "title": "Tare Kg",
+          "type": "number"
+        },
+        "lag_s": {
+          "default": 0.0,
+          "description": "First-order settling time constant, s.",
+          "minimum": 0,
+          "title": "Lag S",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/ScaleIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "type",
+        "io"
+      ],
+      "title": "Scale",
+      "type": "object"
+    },
+    "ScaleIO": {
+      "additionalProperties": false,
+      "properties": {
+        "weight": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AiTagSpec"
+            }
+          ],
+          "description": "Weight on the platform",
+          "title": "Weight",
+          "x-io-kind": "AI",
+          "x-range-from": "capacity_kg",
+          "x-units": "kg"
+        }
+      },
+      "required": [
+        "weight"
+      ],
+      "title": "ScaleIO",
       "type": "object"
     },
     "SceneMeta": {
@@ -10406,6 +10737,12 @@
           },
           {
             "$ref": "#/$defs/ColorSensor"
+          },
+          {
+            "$ref": "#/$defs/Scale"
+          },
+          {
+            "$ref": "#/$defs/CodeReader"
           },
           {
             "$ref": "#/$defs/PhotoEye"

@@ -93,7 +93,7 @@ describe("list and mapping controls (PLAN 4.1j)", () => {
     if (parts.kind !== "list") return;
     expect(parts.minItems).toBe(1);
     expect(parts.item.kind).toBe("group");
-    if (parts.item.kind === "group") expect(parts.item.fields.map((f) => `${f.key}:${f.kind}`)).toEqual(["name:text", "size:vector", "weight:number", "color:optional"]);
+    if (parts.item.kind === "group") expect(parts.item.fields.map((f) => `${f.key}:${f.kind}`)).toEqual(["name:text", "size:vector", "weight:number", "color:optional", "mass_kg:number", "code:optional"]); // PLAN 5.10 added mass_kg and code
     const nozzles = field("Tank", "nozzles");
     expect(nozzles.kind === "map" && nozzles.value.kind).toBe("either"); // 4.1g2: a height, or a group
     expect(inner(field("Drain", "schedule")).kind).toBe("list");

@@ -1,0 +1,684 @@
+{
+  "tags": [
+    {
+      "name": "_types_",
+      "tagType": "Folder",
+      "tags": [
+        {
+          "name": "OF_BeltConveyor",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_BoxEmitter",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Enable": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Emitter enable",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Enable",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Enable}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_CodeReader",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Code": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_NoRead": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Read": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Good read: a coded part in the field, its code read",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Read",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Read}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Last code read",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Code",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Code}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "No read: a part in the field whose code was not read",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "NoRead",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_NoRead}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_PhotoEye",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Detect": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Part detected",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Detect",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Detect}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_PilotLight",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_On": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Light on command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "On",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_On}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Pushbutton",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Healthy": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Pressed": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Pushbutton pressed",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Pressed",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Pressed}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "healthy: not button.pressed",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Healthy",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Healthy}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Pusher",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Extend": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Extended": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Extend command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Extend",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Extend}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Extended limit switch",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Extended",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Extended}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Scale",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Weight": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Weight on the platform",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Weight",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Weight}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "CARTON_CHECK_LINE",
+      "tagType": "Folder",
+      "tags": [
+        {
+          "documentation": "Carton Infeed Source",
+          "name": "EMT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "EMT_01"
+            },
+            "Tag_Enable": {
+              "dataType": "String",
+              "value": "EMT_01_EN_DO"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_BoxEmitter"
+        },
+        {
+          "documentation": "Infeed Belt Conveyor",
+          "name": "CONV_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "CONV_01"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "CONV_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "CONV_01_RUN_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_BeltConveyor"
+        },
+        {
+          "documentation": "Infeed Curve Curve Segment 1",
+          "name": "CRV_01_S1",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "CRV_01_S1"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "CRV_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "enabled": false,
+              "name": "Running"
+            }
+          ],
+          "typeId": "OF_BeltConveyor"
+        },
+        {
+          "documentation": "Curve Outfeed Belt Conveyor",
+          "name": "CONV_02",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "CONV_02"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "CONV_02_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "enabled": false,
+              "name": "Running"
+            }
+          ],
+          "typeId": "OF_BeltConveyor"
+        },
+        {
+          "documentation": "Incline Belt Conveyor",
+          "name": "INC_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "INC_01"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "INC_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "enabled": false,
+              "name": "Running"
+            }
+          ],
+          "typeId": "OF_BeltConveyor"
+        },
+        {
+          "documentation": "Code Reader Belt Conveyor",
+          "name": "CONV_03",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "CONV_03"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "CONV_03_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "enabled": false,
+              "name": "Running"
+            }
+          ],
+          "typeId": "OF_BeltConveyor"
+        },
+        {
+          "documentation": "Carton Code Reader",
+          "name": "BCR_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "BCR_01"
+            },
+            "Tag_Code": {
+              "dataType": "String",
+              "value": "BCR_01_CODE_AI"
+            },
+            "Tag_NoRead": {
+              "dataType": "String",
+              "value": "BCR_01_NR_DI"
+            },
+            "Tag_Read": {
+              "dataType": "String",
+              "value": "BCR_01_RD_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 32767.0,
+              "engLow": 0.0,
+              "name": "Code"
+            }
+          ],
+          "typeId": "OF_CodeReader"
+        },
+        {
+          "documentation": "Carton Checkweigher Weigh Belt",
+          "name": "CW_01_BELT",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "CW_01_BELT"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "CW_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "enabled": false,
+              "name": "Running"
+            }
+          ],
+          "typeId": "OF_BeltConveyor"
+        },
+        {
+          "documentation": "Carton Checkweigher Load Cell",
+          "name": "CW_01_CELL",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "CW_01_CELL"
+            },
+            "Tag_Weight": {
+              "dataType": "String",
+              "value": "CW_01_WT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 10.0,
+              "engLow": 0.0,
+              "engUnit": "kg",
+              "name": "Weight"
+            }
+          ],
+          "typeId": "OF_Scale"
+        },
+        {
+          "documentation": "Checkweigher Discharge Photo Eye",
+          "name": "PE_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "PE_01"
+            },
+            "Tag_Detect": {
+              "dataType": "String",
+              "value": "PE_01_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_PhotoEye"
+        },
+        {
+          "documentation": "Outfeed Belt Conveyor",
+          "name": "CONV_04",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "CONV_04"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "CONV_04_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "enabled": false,
+              "name": "Running"
+            }
+          ],
+          "typeId": "OF_BeltConveyor"
+        },
+        {
+          "documentation": "Carton Reject Pusher",
+          "name": "CYL_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "CYL_01"
+            },
+            "Tag_Extend": {
+              "dataType": "String",
+              "value": "CYL_01_EXT_DO"
+            },
+            "Tag_Extended": {
+              "dataType": "String",
+              "value": "CYL_01_EXT_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_Pusher"
+        },
+        {
+          "documentation": "Line Stack Light Green Lamp",
+          "name": "SL_01_GREEN",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "SL_01_GREEN"
+            },
+            "Tag_On": {
+              "dataType": "String",
+              "value": "SL_01_GRN_DO"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_PilotLight"
+        },
+        {
+          "documentation": "Line Stack Light Amber Lamp",
+          "name": "SL_01_AMBER",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "SL_01_AMBER"
+            },
+            "Tag_On": {
+              "dataType": "String",
+              "value": "SL_01_AMB_DO"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_PilotLight"
+        },
+        {
+          "documentation": "Line Stack Light Red Lamp",
+          "name": "SL_01_RED",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "SL_01_RED"
+            },
+            "Tag_On": {
+              "dataType": "String",
+              "value": "SL_01_RED_DO"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_PilotLight"
+        },
+        {
+          "documentation": "Line Emergency-Stop Station Emergency-Stop Button",
+          "name": "ES_01_BUTTON",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "ES_01_BUTTON"
+            },
+            "Tag_Healthy": {
+              "dataType": "String",
+              "value": "ES_01_OK_DI"
+            },
+            "Tag_Pressed": {
+              "dataType": "String",
+              "value": "ES_01_PB_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_Pushbutton"
+        },
+        {
+          "accessRights": "Read_Only",
+          "dataType": "Boolean",
+          "documentation": "OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops",
+          "enabled": true,
+          "historyEnabled": false,
+          "name": "SIM_HEARTBEAT",
+          "opcItemPath": "nsu=urn:openfactory:sim;s=SIM_HEARTBEAT_DI",
+          "opcServer": "OpenFactory",
+          "tagType": "AtomicTag",
+          "valueSource": "opc"
+        }
+      ]
+    }
+  ],
+  "version": "8.3.0"
+}

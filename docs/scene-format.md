@@ -686,3 +686,25 @@ on its +x face, starting in auto.
 - The start delay is the instance's `on_delay_s` on `running`; `speed_fb` sees the delayed
   `running`, so it stays 0 through the delay. A ramp is `lag_s` on `speed_fb` (PLAN 5.2b).
 - Example: `scenes/examples/variable-item-demo.yaml`, with its stand-in script beside it.
+
+### `curve`, `checkweigher`, `stack_light` and `estop_station` (PLAN 5.10)
+
+Four library composites (`scenes/_library/`) for discrete lines, each built from existing parts.
+
+| Composite | Parts | io | Parameters |
+|---|---|---|---|
+| `curve` | four `belt_conveyor` segments of equal length, the first along the infeed heading and each turned 30 degrees from the one before, so the last runs at 90 (four, so no segment's footprint overlaps another's, lint W205, at a radius of 1 m or more); its discharge is `radius` along and `radius` across (to the left) | `run` (DO command, every segment), `running` (DI, the first segment's) | `radius` 1.0, `width` 0.5, `speed_mps` 0.5 |
+| `checkweigher` | a `belt_conveyor` over a `scale` of the same size | `run` (DO), `running` (DI), `weight` (AI, kg) | `length` 0.6, `width` 0.5, `speed_mps` 0.5, `capacity_kg` 10, `tare_kg` 0, `lag_s` 0 |
+| `stack_light` | three `pilot_light`s, red over amber over green, on a `scenery` pole | `red`, `amber`, `green` (DO each) | `height` 0.6 |
+| `estop_station` | a red, maintained `pushbutton` on a `scenery` enclosure | `pressed` (DI), `healthy` (DI, `not pressed`: a normally closed contact) | none |
+
+- A `curve`'s segments are joined by the composite's own connections; join a straight belt to its
+  first segment (`<ID>_S1`) and its last (`<ID>_S4`) to the next in the scene's `connections:`.
+  Its segments meet each other 30 degrees off facing, by design, so lint's W213 skips a joint
+  inside one instance. A part keeps its place across the belt; it is not turned (the core holds
+  parts square to the world axes).
+- **The `estop_station` is a plain input, not safety-rated.** It models no safety relay, no
+  safety-rated input, no dual channel, no monitoring and no reset; a program reads it as any
+  other input, and nothing about it is a safety function.
+- Example: `scenes/carton-check-line.yaml` uses all four, with an incline (`incline_deg` on a
+  belt), a `code_reader` and the checkweigher's `scale`.

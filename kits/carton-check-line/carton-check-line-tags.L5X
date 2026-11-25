@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="35.00" TargetName="OpenFactory" TargetType="Controller" ContainsContext="true" Owner="OpenFactory">
+<Controller Use="Context" Name="OpenFactory">
+<Tags>
+<Tag Name="BCR_01_NR_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Carton Code Reader — No read: a part in the field whose code was not read]]></Description>
+</Tag>
+<Tag Name="BCR_01_RD_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Carton Code Reader — Good read: a coded part in the field, its code read]]></Description>
+</Tag>
+<Tag Name="CONV_01_RUN_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Infeed Belt Conveyor — Running feedback]]></Description>
+</Tag>
+<Tag Name="CYL_01_EXT_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Carton Reject Pusher — Extended limit switch]]></Description>
+</Tag>
+<Tag Name="ES_01_OK_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Line Emergency-Stop Station Emergency-Stop Button — healthy: not button.pressed]]></Description>
+</Tag>
+<Tag Name="ES_01_PB_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Line Emergency-Stop Station Emergency-Stop Button — Pushbutton pressed]]></Description>
+</Tag>
+<Tag Name="PE_01_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Checkweigher Discharge Photo Eye — Part detected]]></Description>
+</Tag>
+<Tag Name="SIM_HEARTBEAT_DI" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops]]></Description>
+</Tag>
+<Tag Name="CONV_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Infeed Belt Conveyor — Run command]]></Description>
+</Tag>
+<Tag Name="CONV_02_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Curve Outfeed Belt Conveyor — Run command]]></Description>
+</Tag>
+<Tag Name="CONV_03_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Code Reader Belt Conveyor — Run command]]></Description>
+</Tag>
+<Tag Name="CONV_04_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Outfeed Belt Conveyor — Run command]]></Description>
+</Tag>
+<Tag Name="CRV_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Infeed Curve — run command]]></Description>
+</Tag>
+<Tag Name="CW_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Carton Checkweigher Weigh Belt — Run command]]></Description>
+</Tag>
+<Tag Name="CYL_01_EXT_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Carton Reject Pusher — Extend command]]></Description>
+</Tag>
+<Tag Name="EMT_01_EN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Carton Infeed Source — Emitter enable]]></Description>
+</Tag>
+<Tag Name="INC_01_RUN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Incline Belt Conveyor — Run command]]></Description>
+</Tag>
+<Tag Name="SL_01_AMB_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Line Stack Light Amber Lamp — Light on command]]></Description>
+</Tag>
+<Tag Name="SL_01_GRN_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Line Stack Light Green Lamp — Light on command]]></Description>
+</Tag>
+<Tag Name="SL_01_RED_DO" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Line Stack Light Red Lamp — Light on command]]></Description>
+</Tag>
+<Tag Name="BCR_01_CODE_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Carton Code Reader — Last code read [0 to 32767]]]></Description>
+</Tag>
+<Tag Name="CW_01_WT_AI" TagType="Base" DataType="REAL" Radix="Float" Constant="false" ExternalAccess="Read/Write">
+<Description><![CDATA[Carton Checkweigher Load Cell — Weight on the platform [0 to 10 kg]]]></Description>
+</Tag>
+</Tags>
+</Controller>
+</RSLogix5000Content>

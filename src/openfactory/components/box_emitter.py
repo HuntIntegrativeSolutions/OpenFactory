@@ -74,7 +74,13 @@ class BoxEmitter(Component):
             return False
         self._held = None
         part = self.world.spawn(
-            spec.name, spec.size, self.config.position, source=self.id, color=spec.color
+            spec.name,
+            spec.size,
+            self.config.position,
+            source=self.id,
+            color=spec.color,
+            mass_kg=spec.mass_kg,
+            code=spec.code,
         )
         if part is None:
             self.skipped += 1
@@ -121,5 +127,16 @@ class BoxEmitter(Component):
     def geometry(self) -> dict[str, Any]:
         return {
             **super().geometry(),
-            "parts": [p.model_dump() for p in self.config.parts],
+            "parts": [part_document(p) for p in self.config.parts],
         }
+
+
+def part_document(spec: Any) -> dict[str, Any]:
+    """A part spec as documents and recordings carry it: ``mass_kg`` and ``code`` (PLAN 5.10)
+    only when set, so a scene that gives neither keeps its document byte for byte."""
+    out = spec.model_dump()
+    if out.get("mass_kg") == 1.0:
+        out.pop("mass_kg")
+    if out.get("code") is None:
+        out.pop("code", None)
+    return out

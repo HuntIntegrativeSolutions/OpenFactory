@@ -63,6 +63,15 @@ Each part is either *carried* by a conveyor (:attr:`Part.carrier`) or *falling*.
   hands parts on at the top; a part waits at the end of a conveyor whose connections are all out
   of level, as at a turned deck. A part sticking out over the deck's end when it starts to move
   moves with the deck (the PLC is expected to wait for ``at_top``/``at_bottom``).
+- **Inclines (PLAN 5.10):** a ``belt_conveyor`` with ``incline_deg`` slopes along its flow: its
+  ``length`` is along the belt, so its discharge end is ``length·sin θ`` above its infeed. A part
+  on it moves along the slope at the belt's speed and rises with it, held upright, its centre half
+  its height above the belt there; it lands on the slope where it falls onto it, and hands off at
+  either end as on a level belt. Friction is not reduced by the slope and a part never slides
+  back: lint W224 warns of a slope steeper than the friction holds (``tan θ > μ``). Queueing uses
+  each part's level extent along the flow. The viewer places parts on an incline at the core's
+  position (:meth:`follows_core`), and parts on belts joined through a bend (a ``curve``'s
+  segments, whose headings differ at a joint) too.
 - **Diverted (PLAN 2.5):** a ``diverter_arm`` is a frictionless fence for the parts carried by
   the belt its pivot stands on (within 0.1 m of its edge) and by belts level with it, such as a
   side conveyor under the arm's tip. After the parts move, a part that
@@ -169,6 +178,17 @@ class KinematicModel:
         self.links: dict[str, list[str]] = {}
         for conn in connections:
             self.links.setdefault(conn.from_, []).append(conn.to)
+        #: Belts joined to another through a bend (PLAN 5.10, a curve's segments): headings more
+        #: than ALIGN_DEG apart, neither a deck. The viewer places their parts at the core's.
+        self.bends: set[str] = set()
+        for up, tos in self.links.items():
+            for to in tos:
+                a, b = self.carriers.get(up), self.carriers.get(to)
+                if a is None or b is None or {a.type, b.type} & (TURNING_TYPES | LIFTING_TYPES):
+                    continue
+                turn = (a.config.rotation_deg - b.config.rotation_deg + 180.0) % 360.0 - 180.0
+                if abs(turn) > ALIGN_DEG:
+                    self.bends.update((up, to))
         self.turntables: list[Component] = [
             c for c in self.carriers.values() if c.type in TURNING_TYPES
         ]
@@ -259,8 +279,26 @@ class KinematicModel:
 
     @classmethod
     def _top(cls, carrier: Component) -> float:
-        """Belt top height now (a lift's deck moves)."""
+        """Belt top height now (a lift's deck moves); an incline's at its infeed end."""
         return cls._frame(carrier)[0][1]
+
+    @staticmethod
+    def _slope(carrier: Component) -> tuple[float, float] | None:
+        """``(cos, sin)`` of a belt's ``incline_deg`` (PLAN 5.10), or None for a level belt."""
+        incline = getattr(carrier.config, "incline_deg", 0.0)
+        if not incline:
+            return None
+        r = math.radians(incline)
+        return math.cos(r), math.sin(r)
+
+    @classmethod
+    def _top_at(cls, carrier: Component, point: tuple[float, float, float]) -> float:
+        """Belt top height under ``point``: :meth:`_top`, or on an incline its height there."""
+        slope = cls._slope(carrier)
+        if slope is None:
+            return cls._top(carrier)
+        x = cls._local(carrier, point)[0]
+        return cls._top(carrier) + x * slope[1]
 
     @staticmethod
     def _frame(carrier: Component) -> tuple[tuple[float, float, float], float]:
@@ -275,14 +313,25 @@ class KinematicModel:
     def _local(
         cls, carrier: Component, point: tuple[float, float, float]
     ) -> tuple[float, float, float]:
+        """A point in a belt's frame: x along the belt (along its slope, on an incline), y
+        above its top there, z across it."""
         origin, rotation = cls._frame(carrier)
-        return to_local(origin, rotation, point)
+        local = to_local(origin, rotation, point)
+        slope = cls._slope(carrier)
+        if slope is None:
+            return local
+        x = local[0] / slope[0]
+        return (x, local[1] - x * slope[1], local[2])
 
     @classmethod
     def _world(
         cls, carrier: Component, local: tuple[float, float, float]
     ) -> tuple[float, float, float]:
         origin, rotation = cls._frame(carrier)
+        slope = cls._slope(carrier)
+        if slope is not None:  # PLAN 5.10: x along the slope; parts stay upright, y is vertical
+            x, y, z = local
+            local = (x * slope[0], y + x * slope[1], z)
         return to_world(origin, rotation, local)
 
     @staticmethod
@@ -637,6 +686,8 @@ class KinematicModel:
         deck = self.carriers.get(part.carrier) if part.carrier else None
         if deck is None:
             return False
+        if deck.id in self.bends or self._slope(deck) is not None:  # PLAN 5.10: a curve's
+            return True  # segments and an incline: the core places it
         return bool(getattr(deck, "turning", False) or getattr(deck, "moving", False))
 
     def velocity(self, part: Part) -> tuple[float, float, float]:
@@ -645,6 +696,10 @@ class KinematicModel:
         if carrier is None:
             return (0.0, part.vy, 0.0)
         fx, _, fz = rotate_y((1.0, 0.0, 0.0), self._frame(carrier)[1])
+        slope = self._slope(carrier)
+        if slope is not None:  # PLAN 5.10: along the incline
+            c, s = slope
+            return (fx * c * part.v_flow, s * part.v_flow, fz * c * part.v_flow)
         return (fx * part.v_flow, 0.0, fz * part.v_flow)
 
     def _push(self, pusher: Component) -> None:
@@ -673,15 +728,16 @@ class KinematicModel:
         bottom_before = part.bottom
         bottom_after = bottom_before + vy * dt
         landing: Component | None = None
+        landing_top = 0.0
         for carrier in self.carriers.values():
-            top = self._top(carrier)
+            top = self._top_at(carrier, part.position)
             crosses = bottom_after - _EPS <= top <= bottom_before + _EPS
-            higher = landing is None or top > self._top(landing)
+            higher = landing is None or top > landing_top
             if crosses and higher and self._holds(carrier, part.position):
-                landing = carrier
+                landing, landing_top = carrier, top
         x, y, z = part.position
         if landing is not None:
-            part.position = (x, self._top(landing) + part.size[1] / 2, z)
+            part.position = (x, landing_top + part.size[1] / 2, z)
             # Impact friction: the normal impulse that stops the fall (m·|vy|) lets friction change
             # the along-belt speed by up to μ·|vy| at once, as Rapier's contact solver does.
             grab = self.accel[landing.id] / GRAVITY * abs(vy)

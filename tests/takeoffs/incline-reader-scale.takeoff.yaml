@@ -1,0 +1,24 @@
+# Test fixture (PLAN 5.10): a belt, an incline and a belt with a code reader and a scale on it.
+# Made up for the tests, from no customer drawing; no positions, every row is laid out. Not a
+# shipped scene. Training and demo use only. Not a safety-rated simulation.
+takeoff: "0.1"
+plant: {name: incline-reader-scale, description: A belt up an incline to a reader and a scale.}
+drawings: [{id: P-1, kind: pid, title: Test Incline Line Sketch, rev: A}]
+equipment:
+  - {row: EQ-1, tag: CV-1, type: belt_conveyor, description: Test Infeed Belt,
+     params: {length: 2.0, width: 0.5, speed_mps: 0.5}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-2, tag: CV-2, type: belt_conveyor, description: Test Incline Belt,
+     params: {length: 2.0, width: 0.5, speed_mps: 0.5, incline_deg: 12}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-3, tag: CV-3, type: belt_conveyor, description: Test Top Belt,
+     params: {length: 2.0, width: 0.5, speed_mps: 0.5}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-4, tag: BCR-3, type: code_reader, description: Test Carton Code Reader, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-5, tag: WT-3, type: scale, description: Test Weigh Platform, ref: [{sheet: P-1}], confidence: read, questions: []}
+connections:
+  - {row: CN-1, from: CV-1, to: CV-2, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-2, from: CV-2, to: CV-3, ref: [{sheet: P-1}], confidence: read, questions: []}
+io:
+  - {row: IO-1, equipment: CV-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: IO-2, equipment: CV-2, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: IO-3, equipment: CV-3, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: IO-4, equipment: BCR-3, port: read, signal: DI, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: IO-5, equipment: WT-3, port: weight, signal: AI, ref: [{sheet: P-1}], confidence: read, questions: []}

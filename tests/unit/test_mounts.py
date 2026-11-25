@@ -118,8 +118,13 @@ components:
         "distance_sensor", {"axis": "-y", "position": [0, 1.35, 0]}, belt, "rail_left", 1.0
     )
     assert down.position == pytest.approx((1.0, 1.35, 1.0))
+    reader = place_on_rail("code_reader", {"position": [0, 1.25, 0]}, belt, "rail_left", 1.0)
+    assert reader.position == pytest.approx((1.0, 1.25, 1.0))  # PLAN 5.10: looks down by default
+    weigh = place_on_rail("scale", {}, belt, "rail_right", 2.0)
+    assert weigh.position == pytest.approx((1.0, 0.75, 0.0)) and weigh.rotation_deg == 90
     assert set(MOUNT_TYPES) == {
-        "photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm"
+        "photo_eye", "distance_sensor", "color_sensor", "pusher", "stopper", "diverter_arm",
+        "code_reader", "scale",
     }  # fmt: skip
     with pytest.raises(ValueError, match="not placed on a rail"):
         place_on_rail("tank", {}, belt, "rail_left", 1.0)

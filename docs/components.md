@@ -157,6 +157,7 @@ A powered belt. Origin: centre of the infeed end at belt-top height; flow is loc
 | `width` | required | Belt width, meters |
 | `speed_mps` | required | Surface speed at 100 % speed command |
 | `bidirectional` | false | Runs both ways; needs `reverse` bound (PLAN 2.5b) |
+| `incline_deg` | 0 | Slope along the flow, degrees, -30 to 30: positive rises toward the discharge end (PLAN 5.10) |
 
 | Port | Kind | Required | Meaning |
 |---|---|---|---|
@@ -179,6 +180,16 @@ belt runs. Example: `tests/scenes/demo-reversing.yaml`.
 
 Faults: `stuck_on`, `stuck_off`, `jammed`, `slow` (jammed stops the belt at once and `running` still
 follows `run`; stuck faults act on `running`).
+
+**Inclines (PLAN 5.10).** With `incline_deg` set the belt slopes along its flow: `length` is
+measured along the belt, so its discharge end stands `length·sin θ` above its infeed. A part on
+it moves along the slope at the belt's speed and rises with it, held upright, its centre half its
+height above the belt there; it lands on the slope where it falls onto it and hands off at either
+end as on a level belt, so a level belt whose infeed is at the incline's discharge takes it on.
+The slope does not reduce the friction and a part never slides back: `openfactory lint` warns
+(W224) when `tan θ` is above the scene's friction, where a real part would. The viewer draws the
+belt and its rails on the slope with plumb legs, and places parts on it at the core's position.
+An incline is a belt with a slope, not a type of its own.
 
 **Snap ports** (PLAN 4.1d, `load`): `infeed` at the origin and `discharge` `length` along
 local +x, both at belt-top height; the editor snaps a conveyor's end to another's, and the lint
@@ -514,6 +525,56 @@ Origin: the sensor face.
 Faults: `stuck_on`, `stuck_off`, `noisy` (stuck faults act on both outputs unless `port` names
 one).
 
+### `code_reader`
+
+A fixed code reader looking at the parts going by, as a barcode or 2D code reader on a line
+(PLAN 5.10). Origin: the reader's window. It looks along its beam for the nearest part or belt,
+as a `color_sensor` does. With a part there whose spec gives a `code`, `read` is true and `code`
+reads that code; `code` holds the last code read until the next, so a PLC can take it after the
+part has gone. With a part there that carries no code, `read` is false and `no_read` is true: a
+no-read, as for a damaged or missing label. With no part, both are false. It reads a code whole
+the tick the part enters: no reading time, no partial reads, no read rate.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `axis` | `-y` | Beam direction: `-y` straight down, or `+z` across the flow (turned with the reader) |
+| `beam_length` | 0.5 | Reading range, meters |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `read` | DI | yes | Good read: a coded part in the field, its code read |
+| `code` | AI | no | The last code read, 0 to 32767 |
+| `no_read` | DI | no | No read: a part in the field whose code was not read |
+
+Faults: `no_read`, `stuck_on`, `stuck_off`.
+Under `no_read` it reads nothing: every part in its field is a no-read and `code` keeps its value.
+Stuck faults act on `read` and `no_read`.
+
+### `scale`
+
+A load-cell platform under a conveyor section (PLAN 5.10): the body of a checkweigher (the
+library composite `checkweigher` puts one under a short belt). Origin: the centre of the
+platform's top, at the belt top it weighs. Each step it weighs the parts whose centre lies over
+its platform (`length` along local x by `width` along local z, about its origin) and whose
+bottom rests on its top, within 0.01 m: their `mass_kg` from the emitter's part spec. `weight`
+reads `tare_kg` plus that mass through a first-order filter of `lag_s`, and starts at the tare.
+A part straddling the platform's edge counts while its centre is over it.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `length` | 0.6 | Platform length along local x, m |
+| `width` | 0.5 | Platform width along local z, m |
+| `capacity_kg` | 10 | Full scale, kg: the range of `weight` |
+| `tare_kg` | 0 | Empty weight on the load cells, kg |
+| `lag_s` | 0 | First-order settling time constant, s |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `weight` | AI | yes | Weight on the platform (WT), kg, 0 to `capacity_kg` |
+
+Faults: `drift`, `noisy`.
+They act on `weight`.
+
 ## Parts
 
 ### `box_emitter`
@@ -524,7 +585,7 @@ Spawns boxes. Origin: the spawn point, the centre of each new part.
 |---|---|---|
 | `interval_s` | required | Time between spawns, seconds |
 | `jitter_s` | 0.0 | Uniform ± jitter on each interval |
-| `parts` | required | Part types: `{name, size, weight, color}`; `weight` is the relative chance; `color` (optional) is `red`, `green`, `blue`, `yellow`, `white`, or `black`, for a `color_sensor` to see |
+| `parts` | required | Part types: `{name, size, weight, color, mass_kg, code}`; `weight` is the relative chance; `color` (optional) is `red`, `green`, `blue`, `yellow`, `white`, or `black`, for a `color_sensor` to see; `mass_kg` (default 1) is what a `scale` weighs; `code` (optional, 0 to 32767) is what a `code_reader` reads (PLAN 5.10) |
 
 | Port | Kind | Required | Meaning |
 |---|---|---|---|
@@ -549,6 +610,13 @@ It has no ports.
 Faults: none.
 
 ## Operator devices
+
+Two library composites (PLAN 5.10, `scenes/_library/`, see [the scene format](scene-format.md),
+composites) are built from these: `stack_light`, three `pilot_light`s on a pole, and
+`estop_station`, a red maintained `pushbutton` on an enclosure with `pressed` and `healthy`
+(normally closed) inputs. **The e-stop station is a plain input, not safety-rated:** it models no
+safety relay, no safety-rated input, no dual channel, no monitoring and no reset, and nothing
+about it is a safety function.
 
 ### `pushbutton`
 

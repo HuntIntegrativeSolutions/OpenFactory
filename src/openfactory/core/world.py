@@ -54,6 +54,10 @@ class Part:
     held_by: str | None = None
     #: Color from the emitter's part spec (seen by a ``color_sensor``), or None: plain cardboard.
     color: str | None = None
+    #: Mass in kg from the emitter's part spec (PLAN 5.10, what a ``scale`` weighs); default 1.
+    mass_kg: float = 1.0
+    #: The code printed on it (PLAN 5.10, what a ``code_reader`` reads), or None: no code.
+    code: int | None = None
     #: Turn about +y in degrees, gained on a turning deck (PLAN 2.5b); 0 for a part that never
     #: rode one. Collision and sensing use :attr:`footprint`, this rounded to 90 degrees.
     yaw: float = 0.0
@@ -131,15 +135,23 @@ class World:
         return random.Random(f"{self.seed}:{component_id}")
 
     def spawn(
-        self, name: str, size: Vec3, position: Vec3, source: str = "", color: str | None = None
+        self,
+        name: str,
+        size: Vec3,
+        position: Vec3,
+        source: str = "",
+        color: str | None = None,
+        mass_kg: float = 1.0,
+        code: int | None = None,
     ) -> Part | None:
         """Add a part, or return None if the scene already holds :data:`MAX_PARTS`."""
         if len(self.parts) >= MAX_PARTS:
             return None
         self.spawned += 1
         part = Part(
-            f"P{self.spawned:06d}", name, size, position, source, spawn_tick=self.tick, color=color
-        )
+            f"P{self.spawned:06d}", name, size, position, source, spawn_tick=self.tick,
+            color=color, mass_kg=mass_kg, code=code,
+        )  # fmt: skip
         self.parts[part.id] = part
         return part
 

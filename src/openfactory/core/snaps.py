@@ -31,7 +31,7 @@ the flow faces along it, an infeed faces back against it), the conveyor's ``widt
 belt's ends, which swap with ``reverse``).
 
 - ``belt_conveyor``, ``roller_conveyor``: ``infeed`` at the origin, ``discharge`` ``length`` along
-  local +x.
+  local +x (along its slope on an incline, PLAN 5.10, so it stands ``length·sin θ`` higher).
 - ``lift``: the same at the bottom, and ``infeed_top``, ``discharge_top`` ``lift_height`` above.
 - ``turntable``: ``infeed`` and ``discharge`` at -length/2 and +length/2 from the deck centre at
   rest, and ``infeed_turned``, ``discharge_turned`` with the deck at ``turn_deg``.
@@ -95,13 +95,18 @@ def _ends(
     both = bool(getattr(comp, "bidirectional", False))
     origin = (comp.position[0], comp.position[1] + y, comp.position[2])
     a, b = centre_local_x
+    incline = float(getattr(comp, "incline_deg", 0.0) or 0.0)  # PLAN 5.10: along the slope
+    c, s = math.cos(math.radians(incline)), math.sin(math.radians(incline))
+    ea, eb = (a * c, a * s, 0.0), (b * c, b * s, 0.0)
+    if not incline:
+        ea, eb = (a, 0.0, 0.0), (b, 0.0, 0.0)
     return [
         SnapPort(
-            f"infeed{suffix}", "load", to_world(origin, heading, (a, 0.0, 0.0)),
+            f"infeed{suffix}", "load", to_world(origin, heading, ea),
             heading + 180.0, comp.width, "both" if both else "in",
         ),
         SnapPort(
-            f"discharge{suffix}", "load", to_world(origin, heading, (b, 0.0, 0.0)),
+            f"discharge{suffix}", "load", to_world(origin, heading, eb),
             heading, comp.width, "both" if both else "out",
         ),
     ]  # fmt: skip
@@ -219,6 +224,9 @@ def misjoined(scene: Any) -> list[str]:
         up, down = by_id.get(conn.from_), by_id.get(conn.to)
         if up is None or down is None:
             continue
+        of = getattr(scene, "composite_of", None)
+        if of is not None and of(up.id) is not None and of(up.id) == of(down.id):
+            continue  # PLAN 5.10: a joint inside one instance (a curve's) is the composite's own
         g = best_gap(up, down)
         if g is None or g.within(JOIN_M, JOIN_DEG):
             continue

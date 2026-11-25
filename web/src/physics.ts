@@ -349,16 +349,22 @@ export class PlantPhysics {
     const { R } = this;
     const length = num(g, "length", 1);
     const width = num(g, "width", 0.5);
-    const home = toWorld(g.position, g.rotation_deg, [length / 2, -BELT_HALF_THICKNESS, 0]);
+    // PLAN 5.10: an incline pitches the body about its local z; its surface runs up the slope
+    const pitch = (num(g, "incline_deg", 0) * Math.PI) / 180;
+    const [c, s] = [Math.cos(pitch), Math.sin(pitch)];
+    const local: Vec3 = pitch ? [(length / 2) * c + BELT_HALF_THICKNESS * s, (length / 2) * s - BELT_HALF_THICKNESS * c, 0] : [length / 2, -BELT_HALF_THICKNESS, 0];
+    const home = toWorld(g.position, g.rotation_deg, local);
+    const yaw = quatY(g.rotation_deg);
+    const rotation = pitch ? { x: yaw.y * Math.sin(pitch / 2), y: yaw.y * Math.cos(pitch / 2), z: yaw.w * Math.sin(pitch / 2), w: yaw.w * Math.cos(pitch / 2) } : yaw;
     const body = this.world.createRigidBody(
-      R.RigidBodyDesc.kinematicVelocityBased().setTranslation(...home).setRotation(quatY(g.rotation_deg)),
+      R.RigidBodyDesc.kinematicVelocityBased().setTranslation(...home).setRotation(rotation),
     );
     const own = typeof g.friction === "number" ? g.friction : this.friction;
     const collider = beltCollider(R, length, width).setFriction(own).setRestitution(0);
     if (own < this.friction) collider.setFrictionCombineRule(R.CoefficientCombineRule.Min);
     if (own > this.friction) collider.setFrictionCombineRule(R.CoefficientCombineRule.Max);
     this.world.createCollider(collider, body);
-    this.belts.set(g.id, { body, length, width, home, flow: rotateY([1, 0, 0], g.rotation_deg), speed: 0 });
+    this.belts.set(g.id, { body, length, width, home, flow: rotateY(pitch ? [c, s, 0] : [1, 0, 0], g.rotation_deg), speed: 0 });
   }
 
   private addPlate(g: ComponentGeometry): void {
