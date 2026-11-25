@@ -3475,7 +3475,7 @@ runs the sorting program against it; a box visibly gets pushed.
       5.8c, then 5.9 and 5.10 with 5.12a and 4.15-0 beside them, then 5.11, then 4.15a to
       4.15c, then 5.12b with 4.15d, then 4.15e and 4.15f.
       *Steps:*
-      - [ ] 4.15-0 The style document and the blind reviewer. `docs/look.md` states the look in
+      - [x] 4.15-0 The style document and the blind reviewer. `docs/look.md` states the look in
             words a reviewer can check: the setting, the light, the palette beside the ISA-101
             status colours (which never move), how much detail each kind of body carries, and
             what counts as a defect (a body that floats, a seam, a flat unlit face, text too
@@ -3486,6 +3486,26 @@ runs the sorting program against it; a box visibly gets pushed.
             fixes or answers each. *Done when:* the document is in the docs site; the shots
             tool is tested; one blind review of today's viewer is recorded under this step as
             the starting list; §9 rule 4 points here.
+            *Done (2026-11-24):* `docs/look.md` (in the site's Reference): the setting, the
+            light, the palette beside the ISA-101 status colours, the two views of the 2026-11-24
+            ruling, detail by kind of body, and ten kinds of defect. `tools/look_shots.py`: twelve
+            fixed views of seven shipped scenes at quality high, 1280x720, panels off (`--list`);
+            tested (`tests/unit/test_look_shots.py`, `tests/integration/test_look_shots.py`).
+            §9 rule 4 names it. *The starting list:* one blind review of the viewer at
+            `aa527a3`, a subagent given only `docs/look.md` and the twelve pictures, recorded in
+            full in `docs/research/look-review-2026-11-24.md`; not fixed this round (ruled). Its
+            recurring defects: (1) the dark view, not the default light floor with lane markings
+            and a sky-grey background, in all twelve; (2) the floor ends at a visible far edge,
+            in the silo the horizon cuts through the plant; (3) stripes or banding on the floor
+            in the close shots; (4) emitters and removers as wire boxes, the emitters' frames in
+            status green; (5) tank shells as outlines with no nozzles, pipes entering open tops
+            or passing through the tank and its liquid; (6) floating bodies: instruments, inlet
+            and drain funnels, the pusher, the colour sensor, unsupported ducts, the silo's
+            feeder; (7) off-palette light colours: white cylinders, near-white ducts, pale-grey
+            plates close to status grey with flat faces, teal rings in tanks; (8) status green
+            on markers, fans and motors while nothing runs; (9) cartons with no tape or label;
+            (10) no picture says status or realistic view; (11) readout text over the plant and
+            label plates piled up.
       - [ ] 4.15a Setting: a concrete floor with painted lane markings, a light background and
             horizon; the dark view stays as an option. *Done when:* screenshots of four scenes
             looked at and blind-reviewed, nothing floats, status colours unchanged.
@@ -5899,7 +5919,8 @@ Each type in 5.7 to 5.11 has the usual Done-when: a unit test, a docstring spec,
    body or PR description.
 4. **Visual work is verified visually.** Use `tools/screenshot.py` and look at the PNG.
    Once 4.15-0 is built (ruled 2026-11-23), a change to how the plant looks is also put to the
-   blind reviewer: a session that sees only `docs/look.md` and the pictures.
+   blind reviewer: a session that sees only `docs/look.md` and the pictures (`tools/look_shots.py`
+   takes the fixed set; built 2026-11-24).
 5. **Protocol facts come from public documents** (specifications, vendor manuals by publication
    number, library documentation and source), not from memory. Cite the source, a publication
    number or URL, in a code comment.

@@ -81,6 +81,7 @@ nav:
       - scene-format.md
       - editor.md
       - looking-at-the-plant.md
+      - look.md
       - authoring-from-drawings.md
       - takeoff.md
       - layout.md
@@ -111,4 +112,5 @@ nav:
       - research/scene-editor-design.md
       - research/plants-from-drawings-design.md
       - research/viewer-rendering-notes.md
+      - research/look-review-2026-11-24.md
   - Roadmap: PLAN.md

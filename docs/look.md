@@ -1,0 +1,120 @@
+# The look
+
+How the plant should look in the viewer (PLAN 4.15). This page is written so that someone who
+has never seen the code can hold a screenshot against it and say what is wrong. A blind reviewer
+does exactly that: given only this page and the pictures `tools/look_shots.py` takes, it lists
+what it finds, and each finding is fixed or answered (PLAN §9 rule 4).
+
+OpenFactory is a training and demo tool. Nothing in how it looks makes it a safety-rated
+simulation.
+
+## The setting
+
+- **A factory floor.** The default is a light, matt concrete floor in a pale warm grey, with
+  painted lane markings: thin pale-yellow lines along the walkways and around the plant's
+  footprint. The plant stands on it. A faint grid may show the metres. A dark view (a dark
+  blue-grey floor and background, today's look) stays as an option, chosen in the viewer.
+- **The background** behind the plant is light and plain in the default: a pale sky-grey that
+  fades to a slightly darker horizon where it meets the floor, with no visible edge to the floor
+  plane. In the dark view it is the dark blue-grey `#1F2A36`.
+- **Scale.** Everything is drawn at its real size in metres. A person-sized reference (a door, a
+  handrail at 1.1 m) looks right beside the equipment.
+- **Nothing floats.** Every body stands on the floor, on legs, on a stand, on another body or on
+  the belt it belongs to. A tank or conveyor raised above the floor shows the legs that hold it.
+
+## The light
+
+- **One sun**, high and to one side, slightly warm, casting soft shadows on the floor at the
+  higher quality levels. Shadows fall the same way for every object.
+- **Fill light** from the sky and the surroundings, so no face of a body is black: a face turned
+  away from the sun is darker, never a flat silhouette.
+- Metal looks like metal (a soft sheen, faint reflections), painted steel like paint, rubber and
+  cardboard matt. No surface glows except a status colour, a lamp or a screen.
+- At the lowest quality level shadows and reflections may be missing; the colours and the shapes
+  are the same.
+
+## The palette
+
+Equipment wears **neutral colours**; colour is kept for status (ISA-101). The neutrals:
+
+| Use | Colour |
+|---|---|
+| Frames, rails, legs, housings | Dark grey `#4B5563` |
+| Bodies, rollers, pipes, cylinders | Mid grey `#6B7280` |
+| Belt slats, dark parts | Charcoal `#374151` |
+| Cartons | Cardboard brown `#A78B6A`, a darker `#8C7356` on its tape and edges |
+| Liquids | A muted blue `#4A6FA5`, seen through a tank's clear shell |
+| Scenery bodies | Their own colour, never a status colour |
+
+The **ISA-101 status colours** never move. They are drawn at their exact hex, unlit (light and
+shadow do not change them), on the surface that shows the status:
+
+| Status | Colour | Where it shows |
+|---|---|---|
+| Running, open, on | Green `#22C55E` | A running belt (status view), a running motor, an open valve's handle, a lit green lamp |
+| Stopped, closed, off, normal | Grey `#9CA3AF` | The same surfaces when stopped |
+| Alarm, abnormal | Yellow `#FACC15` | A fault, an overflow, a lifted relief valve, a no-read, a dp switch |
+| High alarm | Red `#EF4444` | A tripped drive, a lit red lamp |
+| Selection, highlight | Blue `#60A5FA` | What the user picked |
+
+A lamp that is off is dark glass of its colour (a fifth of its lit brightness), never a status
+colour. Text is near-white `#E5E7EB` on a dark translucent plate, readable over any background.
+
+## Two views: status and realistic
+
+- **Status** (the default) is today's: a running belt's whole surface is status green, a stopped
+  one status grey. A trainee sees at a glance what runs. Nothing about this view changes.
+- **Realistic** shows a belt as a belt: dark grey-black rubber with its texture visibly moving
+  at the belt's speed. Its status shows on a small indicator (a lamp on the drive end) and on its
+  label, not on the belt. Every other status surface (lamps, handles, beams, alarm marks) is the
+  same in both views.
+
+The user switches between them in the viewer; a screenshot names which view it shows.
+
+## Detail by kind of body
+
+How much detail each kind of body carries, close up. Far from the camera, and at the lowest
+quality level, fine detail may drop away; the outline and the status surface stay.
+
+| Kind | Close up it shows |
+|---|---|
+| Conveyors | Side rails, end drums, legs with feet and a cross brace, a motor and gearbox at the drive end; the belt or rollers moving visibly when running |
+| Parts (cartons) | A box with a tape strip across the top and a label on one side; coloured parts in their colour |
+| Sensors | A body with a lens and a mounting bracket on the rail; a beam drawn thin, in its status colour while it sees something |
+| Actuators (pushers, stoppers, arms) | A cylinder body with its rod and mounting, the plate or blade at the rod's end |
+| Emitters and removers | A chute or hopper outline where parts appear or leave, not a wire box |
+| Tanks | A shell you can see the liquid through, legs or a skirt to the floor, nozzles where pipes join |
+| Pumps, valves, filters | A casing at the line, its motor or actuator, joined to the pipes without a gap |
+| Pipes and ducts | Round or rectangular, continuous through bends, meeting each body at a flange or nozzle |
+| Bulk equipment | Bins with cones and legs, casings round feeders and elevators |
+| Panels and stations | A box or pedestal with its buttons, lamps or display on one face |
+
+## What counts as a defect
+
+A reviewer lists each of these it sees, with where in which picture.
+
+1. **Floating.** A body, a part or a label hangs in the air with nothing under it, or a body sits
+   below the floor.
+2. **A seam or gap.** Two pieces that should meet do not (a pipe short of its nozzle, a rail short
+   of its belt), or one passes through another (a pipe through a tank wall, a part sunk into a
+   belt).
+3. **A flat face.** A face drawn as one flat unlit colour where light should shade it, or a black
+   silhouette where fill light should show it.
+4. **A status colour that changed.** A green, grey, yellow, red or blue status surface that is
+   darker, lighter or tinted (by light, shadow, fog or tone), or a status colour used on
+   something that is not a status.
+5. **Unreadable text.** A label, readout or panel text too small to read at the picture's size,
+   cut off, overlapping another, or low in contrast.
+6. **Clutter.** Labels piled on one another so the plant cannot be seen, or a panel covering the
+   equipment it describes.
+7. **Wrong scale.** A body much too large or small beside what it works with (a sensor bigger than
+   the belt, a valve bigger than its tank).
+8. **A broken outline.** A body that reads as a plain box or a wire frame where the table above
+   asks for its shape.
+9. **Lighting faults.** Shadows that disagree in direction, stripes or speckles in shadows
+   (acne), a shadow cut off in a straight line, light leaking through a solid body.
+10. **The setting.** A floor that ends at a visible edge, a background seam, a horizon that cuts
+    through the plant, or the wrong view's background.
+
+A defect is about the picture, not the simulation: a part in the wrong place because the program
+sent it there is not a look defect.
