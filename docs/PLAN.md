@@ -3446,7 +3446,7 @@ runs the sorting program against it; a box visibly gets pushed.
 
 
 - [ ] 4.15 The look (proposed 2026-11-16 by the reviewing session; steps 4.15-0 and the five
-      viewer practices below ruled 2026-11-23; the three questions at the end still open).
+      viewer practices below ruled 2026-11-23; the three questions ruled 2026-11-24, below).
       *Goal:* the sorter scene holds up beside a well-made browser 3D page (models drawn by
       code, a setting, soft light) in a side-by-side screenshot, and a 200-part scene keeps its
       frame rate.
@@ -3500,13 +3500,16 @@ runs the sorting program against it; a box visibly gets pushed.
       *Rules:* every model is drawn by our own code; nothing copied from any page or product,
       and public text names none; no new binary over 1 MB; recordings, kits and parity traces
       do not move; CI screenshots stay at quality low unless a test asks otherwise.
-      *Open for the owner (asked 2026-11-16, not yet ruled):*
-      1. Belt colour. It changes the 2026-11-11 ruling that status colours are exact and unlit.
-         Recommended: a "realistic" view (dark belt, status on an indicator and the label)
-         beside today's "status" view.
-      2. Default background: a light factory floor (recommended) or today's dark.
-      3. How far: stop after 4.15c and judge (recommended), or commit to every type.
-      4.15a to 4.15c wait on these three and on the owner's GPU reading (2.9, 4.14).
+      *Ruled (2026-11-24, owner's rulings 2 to 4; asked 2026-11-16):*
+      1. **Belt colour: two views.** "Status" is today's view and the default: ISA-101 colours
+         exact and unlit (the 2026-11-11 ruling), nothing in it changes. "Realistic" has a dark
+         belt, with status shown on an indicator and the label.
+      2. **Background:** a light factory floor is the default; today's dark view stays as an
+         option.
+      3. **How far:** build 4.15a to 4.15c, then stop and judge before 4.15f.
+      *Order (ruling 5, 2026-11-24):* the round of 2026-11-24 is 5.9, 5.10, 5.12a and 4.15-0.
+      4.15a to 4.15c still wait on 5.11 (the order above) and on the owner's GPU reading (2.9,
+      4.14).
 
 ### Milestone 5 — Plants from drawings (proposed 2026-11-14; Phase B and 5.14 ruled 2026-11-15)
 *Proposed 2026-11-14. Ruled 2026-11-15: Phase B (5.1 to 5.4, split into the sub-tasks below)
