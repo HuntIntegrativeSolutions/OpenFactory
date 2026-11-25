@@ -50,6 +50,7 @@ import { ExplainPanel, stepPoints, trailPoints, type ExplainAnswer } from "./exp
 import { PauseControls } from "./pausebar";
 import { planSteps, spawnStep, strokeAt } from "./ticksync";
 import { FrameStats } from "./framestats";
+import { Flight, type FlightKey } from "./flight";
 import { boxInView, fitPose, framedBounds, framePose, type VisibleArea } from "./framing";
 import { aimPlan, grow, linkTouches, lookTargets, panelsShown, parseView, planFrame, scaleBar, viewParam } from "./views";
 import { isJump, ReplayBar } from "./replaybar";
@@ -97,6 +98,8 @@ window.__openfactory = {
   panels: true, // false with ?panels=off
   meshes: { loaded: 0, failed: 0 },
   housings: { loaded: 0, failed: 0, types: [] as string[] },
+  renderer: "", // PLAN 5.12a: what draws the frames
+  flight: null as null | ReturnType<Flight["summary"]>, // PLAN 5.12a: the last flight's numbers
 };
 
 /** Phones report a device pixel ratio of 3 or more; rendering at that drops frames for no gain. */
@@ -730,6 +733,26 @@ function placeChecks(): void {
 }
 
 const frameStats = new FrameStats();
+
+/** The flight (PLAN 5.12a, flight.ts): tools/flight.py hands the viewer a path once; the
+ * animation loop flies it and leaves the statistics in window.__openfactory.flight. */
+let flight: Flight | null = null;
+Object.assign(window, {
+  __openfactoryFlight: {
+    start(keys: FlightKey[]): void {
+      flight = new Flight(keys);
+      window.__openfactory.flight = null;
+    },
+  },
+});
+/** What draws the frames (PLAN 5.12a): the WebGL renderer's own name where the browser gives it
+ * (a GPU, or SwiftShader in CI), for the flight's record. */
+function rendererName(): string {
+  const gl = renderer.getContext();
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+}
+window.__openfactory.renderer = rendererName();
 
 /**
  * The stats overlay's frame line (PLAN 2.9): mean and p95 time between rendered frames, then
@@ -1585,6 +1608,12 @@ start().catch((err: unknown) => {
 renderer.setAnimationLoop((now) => {
   const start = performance.now();
   (planControls ?? controls).update();
+  if (flight && !flight.done) {
+    const pose = flight.pose(flight.elapsed(now));
+    camera.position.set(...pose.position);
+    controls.target.set(...pose.target);
+    camera.lookAt(controls.target);
+  }
   updateScaleBar();
   parts.animate(); // eases meshes toward their latest pose between 20 Hz frames; never steps physics
   renderer.render(scene, active);
@@ -1596,4 +1625,8 @@ renderer.setAnimationLoop((now) => {
   status.frameP95Ms = frameStats.p95Ms;
   status.renderMs = frameStats.renderMs;
   status.drawCalls = renderer.info.render.calls;
+  if (flight && !flight.done) {
+    flight.record(now, renderer.info.render.calls, renderer.info.render.triangles);
+    if (flight.done) status.flight = flight.summary();
+  }
 });

@@ -203,10 +203,13 @@ def running_viewer(
     quality: str = "low",
     view: dict[str, str] | None = None,
     run_args: list[str] | None = None,
+    headless: bool = True,
+    chromium_args: list[str] | None = None,
 ) -> Iterator[tuple[Any, int, list[str]]]:
     """Start ``openfactory run SCENE`` on free loopback ports and open its viewer in headless
     Chromium (SwiftShader WebGL) at viewer quality ``quality`` (PLAN 4.14). Yields
-    ``(page, web_port, console)``; stops both on exit.
+    ``(page, web_port, console)``; stops both on exit. ``headless=False`` with ``chromium_args``
+    opens a window with other flags (``tools/flight.py --gpu``, PLAN 5.12a).
     Shared with ``tools/parity_trace.py --live``."""
     from playwright.sync_api import sync_playwright
 
@@ -230,7 +233,8 @@ def running_viewer(
     try:
         wait_for_api(web_port, proc)
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(args=CHROMIUM_ARGS)
+            flags = CHROMIUM_ARGS if chromium_args is None else chromium_args
+            browser = pw.chromium.launch(headless=headless, args=flags)
             page = browser.new_page(viewport={"width": size[0], "height": size[1]})
             console: list[str] = []
             page.on("console", lambda m: console.append(f"{m.type}: {m.text}"))

@@ -5006,13 +5006,40 @@ Each type in 5.7 to 5.11 has the usual Done-when: a unit test, a docstring spec,
 - [ ] 5.12 Plant-size scenes. Finish 2.9; then a 300-component, 1,000-tag sample holds its tick
       rate with one viewer, numbers recorded.
       *Two steps (ruled 2026-11-23, viewer practices 2, 3 and 5 of task 4.15):*
-      - [ ] 5.12a The flight. `tools/flight.py` opens a scene in the viewer, flies a fixed,
+      - [x] 5.12a The flight. `tools/flight.py` opens a scene in the viewer, flies a fixed,
             seeded camera path for 60 s (an overview, a pass along the line, a close stop at
             three devices) and writes frame-time statistics (median, 95th and 99th percentile,
             worst), draw calls and triangles to JSON, at each quality level. It runs on the
             software renderer in CI as a smoke test with no gate, and on a GPU by hand. It
             needs no GPU reading to build. *Done when:* numbers for `load-200` and two process
             scenes are recorded here; the owner's GPU reading (2.9) can be taken by running it.
+            *Done (2026-11-24):* `tools/flight.py` (the path from the scene's bounds and
+            components: an overview circling above, a pass along the longer axis, close stops
+            at three components the scene's seed picks; flown by `web/src/flight.ts` on the
+            viewer's frame clock; a stand-in script where the scene has one, else every output
+            forced on; `--gpu` opens a window on the machine's GPU). README, "Frame rate", says
+            how the owner takes the GPU reading. CI flies 10 s of `load-200` at low with no gate
+            (`tools/ci_local.sh` step 8). Tests: `tests/unit/test_flight.py`,
+            `web/src/flight.test.ts`.
+            *Numbers (2026-11-24),* 60 s each, 1280x720, 20 s warm-up, headless Chromium on
+            SwiftShader (ANGLE, Vulkan 1.3.0, SwiftShader Device (Subzero)), 12th Gen Intel Core
+            i7-1260P, 8 threads, Linux 6.18 under WSL2. Frame interval median / p95 / p99 /
+            worst (ms); draw calls mean (max); triangles mean (max):
+
+            | Scene | Quality | Frames | Median | p95 | p99 | Worst | Draw calls | Triangles |
+            |---|---|---|---|---|---|---|---|---|
+            | `load-200` | low | 265 | 200.1 | 416.6 | 633.3 | 666.7 | 224 (502) | 21,496 (23,562) |
+            | `load-200` | standard | 86 | 699.9 | 1,383.4 | 1,616.5 | 1,616.5 | 240 (502) | 21,544 (23,562) |
+            | `load-200` | high | 65 | 916.6 | 1,966.5 | 2,333.2 | 2,333.2 | 493 (762) | 44,775 (46,882) |
+            | `transfer-filter-mix` | low | 466 | 133.2 | 233.3 | 283.3 | 433.3 | 68 (89) | 4,239 (5,410) |
+            | `transfer-filter-mix` | standard | 139 | 433.3 | 816.6 | 949.9 | 983.3 | 67 (89) | 4,212 (5,410) |
+            | `transfer-filter-mix` | high | 119 | 483.3 | 983.3 | 1,166.7 | 1,199.9 | 146 (166) | 9,245 (10,338) |
+            | `bulk-dryer-moisture` | low | 485 | 116.7 | 199.9 | 283.3 | 300.0 | 44 (72) | 2,578 (4,142) |
+            | `bulk-dryer-moisture` | standard | 124 | 449.9 | 833.4 | 1,149.9 | 1,616.5 | 49 (72) | 2,868 (4,142) |
+            | `bulk-dryer-moisture` | high | 113 | 499.9 | 966.6 | 1,416.6 | 1,500.0 | 114 (141) | 6,817 (8,166) |
+
+            Software rendering on a laptop CPU: for comparing one build with the next, not
+            frame rates a user sees. The GPU reading (2.9) is still the owner's to take.
       - [ ] 5.12b The size. The 300-component, 1,000-tag sample; component bodies that repeat
             (rollers, legs, pipe and duct runs, supports, parts on belts) drawn as instances;
             detail by distance (4.15d); static shadows and environment light made once.

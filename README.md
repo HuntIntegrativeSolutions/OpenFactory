@@ -40,6 +40,13 @@ a simulator where:
 | Export | I/O list CSV | Ignition tag JSON, L5X tag stubs, GRAFCET sequence doc |
 | PLC examples | OpenPLC Structured Text | Studio 5000 L5X, CODESYS |
 
+## Frame rate
+
+To measure the viewer on your own GPU, run
+`uv run python tools/flight.py tests/scenes/load-200.yaml --gpu --out flight-gpu.json`: it opens
+a browser window, flies a fixed camera path through the 200-part scene for 60 s at each quality
+level, and writes the frame times, draw calls and triangles to the JSON file (PLAN 5.12a).
+
 ## Original work
 
 OpenFactory is an original work. It contains no code, models, textures, scene files, documentation

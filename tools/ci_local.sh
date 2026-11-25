@@ -19,16 +19,18 @@
 #   7. tools/screenshot.py on the shipped scene under its stand-in script, with its non-blank PNG
 #      check, its tilt check, its position check and its default-models check (before pytest, so test_screenshot_check has
 #      a real Playwright PNG to decode)
-#   8. pytest with CI=true and -rfEs: the screenshot and parity tests fail instead of skipping when
+#   8. tools/flight.py: a 10 s smoke flight through load-200 at quality low on SwiftShader, with no
+#      gate (PLAN 5.12a; its JSON in tools/screenshots/, never committed)
+#   9. pytest with CI=true and -rfEs: the screenshot and parity tests fail instead of skipping when
 #      the viewer build, node, Chromium, or a screenshot is missing; the run must show zero skips
-#   9. tools/parity_trace.py --check (committed parity traces match the kinematic model)
-#  10. tools/build_kit.py --check (every demo kit is current, PLAN 2.14)
-#  11. tools/bench.py: the tick cost within 25 % of tools/bench_baseline.json (PLAN 2.9)
-#  12. tools/sbom.py --check: the CycloneDX SBOM builds, and every component is in THIRD_PARTY.md
+#  10. tools/parity_trace.py --check (committed parity traces match the kinematic model)
+#  11. tools/build_kit.py --check (every demo kit is current, PLAN 2.14)
+#  12. tools/bench.py: the tick cost within 25 % of tools/bench_baseline.json (PLAN 2.9)
+#  13. tools/sbom.py --check: the CycloneDX SBOM builds, and every component is in THIRD_PARTY.md
 #      with an allowed license (PLAN 4.8; written to build/sbom/, never committed)
-#  13. mkdocs build --strict: the docs site builds with no warnings (PLAN 4.4; into build/site,
+#  14. mkdocs build --strict: the docs site builds with no warnings (PLAN 4.4; into build/site,
 #      which .github/workflows/docs.yml deploys to GitHub Pages from main)
-#  14. the working tree is unchanged (no step rewrote a lockfile, trace, or schema)
+#  15. the working tree is unchanged (no step rewrote a lockfile, trace, or schema)
 #
 # Training and demo tool; not a safety-rated simulation.
 set -euo pipefail
@@ -148,6 +150,12 @@ uv run python tools/screenshot.py scenes/sorting-by-height.yaml --seconds 20 \
   --out tools/screenshots/ci-sorting-by-height.png \
   --script examples/pyplc/sorting-by-height.py --max-tilt-deg 5 --max-off-deck-m 0.05 \
   --housings belt_conveyor,photo_eye,pusher --max-draw-calls 44
+
+step "flight smoke (PLAN 5.12a, no gate)"
+# the camera path and the frame statistics end to end; the numbers are SwiftShader's, recorded
+# for reading, never compared (the GPU reading is the owner's: README.md, "Frame rate")
+uv run python tools/flight.py tests/scenes/load-200.yaml --seconds 10 --quality low --warmup 5 \
+  --out tools/screenshots/ci-flight.json
 
 step "pytest (CI=true: zero skips allowed)"
 # -rfEs, not -rs: -r replaces pytest's default "fE", and the FAILED and ERROR summary lines are what
