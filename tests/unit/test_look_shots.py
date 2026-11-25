@@ -1,6 +1,6 @@
 """PLAN 4.15-0: tools/look_shots.py's fixed views name real scenes, real components and real
 cameras, and the style document they are checked against is in the docs site. Taking a view end
-to end is tests/integration/test_look_shots.py."""
+to end is tests/integration/test_look_shots_taken.py."""
 
 from __future__ import annotations
 

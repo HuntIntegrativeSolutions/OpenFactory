@@ -3490,7 +3490,7 @@ runs the sorting program against it; a box visibly gets pushed.
             light, the palette beside the ISA-101 status colours, the two views of the 2026-11-24
             ruling, detail by kind of body, and ten kinds of defect. `tools/look_shots.py`: twelve
             fixed views of seven shipped scenes at quality high, 1280x720, panels off (`--list`);
-            tested (`tests/unit/test_look_shots.py`, `tests/integration/test_look_shots.py`).
+            tested (`tests/unit/test_look_shots.py`, `tests/integration/test_look_shots_taken.py`).
             §9 rule 4 names it. *The starting list:* one blind review of the viewer at
             `aa527a3`, a subagent given only `docs/look.md` and the twelve pictures, recorded in
             full in `docs/research/look-review-2026-11-24.md`; not fixed this round (ruled). Its
