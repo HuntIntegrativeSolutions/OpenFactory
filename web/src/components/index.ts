@@ -21,7 +21,7 @@ import {
 } from "./devices";
 import { airInlet, airJunction, airOutlet, burner, damper, duct, fan } from "./air";
 import { bin, bucketElevator, bulkBelt, bulkDischarge, bulkSupply, dryer, rotaryAirlock, screwConveyor, slideGate } from "./bulk";
-import { drain, heatExchanger, heater, junction, pipe, pump, supply, tank, transmitter, valveControl, valveOnoff, vfdMotor } from "./process";
+import { agitator, checkValve, drain, filter, heatExchanger, heater, junction, pipe, pump, reliefValve, supply, tank, transmitter, valveControl, valveOnoff, vfdMotor } from "./process";
 import type { BuildContext, Builder, ComponentView } from "./types";
 
 export const BUILDERS: Record<string, Builder> = {
@@ -51,6 +51,10 @@ export const BUILDERS: Record<string, Builder> = {
   valve_control: valveControl,
   pump,
   heater,
+  check_valve: checkValve,
+  relief_valve: reliefValve,
+  filter,
+  agitator,
   heat_exchanger: heatExchanger,
   air_inlet: airInlet,
   air_outlet: airOutlet,
@@ -85,6 +89,8 @@ export function buildComponent(g: ComponentGeometry, ctx: BuildContext): Compone
 const PROCESS_DEPTH: Record<string, number> = {
   tank: 0, supply: 0.3, drain: 0.3, junction: 0, pump: 0.17, valve_onoff: 0, valve_control: 0,
   heater: 0, transmitter: 0, vfd_motor: 0, heat_exchanger: 0,
+  // PLAN 5.9: valves and the filter about their bodies, an agitator in its tank
+  check_valve: 0, relief_valve: 0, filter: 0.2, agitator: 0,
   // the air network (PLAN 5.8b): hoods, plenums, fans and dampers are drawn about their centres
   air_inlet: 0.25, air_outlet: 0.25, air_junction: 0.2, fan: 0.35, damper: 0, duct: 0, burner: 0.3,
   // bulk solids (PLAN 5.7a): a bin stands on its outlet, a discharge's stub hangs 0.4 m

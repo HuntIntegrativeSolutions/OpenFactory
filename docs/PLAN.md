@@ -378,6 +378,10 @@ CC-BY GLTF models replace primitives where it helps readability.
 | `damper` | position (AO, opt) | position_fb (AI), opened, closed | Air link: `open_k` on its face, a linear or equal-percentage capacity with leakage; strokes in `travel_s`; fail position; jammed fault. | 5 (5.8b) |
 | `burner` | run, firing_rate (opt) | flame (a training signal) | Air link adding `firing × max_kw` to its air (`T_in + Q/(ṁ·cp)`), held at its turndown while firing, no heat below `min_air_kg_s`; no fuel, no combustion, no safety function: a scene with one says so (lint E111, a viewer banner); flame_out and drift faults; rise warning W221. | 5 (5.8c) |
 | `dryer` | run, speed (opt) | running, motion, plugged, temp (AI), moisture (AI) | Carrier of the solids network and link of the air network with one zone: backward Euler on zone and product, first-order drying toward the equilibrium moisture with the rate scaled by the zone's rise; water into the air; wet_feed fault. | 5 (5.8c) |
+| `check_valve` | — | — (flow by transmitter) | Link of the flow network: forward only, shut until the drop passes `cracking_bar`, then `Kv·√(Δp − cracking)`; opens and shuts in the solve; `passing` fault (backward through `factor` of its Kv). | 5 (5.9) |
+| `relief_valve` | — | lifted | Link of the flow network, a process element that opens at a set pressure: `Kv·√(Δp − set)` above `set_bar`, forward only, lifts in the solve; `weeping` fault; not a sizing tool, no safety function; lint W223. | 5 (5.9) |
+| `filter` | — | dp_hi | Link of the flow network: a resistance from its clean drop at its design flow; `blinding` fault grows it by the volume through it; a transmitter reads its `differential_pressure`; lint W222. | 5 (5.9) |
+| `agitator` | run | running, power (AI) | Tank fitting: draws `Np·ρ·N³·D⁵` while its impeller is covered, which heats the tank; `trip` and `uncoupled` faults; changes no mixing. | 5 (5.9) |
 | `scenery` | — | — | A body only: a box of `size` in `color`, or a mesh; no I/O, no physics, parts pass through. The body of the `driven_item` and `variable_item` library composites. | 5 (5.2c) |
 
 #### Milestone 1 behavior as built
@@ -4924,8 +4928,36 @@ trusts it.
           130, 276, 130, 308; `bulk-dryer-moisture` 874, 826, 842, 1019, 854 (no before: it
           cannot load without the new types). The gate's score on `tank-level-pid`, five runs:
           0.007542 before, 0.007472 after (medians).
-- [ ] 5.9 Process fill-ins. Check valve, relief valve, agitator, filter, and flow, pressure and
+- [x] 5.9 Process fill-ins. Check valve, relief valve, agitator, filter, and flow, pressure and
       temperature kinds of transmitter where missing.
+      *Done (2026-11-24):*
+        - `check_valve` and `relief_valve`: one new link kind, `CrackingValve` (shut until its
+          opening head, then that head plus `r·q²`; forward only, opened and shut in the solve's
+          status rounds, so neither chatters and a tenth of the tick gives the same flow).
+          Faults `passing` (back through `factor` of its Kv) and `weeping` (forward below its
+          set; seated and lifted are two modes of the status rounds). The relief valve's
+          docstring, components.md, the scene's header and guide say it is not a sizing tool
+          and models no safety function (a test enforces it). `filter`: a resistance from its
+          clean drop; `blinding` grows it by the volume through it; `dp_hi` switch. `agitator`:
+          a tank fitting, `Np·ρ·N³·D⁵` while covered, the work into the tank as heat; `trip`,
+          `uncoupled`. Lint W222 (a filter's switch at or below its clean drop) and W223 (a
+          relief valve set above all its network could put across it).
+        - Transmitter kinds that were missing: a liquid link's `temperature` (pipe, valves,
+          pump, the three new links: the stream's, its inlet's); a tank's `pressure` (at its
+          bottom); a filter's `differential_pressure`; `flow` on the three new links. Present
+          before: `flow` on pipes, valves and pumps; `pressure` on junctions and consumer
+          drains; `temperature` on tanks and exchanger sides.
+        - The scene `transfer-filter-mix`: a pump fills an agitated mix tank through a strainer;
+          dilution water joins behind a check valve; a relief valve returns the pump's flow to
+          the feed tank while the inlet valve is shut. Stand-in: 60 s, level 1.277 to 1.335 m
+          from 40 s; 300 s, 1.204 to 1.597 m. OpenPLC v3 (`b5d4135`, native, 100 ms polling):
+          60 s, 1.269 to 1.328 m; 300 s, 1.199 to 1.598 m. A do-nothing program fails the level
+          check at 60 s (1.075 to 1.133 m) and 300 s (0.468 to 1.133 m). Stand-in, OpenPLC
+          program, lockfiles, guide, kit; takeoff, scaffold, layout and the authoring guide
+          (sample `tests/takeoffs/strainer-relief-mix.takeoff.yaml`). Layout lays one line, so a
+          branch off a junction and a pipe into a tank's top (routed through the tank) still
+          overlap; the sample avoids both.
+        - Every earlier kit records the same bytes; `tank-level-pid` scores 0.007847 (+2.5 %).
 - [ ] 5.10 Discrete fill-ins. Curve, incline, scale or checkweigher, code reader, stack light,
       emergency-stop station (a plain input, not safety-rated). As composites where possible.
 - [ ] 5.11 Plant surroundings. `scenery`: structure, platforms, panels, motors, building outline,

@@ -178,6 +178,10 @@ from and drops into in its own `params`, `from` and `to`, by tag. See "Bulk item
 | `valve_control` | a control valve | | `position` AO, `position_fb` AI | `inlet`, `outlet` |
 | `pump` | a pump | | `run` DO, `speed` AO, `running` DI, `flow` AI | `suction`, `discharge` |
 | `heater` | a heater in a tank | `tank` | `on` DO, `power` AO, `temp` AI | |
+| `agitator` | an agitator (mixer) in a tank | `tank` | `run` DO, `running` DI, `power` AI | |
+| `check_valve` | a check (non-return) valve | | | `inlet`, `outlet` |
+| `relief_valve` | a relief valve, as a process element (not a sizing tool) | `set_bar` | `lifted` DI | `inlet`, `outlet` |
+| `filter` | a strainer or filter in a line | | `dp_hi` DI | `inlet`, `outlet` |
 | `heat_exchanger` | a plate or shell-and-tube heat exchanger between two liquid streams, or a coil in a duct (one side air) | `hot`, `cold` (each side's ends come from its connection rows) | | `hot`, `cold`, one line into each and one out |
 | `air_inlet` | an outside-air intake, a louvre open to the atmosphere | | | `outlet` |
 | `air_outlet` | an exhaust, a stack, a supply grille into a room | | | `inlet` |

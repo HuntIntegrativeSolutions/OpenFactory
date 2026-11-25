@@ -75,6 +75,7 @@ nav:
       - guides/hx-temperature-loop.md
       - guides/air-heating-coil.md
       - guides/bulk-dryer-moisture.md
+      - guides/transfer-filter-mix.md
   - Reference:
       - scene-format.md
       - editor.md

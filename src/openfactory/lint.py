@@ -126,6 +126,12 @@ centre line, and the plate height after the loader's default.
 - ``W221`` a ``burner`` whose full fire on its minimum air raises that air more than 500 K,
   ``max_kw / (min_air_kg_s × cp_air)`` (ADR-0007 decision 9, ruled 2026-11-22). Not clamped.
 
+- ``W222`` a ``filter`` whose ``dp_switch_kpa`` is at or below its clean drop at its design flow
+  (PLAN 5.9): its ``dp_hi`` switch reads true on a clean element.
+- ``W223`` a ``relief_valve`` whose ``set_bar`` is at or above the most its part of the flow
+  network could put across it: its highest head (a full tank, a supply) plus every pump's shutoff
+  head, less its downstream end's (PLAN 5.9). It never lifts.
+
 - ``W216`` a file that a plant includes (PLAN 5.4c) with a Modbus lockfile beside it: run alone it
   has its own address map, which is not the plant's; ``--area`` runs it at the plant's.
 
@@ -236,7 +242,8 @@ PANEL_TYPES = frozenset({"pushbutton", "pilot_light", "selector_switch", "counte
 #: What a panel device is fitted to.
 PANEL_HOSTS = frozenset({"scenery", "vfd_motor"})
 #: The radius each link's runs are drawn with, m (web/src/components/process.ts).
-RUN_RADIUS_M = {"valve_onoff": 0.025, "valve_control": 0.025, "pump": 0.03}
+RUN_RADIUS_M = {"valve_onoff": 0.025, "valve_control": 0.025, "pump": 0.03, "check_valve": 0.025,
+                "relief_valve": 0.025, "filter": 0.025}  # fmt: skip
 #: An air link's run (PLAN 5.8b): a stub of duct the size of its face, out to its ends.
 
 
@@ -669,6 +676,45 @@ def _flow_findings(loaded: Any) -> list[Finding]:
                                    f"{tau:.3g} s is under {MIN_TANK_TICKS} ticks; the level jumps "
                                    "tick to tick. Make the tank larger or its connection "
                                    "tighter"))  # fmt: skip
+    out += _fillin_findings(loaded, net, find)
+    return out
+
+
+def _fillin_findings(loaded: Any, net: Any, find: Any) -> list[Finding]:
+    """W222 and W223 (PLAN 5.9): a filter's switch and a relief valve's set."""
+    from openfactory.core import flownet as fn
+
+    def top(node: Any) -> float:
+        """The most head a node of known head can give: a full tank, a supply, a drain."""
+        return node.elevation + node.height if isinstance(node, fn.Tank) else node.head
+
+    def bottom(node: Any) -> float:
+        return node.elevation if isinstance(node, fn.Tank) else node.head
+
+    out: list[Finding] = []
+    for comp in loaded.components:
+        cfg = comp.config
+        if comp.type == "filter" and cfg.dp_switch_kpa <= cfg.clean_drop_kpa:
+            out.append(Finding("warning", "W222", f"{comp.id}: dp_switch_kpa "
+                               f"{cfg.dp_switch_kpa:g} is at or below its clean drop at design "
+                               f"flow, {cfg.clean_drop_kpa:g} kPa; dp_hi reads true on a clean "
+                               "element"))  # fmt: skip
+        if comp.type != "relief_valve":
+            continue
+        group = find(id(comp.link.start[0]))
+        members = [n for n in net.nodes if find(id(n)) == group and n.known_head]
+        if not members:
+            continue
+        pumps = sum(lk.shutoff for lk in net.links
+                    if isinstance(lk, fn.Pump) and find(id(lk.start[0])) == group)  # fmt: skip
+        down = _reach(net, comp.link, comp.link.end)
+        low = bottom(down[0]) if down is not None else min(bottom(n) for n in members)
+        most = (max(top(n) for n in members) + pumps - low) / fn.BAR_HEAD
+        if cfg.set_bar >= most:
+            out.append(Finding("warning", "W223", f"{comp.id}: set_bar {cfg.set_bar:g} is at or "
+                               f"above the most its network could put across it, {most:.3g} "
+                               "bar (its highest head and every pump's shutoff); it never "
+                               "lifts"))  # fmt: skip
     return out
 
 

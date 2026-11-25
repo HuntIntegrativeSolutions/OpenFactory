@@ -60,6 +60,10 @@ PREFIX: dict[str, str] = {
     "fan": "FAN",
     "heat_exchanger": "HX",
     "heater": "HTR",
+    "check_valve": "CHK",
+    "relief_valve": "PSV",
+    "filter": "FLT",
+    "agitator": "AG",
     "junction": "J",
     "lift": "LIFT",
     "part_remover": "REM",
@@ -104,6 +108,7 @@ STARTERS: dict[str, dict[str, Any]] = {
     "pick_and_place": {"travel": 1.0, "stroke": 0.3},
     "pusher": {"stroke": 0.6, "extend_time_s": 0.5},
     "transmitter": {"range": [0.0, 2.0]},
+    "relief_valve": {"set_bar": 3.0},
     "heat_exchanger": {"hot": {"from": "", "to": ""}, "cold": {"from": "", "to": ""}},
 }
 HEIGHT: dict[str, float] = {
@@ -116,6 +121,10 @@ HEIGHT: dict[str, float] = {
 #: Fields that name another component: (type field, the types it may name, a suffix appended).
 REFERENCES: dict[str, list[tuple[str, tuple[str, ...], str]]] = {
     "heater": [("tank", ("tank",), "")],
+    "agitator": [("tank", ("tank",), "")],  # PLAN 5.9
+    "check_valve": [("from", (), ""), ("to", (), "")],
+    "relief_valve": [("from", (), ""), ("to", (), "")],
+    "filter": [("from", (), ""), ("to", (), "")],
     "vfd_motor": [("drives", ("belt_conveyor", "roller_conveyor", "pump"), "")],
     "transmitter": [("measures", ("tank",), ".level")],
     "pipe": [("from", (), ""), ("to", (), "")],

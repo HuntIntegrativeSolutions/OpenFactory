@@ -1334,6 +1334,79 @@ class Heater(ComponentBase):
     io: HeaterIO
 
 
+class CheckValveIO(IOModel):
+    """A check valve has no ports: a transmitter reads its flow (``measures: CV_01.flow``)."""
+
+
+class CheckValve(_Valve):
+    """Origin: the valve body. A swing or lift check valve (PLAN 5.9): forward only, shut
+    until the drop across it passes its cracking pressure."""
+
+    type: Literal["check_valve"]
+    cracking_bar: float = Field(
+        0.02, ge=0, description="Drop across it at which it starts to open, bar."
+    )
+    io: CheckValveIO = Field(default_factory=CheckValveIO)
+
+
+class ReliefValveIO(IOModel):
+    lifted: DiTag | None = port("DI", "Lifted (passing flow above its set) switch")
+
+
+class ReliefValve(_Valve):
+    """Origin: the valve body. A spring-loaded relief valve as a process element (PLAN 5.9):
+    shut below its set pressure, ``Kv·√(Δp − set)`` above it. Not a sizing tool; it models no
+    safety function."""
+
+    type: Literal["relief_valve"]
+    set_bar: PositiveFloat = Field(description="Drop across it at which it lifts, bar.")
+    io: ReliefValveIO = Field(default_factory=ReliefValveIO)
+
+
+class FilterIO(IOModel):
+    dp_hi: DiTag | None = port("DI", "Differential pressure high switch")
+
+
+class Filter(_Link):
+    """Origin: the filter body. A strainer or cartridge filter in a line (PLAN 5.9): a
+    resistance from its clean drop at its design flow, which rises as it blinds."""
+
+    type: Literal["filter"]
+    design_flow_m3h: PositiveFloat = Field(6.0, description="Design flow, m³/h.")
+    clean_drop_kpa: PositiveFloat = Field(
+        20.0, description="Drop across the clean element at the design flow, kPa."
+    )
+    dp_switch_kpa: PositiveFloat = Field(
+        100.0, description="Differential pressure at which `dp_hi` reads true, kPa."
+    )
+    io: FilterIO = Field(default_factory=FilterIO)
+
+
+class AgitatorIO(IOModel):
+    run: DoTag = port("DO", "Run command", required=True)
+    running: DiTag | None = port("DI", "Running feedback")
+    power: AiTag | None = port("AI", "Motor power", units="kW", range_from="rated_kw")
+
+
+class Agitator(ComponentBase):
+    """Origin: the impeller's centre. A top-entry agitator in one tank (PLAN 5.9): it draws
+    ``Np·ρ·N³·D⁵`` from the liquid while its impeller is covered, and that work heats it."""
+
+    type: Literal["agitator"]
+    tank: ComponentId = Field(description="The tank it stirs.")
+    impeller_diameter: PositiveFloat = Field(0.3, description="Impeller diameter, m.")
+    speed_rpm: PositiveFloat = Field(120.0, description="Shaft speed, rev/min.")
+    power_number: PositiveFloat = Field(
+        5.0, description="Impeller power number Np (about 5 for a six-blade disc turbine in a "
+        "baffled tank, 0.35 for a marine propeller), turbulent flow."
+    )  # fmt: skip
+    min_level: float = Field(
+        0.4, ge=0, description="Level below which the impeller is uncovered and draws nothing, m."
+    )
+    rated_kw: PositiveFloat = Field(0.75, description="Motor rating, kW: the power port's range.")
+    io: AgitatorIO
+
+
 class ExchangerSide(StrictModel):
     """One side of a heat exchanger (PLAN 5.8a, ADR-0007 decision 8): a link of the flow network
     with its own ends, named ``HX.hot`` or ``HX.cold`` by a link joined to it."""
@@ -1592,6 +1665,7 @@ MEASURE_UNITS = {
     "pressure": "bar",
     "humidity": "%RH",
     "moisture": "%",
+    "differential_pressure": "bar",
 }
 #: On an air point, pressure is in Pa (PLAN 5.8b, ADR-0007 decision 14).
 AIR_MEASURE_UNITS = {**MEASURE_UNITS, "pressure": "Pa"}
@@ -1601,6 +1675,14 @@ MEASURE_ON = {
     "temperature": {
         "tank",
         "heat_exchanger",
+        # PLAN 5.9: the stream in a liquid link (its inlet's)
+        "pipe",
+        "valve_onoff",
+        "valve_control",
+        "pump",
+        "check_valve",
+        "relief_valve",
+        "filter",
         "duct",
         "damper",
         "fan",
@@ -1614,6 +1696,9 @@ MEASURE_ON = {
         "valve_onoff",
         "valve_control",
         "pump",
+        "check_valve",
+        "relief_valve",
+        "filter",
         "heat_exchanger",
         "duct",
         "damper",
@@ -1621,7 +1706,19 @@ MEASURE_ON = {
         "burner",
         "dryer",
     },  # fmt: skip
-    "pressure": {"junction", "drain", "duct", "damper", "fan", "air_junction", "burner", "dryer"},
+    "pressure": {
+        "junction",
+        "drain",
+        "duct",
+        "damper",
+        "fan",
+        "air_junction",
+        "burner",
+        "dryer",
+        "tank",
+    },  # PLAN 5.9: a tank's at its bottom  # fmt: skip
+    #: PLAN 5.9: the drop across a filter, bar.
+    "differential_pressure": {"filter"},
     "humidity": {"heat_exchanger", "duct", "damper", "fan", "air_junction", "burner", "dryer"},
     #: PLAN 5.8c: a bin's contents, a carrier's product at its outlet, % wet basis.
     "moisture": {"bin", "screw_conveyor", "bucket_elevator", "bulk_belt", "dryer"},
@@ -1647,7 +1744,8 @@ class Transmitter(ComponentBase):
         str,
         StringConstraints(
             pattern=r"^[A-Z][A-Z0-9_]*\.((hot|cold)\.)?"
-            r"(level|temperature|flow|pressure|humidity|moisture|fraction\.[a-z][a-z0-9_]*)$"
+            r"(level|temperature|flow|pressure|differential_pressure|humidity|moisture|"
+            r"fraction\.[a-z][a-z0-9_]*)$"
         ),
     ] = Field(
         description="What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, "
@@ -2156,10 +2254,18 @@ PROCESS_TYPES = frozenset(
         "pump",
         "heater",
         "heat_exchanger",
+        "check_valve",
+        "relief_valve",
+        "filter",
+        "agitator",
     }
 )
 #: Process types that are links of the flow network (``from``/``to``).
-LINK_TYPES = frozenset({"pipe", "valve_onoff", "valve_control", "pump"})
+LINK_TYPES = frozenset(
+    {"pipe", "valve_onoff", "valve_control", "pump", "check_valve", "relief_valve", "filter"}
+)
+#: Process types fitted in one tank (``tank``), not in the network.
+TANK_FITTING_TYPES = frozenset({"heater", "agitator"})
 #: Bulk types (PLAN 5.7a, ADR-0006): the solids network, which meets neither the flow network
 #: nor the parts world.
 BULK_TYPES = frozenset(
@@ -2263,6 +2369,10 @@ COMPONENT_MODELS: dict[str, type[ComponentBase]] = {
         ValveControl,
         Pump,
         Heater,
+        CheckValve,
+        ReliefValve,
+        Filter,
+        Agitator,
         HeatExchanger,
         AirInlet,
         AirOutlet,
@@ -2470,6 +2580,10 @@ SceneComponent = Annotated[
     | Annotated[ValveControl, Tag("valve_control")]
     | Annotated[Pump, Tag("pump")]
     | Annotated[Heater, Tag("heater")]
+    | Annotated[CheckValve, Tag("check_valve")]
+    | Annotated[ReliefValve, Tag("relief_valve")]
+    | Annotated[Filter, Tag("filter")]
+    | Annotated[Agitator, Tag("agitator")]
     | Annotated[HeatExchanger, Tag("heat_exchanger")]
     | Annotated[AirInlet, Tag("air_inlet")]
     | Annotated[AirOutlet, Tag("air_outlet")]
@@ -3085,6 +3199,13 @@ class Scene(StrictModel):
                         f"{comp.id}.measures: {name} is an open drain, always at atmospheric "
                         "pressure; measure a junction or a consumer drain"
                     )
+            if comp.type == "agitator":  # PLAN 5.9
+                tank = by_id.get(comp.tank)  # type: ignore[attr-defined]
+                if tank is None or tank.type != "tank":
+                    what = f"a {tank.type}" if tank is not None else "no component"
+                    raise ValueError(f"{comp.id}: tank {comp.tank} is {what}, not a tank")  # type: ignore[attr-defined]
+                if comp.min_level > tank.height:  # type: ignore[attr-defined]
+                    raise ValueError(f"{comp.id}: min_level is above {tank.id}'s height")
             if comp.type == "heater":
                 tank = by_id.get(comp.tank)  # type: ignore[attr-defined]
                 if tank is None or tank.type != "tank":
@@ -3165,7 +3286,10 @@ class Scene(StrictModel):
                     f"{where}: {name} is a {other.type}, in the air network (ADR-0007); a "
                     "liquid link cannot join it"
                 )
-            if other.type not in PROCESS_TYPES or other.type in ("heater", "transmitter"):
+            if other.type not in PROCESS_TYPES or other.type in {
+                *TANK_FITTING_TYPES,
+                "transmitter",
+            }:
                 raise ValueError(f"{where}: {name} is a {other.type}, not part of the flow network")
             if other.type in LINK_TYPES:
                 back = other.from_ if side == "to" else other.to  # type: ignore[attr-defined]

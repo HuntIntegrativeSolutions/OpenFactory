@@ -1,0 +1,182 @@
+# OpenFactory example scene — training and demo use only. Not a safety-rated simulation.
+# PLAN 5.9: a transfer pump fills an agitated mix tank from a feed tank through a strainer; a
+# dilution water line joins after the strainer through a check valve; a relief valve returns the
+# pump's flow to the feed tank whenever the mix tank's inlet valve is shut, so the pump runs on
+# through the batch. The PLC holds the mix tank between 1.2 and 1.6 m with the inlet valve, runs
+# the agitator while its impeller is covered, and stops the pump when the strainer's drop is high.
+# The relief valve is a process element here: not a sizing tool, and it models no safety function.
+# Guide: docs/guides/transfer-filter-mix.md. PLC programs: examples/openplc/transfer-filter-mix.st
+# (OpenPLC) and examples/pyplc/transfer-filter-mix.py (stand-in script).
+openfactory: "0.1"
+scene:
+  name: transfer-filter-mix
+  description: A pump fills an agitated mix tank through a strainer, with dilution water behind a check valve and a relief valve returning the pump's flow while the inlet is shut.
+  author: HIS Controls
+  seed: 59
+  units: meters
+plc:
+  protocol: modbus_tcp
+checks:                            # PLAN 5.9: `openfactory test` grades a program against these
+  duration_s: 60
+  level_within: {TK_02: {band: [1.15, 1.7], after_s: 40}}
+  never_overflow: [TK_01, TK_02]
+components:
+  - id: TK_01
+    type: tank
+    description: Feed Tank
+    position: [0, 0, 0]
+    diameter: 1.6
+    height: 2.5
+    initial_level: 2.0
+    nozzles: {ret: 2.3}
+  - id: LT_01
+    type: transmitter
+    description: Feed Tank Level Transmitter
+    position: [-0.95, 1.2, 0]
+    measures: TK_01.level
+    range: [0, 2.5]
+    lag_s: 1.0
+    io:
+      pv: TK_01_LT_AI
+  - id: P_01
+    type: pump
+    description: Transfer Pump
+    position: [1.4, 0.3, 0]
+    from: TK_01.bottom
+    to: J_01
+    design_flow_m3h: 6
+    design_head_m: 25
+    io:
+      run: P_01_RUN_DO
+      running: P_01_RUN_DI
+  - id: J_01
+    type: junction
+    description: Pump Discharge Header
+    position: [2.2, 0.3, 0]
+  - id: PT_01
+    type: transmitter
+    description: Pump Discharge Pressure Transmitter
+    position: [2.2, 0.55, 0.3]
+    measures: J_01.pressure
+    range: [0, 4]
+    lag_s: 0.5
+    io:
+      pv: J_01_PT_AI
+  - id: PSV_01
+    type: relief_valve
+    description: Pump Discharge Bypass Relief Valve
+    position: [2.2, 1.2, -0.6]
+    from: J_01
+    to: TK_01.ret
+    set_bar: 2.8
+    kv: 4
+    io:
+      lifted: PSV_01_ZSO_DI
+  - id: F_01
+    type: filter
+    description: Transfer Line Basket Strainer
+    position: [3.0, 0.3, 0]
+    from: J_01
+    to: J_02
+    design_flow_m3h: 6
+    clean_drop_kpa: 20
+    dp_switch_kpa: 60
+    io:
+      dp_hi: F_01_PDSH_DI
+  - id: PDT_01
+    type: transmitter
+    description: Strainer Differential Pressure Transmitter
+    position: [3.0, 0.75, 0.3]
+    measures: F_01.differential_pressure
+    range: [0, 1]
+    lag_s: 0.5
+    io:
+      pv: F_01_PDT_AI
+  - id: J_02
+    type: junction
+    description: Mix Tank Inlet Header
+    position: [3.8, 0.3, 0]
+  - id: SUP_01
+    type: supply
+    description: Dilution Water Supply
+    position: [3.8, 0.3, -1.8]
+    pressure_bar: 2.5
+    temperature_c: 12
+  - id: XV_02
+    type: valve_onoff
+    description: Dilution Water On/Off Valve
+    position: [3.8, 0.3, -1.25]
+    from: SUP_01
+    to: CV_01
+    kv: 2
+    io:
+      open: XV_02_OPEN_DO
+  - id: CV_01
+    type: check_valve
+    description: Dilution Water Check Valve
+    position: [3.8, 0.3, -0.65]
+    from: XV_02
+    to: J_02
+    kv: 4
+  - id: FT_01
+    type: transmitter
+    description: Dilution Water Flow Transmitter
+    position: [4.1, 0.55, -0.65]
+    measures: CV_01.flow
+    range: [-5, 5]
+    lag_s: 0.5
+    io:
+      pv: CV_01_FT_AI
+  - id: XV_01
+    type: valve_onoff
+    description: Mix Tank Inlet On/Off Valve
+    position: [4.6, 0.3, 0]
+    from: J_02
+    to: TK_02.inlet
+    kv: 6
+    io:
+      open: XV_01_OPEN_DO
+  - id: TK_02
+    type: tank
+    description: Mix Tank
+    position: [5.8, 0, 0]
+    diameter: 0.7
+    height: 2.0
+    initial_level: 1.25
+    nozzles: {inlet: 1.85}
+  - id: LT_02
+    type: transmitter
+    description: Mix Tank Level Transmitter
+    position: [6.3, 1.2, 0]
+    measures: TK_02.level
+    range: [0, 2.0]
+    lag_s: 1.0
+    noise: 0.002
+    io:
+      pv: TK_02_LT_AI
+  - id: AG_01
+    type: agitator
+    description: Mix Tank Agitator
+    position: [5.8, 0.35, 0]
+    tank: TK_02
+    impeller_diameter: 0.25
+    speed_rpm: 150
+    power_number: 5.0
+    min_level: 0.5
+    rated_kw: 0.18
+    io:
+      run: AG_01_RUN_DO
+      running: AG_01_RUN_DI
+      power: AG_01_JI_AI
+  - id: HV_02
+    type: valve_control
+    description: Mix Tank Outlet Hand Valve
+    position: [6.6, 0.1, 0]
+    from: TK_02.bottom
+    to: DR_01
+    kv: 10
+    opening: 100
+  - id: DR_01
+    type: drain
+    description: Mix Tank Product Out
+    position: [7.4, -0.5, 0]

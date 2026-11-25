@@ -59,6 +59,15 @@ injecting replaces the current one. The kinds (:data:`FAULT_KINDS`) and their pa
   heat until cleared. A training signal, not a model of a flame failure.
 - ``wet_feed`` (PLAN 5.8c, ADR-0007 decision 10): the product entering a dryer carries ``factor``
   times its water (default 1.5); the extra water is counted so the balances still close.
+- ``passing`` (PLAN 5.9): a check valve's disc is held off its seat, so it passes backward
+  through ``factor`` of its Kv (default 0.2) and no longer cracks. The type applies it.
+- ``weeping`` (PLAN 5.9): a relief valve's seat leaks, so below its set it passes forward
+  through ``factor`` of its Kv (default 0.02); ``lifted`` stays false. The type applies it.
+- ``blinding`` (PLAN 5.9): a filter's element blinds with what it catches: its resistance
+  grows by ``per_m3`` of its clean resistance for every m³ through it since the fault (default
+  0.5), so the drop rises with throughput, not with time. Clearing it fits a clean element.
+- ``uncoupled`` (PLAN 5.9): an agitator's shaft coupling has failed, so the motor runs
+  (``running`` true) and draws nothing. The type applies it.
 
 Faults on DI/AI outputs are applied in :meth:`Component.write`, before the raw value is kept;
 ``jammed`` and ``slow`` reach the type's motion through :attr:`Component.speed_factor`. The fault's
@@ -87,6 +96,7 @@ from openfactory.core.world import World
 FAULT_KINDS = (
     "stuck_on", "stuck_off", "jammed", "slow", "misaligned", "noisy", "drift", "signal_fail",
     "bridge", "plugged", "trip", "slipping", "fouled", "flame_out", "wet_feed",
+    "passing", "weeping", "blinding", "uncoupled",
 )  # fmt: skip
 #: Parameters each fault kind accepts, with their defaults.
 FAULT_PARAMS: dict[str, dict[str, Any]] = {
@@ -105,6 +115,10 @@ FAULT_PARAMS: dict[str, dict[str, Any]] = {
     "fouled": {"factor": 0.5},
     "flame_out": {},
     "wet_feed": {"factor": 1.5},
+    "passing": {"factor": 0.2},
+    "weeping": {"factor": 0.02},
+    "blinding": {"per_m3": 0.5},
+    "uncoupled": {},
 }
 
 
@@ -284,10 +298,14 @@ class Component(ABC):
                     f"{self.id}: {kind} needs a DI port ({', '.join(di_ports) or 'none'}), "
                     f"not {port!r}"
                 )
-        elif kind in ("slow", "slipping", "fouled") and not 0 < float(values["factor"]) < 1:
+        elif kind in ("slow", "slipping", "fouled", "passing", "weeping") and not (
+            0 < float(values["factor"]) < 1
+        ):
             raise ValueError(
                 f"{self.id}: {kind} factor must be between 0 and 1, not {values['factor']}"
             )
+        elif kind == "blinding" and not float(values["per_m3"]) > 0:
+            raise ValueError(f"{self.id}: blinding per_m3 must be above 0, not {values['per_m3']}")
         elif kind == "wet_feed" and not float(values["factor"]) > 0:
             raise ValueError(f"{self.id}: wet_feed factor must be above 0, not {values['factor']}")
         elif kind == "noisy" and (float(values["rate"]) <= 0 or float(values["duration_s"]) <= 0):

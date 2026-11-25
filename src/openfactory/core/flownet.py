@@ -415,6 +415,85 @@ class Pump(Link):
 
 
 @dataclass(eq=False)
+class CrackingValve(Link):
+    """A check or relief valve (PLAN 5.9): shut until the head drop across it passes ``h_open``
+    (m), then ``h_open + r·q²`` on top; forward only, like a pump, so the solve opens and shuts
+    it within the tick (``zero_flow_drive`` is ``h_open``, as a pump's is minus its shutoff).
+
+    ``r_back`` finite: it passes backward through ``r_back`` and cracks at 0 (a passing check
+    valve, its disc held off the seat), one resistance either way.
+
+    ``r_weep`` finite: it leaks forward below its set (a weeping relief valve). It then has two
+    modes, chosen by the solve's status rounds (:meth:`restatus`) as a link's open or closed
+    state is: *seated*, a plain resistance ``r_weep``; *lifted*, ``h_open + r·(q − q_w)²`` with
+    ``q_w`` the weep's flow at ``h_open`` (the weep held at its value at the set while it lifts,
+    a small simplification of two paths in parallel). Each mode alone is convex, so Newton's
+    steps do not cycle across the kink between them."""
+
+    h_open: float = 0.0
+    r: float = 0.0
+    r_back: float = math.inf
+    r_weep: float = math.inf
+    #: Weeping only: which mode this solve is in (kept between ticks as the next start).
+    lifted: bool = False
+
+    @property
+    def forward_only(self) -> bool:  # type: ignore[override]
+        return not math.isfinite(self.r_back)
+
+    def available(self) -> bool:
+        return math.isfinite(self.r)
+
+    def _weeping(self) -> bool:
+        return math.isfinite(self.r_weep) and not math.isfinite(self.r_back)
+
+    def _q_weep(self) -> float:
+        return math.sqrt(self.h_open / self.r_weep) if self._weeping() else 0.0
+
+    def _seated(self) -> bool:
+        return self._weeping() and not self.lifted
+
+    def loss(self, q: float) -> float:
+        if math.isfinite(self.r_back):  # passing: one resistance either way
+            r = self.r if q >= 0 else self.r_back
+            return r * q * max(abs(q), Q_LIN)
+        if self._seated():
+            return self.r_weep * q * max(abs(q), Q_LIN)
+        x = q - self._q_weep()
+        if x < 0:
+            return self.h_open + R_HIGH * x
+        return self.h_open + self.r * x * max(x, Q_LIN)
+
+    def slope(self, q: float) -> float:
+        if math.isfinite(self.r_back):
+            r = self.r if q >= 0 else self.r_back
+            return r * (2 * abs(q) if abs(q) >= Q_LIN else Q_LIN)
+        if self._seated():
+            return self.r_weep * (2 * abs(q) if abs(q) >= Q_LIN else Q_LIN)
+        x = q - self._q_weep()
+        if x < 0:
+            return R_HIGH
+        return self.r * (2 * x if x >= Q_LIN else Q_LIN)
+
+    def zero_flow_drive(self) -> float:
+        return 0.0 if math.isfinite(self.r_back) or self._seated() else self.h_open
+
+    def restatus(self, drop: float) -> bool:
+        """Weeping only: lift when the drop passes its set, seat when the lifted solve's flow
+        falls under the weep's. True when the mode changed."""
+        if not self._weeping():
+            self.lifted = False
+            return False
+        if not self.lifted and drop > self.h_open:
+            self.lifted = True
+            return True
+        if self.lifted and self.flow < self._q_weep():
+            self.lifted = False
+            return True
+        return False
+
+
+@dataclass(eq=False)
 class _DemandLink(Link):
     """A demand junction's virtual link to its fixed outlet head (module docstring)."""
 
@@ -1021,6 +1100,9 @@ class Network:
                 continue
             fwd, rev = self._allowed(lk)
             if not lk.held_closed:
+                if isinstance(lk, CrackingValve) and lk.restatus(-self._lift(lk)):
+                    changed = True  # PLAN 5.9: a weeping relief valve lifted or seated
+                    continue
                 stalled = isinstance(lk, Pump) and self._lift(lk) >= -lk.zero_flow_drive()
                 wrong = (lk.flow > 0 and not fwd) or (lk.flow < 0 and not rev)
                 if wrong or stalled or (not fwd and not rev):

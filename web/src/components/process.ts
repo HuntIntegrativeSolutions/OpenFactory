@@ -282,6 +282,148 @@ export const pump: Builder = (g) => {
   };
 };
 
+/** The way a link passes, from its first drawn point to its last, on the scene's axes. */
+function along(g: Parameters<Builder>[0]): THREE.Vector3 {
+  const pts = linkPoints(g);
+  const d = pts[pts.length - 1].clone().sub(pts[0]);
+  d.y = 0;
+  return d.lengthSq() > 1e-9 ? d.normalize() : new THREE.Vector3(1, 0, 0);
+}
+
+/**
+ * Check valve (PLAN 5.9): a body in the line with its cover on top and an arrow the way it
+ * passes. The cover is green while it passes forward, alarm yellow while it passes backward (the
+ * `passing` fault), grey shut.
+ */
+export const checkValve: Builder = (g) => {
+  const group = new THREE.Group();
+  group.name = g.id;
+  runs(group, linkPoints(g), 0.025);
+  const at = new THREE.Vector3(g.position[0], g.position[1], g.position[2]);
+  const body = box([0.18, 0.12, 0.12], NEUTRAL.structure, [at.x, at.y, at.z]);
+  body.name = "body";
+  const cover = asStatus(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 20), new THREE.MeshStandardMaterial({ color: ISA101.stopped })));
+  cover.name = "cover";
+  cover.position.set(at.x, at.y + 0.075, at.z);
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 12), new THREE.MeshStandardMaterial({ color: NEUTRAL.frame, roughness: 0.6 }));
+  arrow.name = "arrow";
+  arrow.position.set(at.x, at.y + 0.1, at.z);
+  arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), along(g));
+  group.add(body, cover, arrow);
+  return {
+    id: g.id,
+    type: g.type,
+    object: group,
+    labelAnchor: at.clone().add(new THREE.Vector3(0, 0.3, 0)),
+    pickable: [],
+    update(state) {
+      const q = Number(state.flow_m3h ?? 0);
+      setColor(cover, q > 0 ? ISA101.running : q < 0 ? ISA101.alarmMedium : ISA101.stopped);
+    },
+  };
+};
+
+/**
+ * Relief valve (PLAN 5.9): a body in the line, a spring bonnet standing on it and a cap that is
+ * alarm yellow while it is lifted (passing above its set), grey seated. A process element only.
+ */
+export const reliefValve: Builder = (g) => {
+  const group = new THREE.Group();
+  group.name = g.id;
+  runs(group, linkPoints(g), 0.025);
+  const at = new THREE.Vector3(g.position[0], g.position[1], g.position[2]);
+  const body = box([0.16, 0.12, 0.12], NEUTRAL.structure, [at.x, at.y, at.z]);
+  body.name = "body";
+  const bonnet = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.24, 20), new THREE.MeshStandardMaterial({ color: NEUTRAL.frame, roughness: 0.6, metalness: 0.2 }));
+  bonnet.name = "bonnet";
+  bonnet.position.set(at.x, at.y + 0.18, at.z);
+  const cap = asStatus(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16), new THREE.MeshStandardMaterial({ color: ISA101.stopped })));
+  cap.name = "cap";
+  cap.position.set(at.x, at.y + 0.33, at.z);
+  group.add(body, bonnet, cap);
+  return {
+    id: g.id,
+    type: g.type,
+    object: group,
+    labelAnchor: at.clone().add(new THREE.Vector3(0, 0.5, 0)),
+    pickable: [],
+    update(state) {
+      setColor(cap, state.lifted ? ISA101.alarmMedium : ISA101.stopped);
+    },
+  };
+};
+
+/**
+ * Filter (PLAN 5.9): a round housing standing in the line with its cover; a band round it turns
+ * alarm yellow while the drop across it is at or above its switch (`dp_switch_kpa`).
+ */
+export const filter: Builder = (g) => {
+  const group = new THREE.Group();
+  group.name = g.id;
+  runs(group, linkPoints(g), 0.025);
+  const at = new THREE.Vector3(g.position[0], g.position[1], g.position[2]);
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.4, 24), new THREE.MeshStandardMaterial({ color: NEUTRAL.structure, roughness: 0.5, metalness: 0.3 }));
+  housing.name = "housing";
+  housing.position.set(at.x, at.y + 0.02, at.z);
+  const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 24), new THREE.MeshStandardMaterial({ color: NEUTRAL.frame, roughness: 0.6 }));
+  cover.position.set(at.x, at.y + 0.24, at.z);
+  const band = asStatus(new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.05, 24, 1, true), new THREE.MeshStandardMaterial({ color: ISA101.stopped, side: THREE.DoubleSide })));
+  band.name = "band";
+  band.position.set(at.x, at.y + 0.12, at.z);
+  group.add(housing, cover, band);
+  const limit = num(g, "dp_switch_kpa", 100);
+  return {
+    id: g.id,
+    type: g.type,
+    object: group,
+    labelAnchor: at.clone().add(new THREE.Vector3(0, 0.45, 0)),
+    pickable: [],
+    update(state) {
+      setColor(band, Number(state.dp_kpa ?? 0) >= limit ? ISA101.alarmMedium : ISA101.stopped);
+    },
+  };
+};
+
+/**
+ * Agitator (PLAN 5.9): origin at the impeller's centre; the impeller, its shaft up `shaft_m` to
+ * the tank's top and the motor standing there, green while it runs. The impeller turns while it
+ * draws power.
+ */
+export const agitator: Builder = (g) => {
+  const group = placed(g);
+  const r = Math.max(num(g, "impeller_diameter", 0.3) / 2, 0.05);
+  const shaft = Math.max(num(g, "shaft_m", 1), 0.1);
+  const impeller = new THREE.Group();
+  impeller.name = "impeller";
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.012, 20), new THREE.MeshStandardMaterial({ color: NEUTRAL.structure, roughness: 0.4, metalness: 0.5 }));
+  impeller.add(hub);
+  for (let i = 0; i < 6; i++) {
+    const blade = box([r * 0.45, 0.05, 0.01], NEUTRAL.structure, [0, 0, 0]);
+    const a = (i / 6) * Math.PI * 2;
+    blade.position.set(Math.cos(a) * r * 0.78, 0, Math.sin(a) * r * 0.78);
+    blade.rotation.y = -a;
+    impeller.add(blade);
+  }
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, shaft, 10), new THREE.MeshStandardMaterial({ color: NEUTRAL.structure, roughness: 0.4, metalness: 0.5 }));
+  rod.position.y = shaft / 2;
+  const motor = asStatus(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 20), new THREE.MeshStandardMaterial({ color: ISA101.stopped })));
+  motor.name = "motor";
+  motor.position.y = shaft + 0.16;
+  const stand = box([0.22, 0.05, 0.22], NEUTRAL.frame, [0, shaft + 0.025, 0]);
+  group.add(impeller, rod, stand, motor);
+  return {
+    id: g.id,
+    type: g.type,
+    object: group,
+    labelAnchor: new THREE.Vector3(0, shaft + 0.45, 0),
+    pickable: [],
+    update(state) {
+      setColor(motor, state.running ? ISA101.running : ISA101.stopped);
+      if (Number(state.power_kw ?? 0) > 0) impeller.rotation.y += 0.35;
+    },
+  };
+};
+
 /** Heater: origin at the element's centre; a coiled element, green while it heats (ISA-101: running). */
 export const heater: Builder = (g) => {
   const group = placed(g);

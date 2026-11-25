@@ -19,9 +19,11 @@ Per type (local axes; a conveyor's origin is the centre of its infeed end at bel
 - tank: its shell, ``y`` 0 to ``height``, a cylinder's ``diameter`` or a box's ``length`` by
   ``width``;
 - supply and drain: the flanged stub hanging 0.3 m below the connection point (a drain's funnel
-  above it); junction: its fitting; heater: its element;
+  above it); junction: its fitting; heater: its element; agitator: its impeller (the shaft and
+  motor stand in and on the tank it names);
 - valves: the body and its actuator and handle, drawn on the scene's axes (a valve is not turned
-  as a body); pump: volute, motor and base, likewise;
+  as a body); pump: volute, motor and base, likewise; check valve: its body and cover; relief
+  valve: its body and spring bonnet; filter: its housing (PLAN 5.9);
 - transmitter: head and neck; drive cabinet (``vfd_motor``): the cabinet;
 - photo eye: its two heads, beside the beam's ends; pusher: its cylinder behind the plate and
   the retracted plate; stopper: blade and actuator; diverter arm: the arm at rest;
@@ -63,7 +65,7 @@ OVERLAP_M = 1e-3
 
 #: Types the viewer draws on the scene's axes whatever their rotation (a link's body).
 UNTURNED = frozenset({"valve_onoff", "valve_control", "pump", "pipe", "rotary_airlock",
-                      "slide_gate", "duct"})  # fmt: skip
+                      "slide_gate", "duct", "check_valve", "relief_valve", "filter"})  # fmt: skip
 #: Slices a bin's cone and a carrier's incline are bounded in.
 BULK_SLICES = 4
 
@@ -138,6 +140,15 @@ def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR09
         return [(-0.1, 0.1, -0.06, 0.08 + actuator, -0.1, 0.1)]
     if type_name == "pump":
         return [(-0.15, 0.15, -0.17, 0.13, -0.35, 0.15)]
+    if type_name == "check_valve":  # PLAN 5.9 (web/src/components/process.ts)
+        return [(-0.1, 0.1, -0.06, 0.1, -0.08, 0.08)]
+    if type_name == "relief_valve":
+        return [(-0.1, 0.1, -0.06, 0.38, -0.08, 0.08)]
+    if type_name == "filter":
+        return [(-0.13, 0.13, -0.2, 0.26, -0.13, 0.13)]
+    if type_name == "agitator":
+        r = g(cfg, "impeller_diameter") / 2
+        return [(-r, r, -0.03, 0.03, -r, r)]
     if type_name == "transmitter":
         return [(-0.06, 0.06, -0.02, 0.14, -0.03, 0.03)]
     if type_name == "vfd_motor":

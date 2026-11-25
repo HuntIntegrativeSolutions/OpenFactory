@@ -19,7 +19,7 @@ item's body is an obstacle.
   tank's high line, :data:`HIGH_ABOVE_M` above its top; otherwise on the low line.
 - **Instruments** beside what they measure (a level transmitter outside its tank's wall at half
   its height, a flow transmitter :data:`IN_FRONT_M` in front of its link); a heater in its tank,
-  a drive behind its load.
+  an agitator's impeller on its tank's axis under its ``min_level``, a drive behind its load.
 - **Conveyors** end to end along their connections, one row per chain, :data:`BAND_GAP_M` behind
   the process line; **devices on a belt** spread on a belt's left rail (``place_on_rail``), the
   belt whose tag shares the device's loop number, else the first; **an emitter** at the infeed
@@ -82,7 +82,8 @@ STEP_M = 0.2
 MAX_STEPS = 50
 
 NODE_TYPES = ("tank", "supply", "drain", "junction", "air_inlet", "air_outlet", "air_junction")
-LINK_TYPES = ("valve_onoff", "valve_control", "pump", "fan", "damper", "burner")
+LINK_TYPES = ("valve_onoff", "valve_control", "pump", "fan", "damper", "burner", "check_valve",
+              "relief_valve", "filter")  # fmt: skip
 #: A heat exchanger (PLAN 5.8a) stands on the floor on the process line, in flow order.
 PROCESS = (*NODE_TYPES, *LINK_TYPES, "heat_exchanger")
 #: The air network's items (PLAN 5.8b): on their own line, this far beside the process line (m)
@@ -437,7 +438,7 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
     # 3. instruments, heaters and drives beside what they serve
     count: dict[str, int] = {}
     for item in free:
-        if item.id in out or item.type not in ("transmitter", "heater", "vfd_motor"):
+        if item.id in out or item.type not in ("transmitter", "heater", "agitator", "vfd_motor"):
             continue
         target = item.target()
         at = None
@@ -453,6 +454,10 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
         tgt = plant.by_id.get(target or "")
         if item.type == "heater" and tgt is not None and tgt.type == "tank":
             put(item, (tx, ty + 0.1, tz), 0.0, f"in {target}")
+            continue
+        if item.type == "agitator" and tgt is not None and tgt.type == "tank":  # PLAN 5.9
+            under = float(getattr(item.cfg, "min_level", 0.4)) / 2
+            put(item, (tx, ty + under, tz), 0.0, f"in {target}")
             continue
         if item.type == "vfd_motor":
             spot, step, note = (tx, 0.0, tz + 0.8 + STEP_M * k), (0.0, 0.0, STEP_M), "behind"

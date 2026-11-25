@@ -18,7 +18,8 @@ side rails, ``mount`` ports, are :mod:`openfactory.core.mounts` (PLAN 4.1g1), wi
   (``heading_deg`` null, ``radius`` the wall's reach), since it faces whatever link joins it.
 - ``supply``: ``outlet`` (``out``); ``drain``: ``inlet`` (``in``); ``junction``: ``node``
   (``both``); each at the origin.
-- ``pipe``, ``valve_onoff``, ``valve_control``: ``inlet`` (``in``) and ``outlet`` (``out``);
+- ``pipe``, ``valve_onoff``, ``valve_control``, ``check_valve``, ``relief_valve``, ``filter``:
+  ``inlet`` (``in``) and ``outlet`` (``out``);
   ``pump``: ``suction`` (``in``) and ``discharge`` (``out``); both at the origin, where the core
   joins links (ruling 3), told apart by role. ``width`` is the bore: a pipe's ``diameter``,
   else 0.05 m.
@@ -247,6 +248,10 @@ PIPE_PORT_NAMES: dict[str, tuple[str, ...]] = {
     "valve_onoff": ("inlet", "outlet"),
     "valve_control": ("inlet", "outlet"),
     "pump": ("suction", "discharge"),
+    # PLAN 5.9
+    "check_valve": ("inlet", "outlet"),
+    "relief_valve": ("inlet", "outlet"),
+    "filter": ("inlet", "outlet"),
     # the air network (PLAN 5.8b)
     "air_inlet": ("outlet",),
     "air_outlet": ("inlet",),

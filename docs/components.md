@@ -886,6 +886,101 @@ A jammed pump is seized (no flow, `running` honest); `slow` is a worn impeller (
 **Pipe ports** (PLAN 4.1g2, `pipe`): `suction` (role in) and `discharge` (role out), both at the origin. Published in `/api/scene` for a later editor
 (PLAN 4.1g3, parked) and for layout from drawings; a link's `from` and `to` join them.
 
+### `check_valve`
+
+Origin: the valve body; it is drawn joined to its ends, an arrow on top the way it passes. A
+swing or lift check valve between `from` and `to` (PLAN 5.9): it passes flow only from `from` to
+`to`. It stays shut until the drop across it passes `cracking_bar`; above that
+`Q[m³/h] = Kv·√(Δp[bar] − cracking)`. A drop the other way holds it shut. It opens and shuts
+inside the network's solve, as a pump stops passing flow when its heads would drive it backward,
+so it does not chatter from tick to tick and a tenth of the tick gives the same flow. `cv` or
+`kv` as on `valve_onoff`. A `transmitter` reads its `flow` and the stream's `temperature`.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from` | required | Upstream end, as on `pipe` |
+| `to` | required | Downstream end, as on `pipe` |
+| `cv` | 10 (with no `kv`) | Flow coefficient, US gpm at a 1 psi drop |
+| `kv` | none | Flow coefficient, m³/h at a 1 bar drop, instead of `cv` |
+| `cracking_bar` | 0.02 | Drop across it at which it starts to open, bar |
+
+No ports.
+
+Faults: `passing`.
+A passing check valve has its disc held off the seat: it passes backward through `factor` of its
+Kv (default 0.2) and no longer cracks forward. A program finds it by a flow it should not see, or
+a tank that drains back.
+
+**Pipe ports** (PLAN 5.9, `pipe`): `inlet` and `outlet` at the origin, as `pipe`. A link's `from`
+and `to` join them.
+
+### `relief_valve`
+
+Origin: the valve body; it is drawn joined to its ends, its spring bonnet standing on it. A
+spring-loaded relief valve as a process element (PLAN 5.9): it opens at a set pressure. It stays
+shut while the drop across it, from `from` to `to`, is below `set_bar`; above that
+`Q[m³/h] = Kv·√(Δp[bar] − set)`, with `cv` or `kv` its coefficient at full lift; it passes nothing
+backward. It lifts and reseats inside the network's solve, not from the last tick's pressure, so
+it does not chatter from tick to tick. `lifted` reads true while it passes flow above its set.
+A `transmitter` reads its `flow`. `openfactory lint` warns (W223) when its set is at or above
+the most its part of the network could put across it.
+
+**It is not a sizing tool and models no safety function.** It is a process element with one
+simple characteristic: no blowdown, no simmer, no back pressure, no relieving capacity rated to
+any code. A program taught on it learns how a process behaves when such a valve passes; nothing
+here stands in for a real one's selection, sizing or certification.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from` | required | Upstream end, as on `pipe` |
+| `to` | required | Downstream end, as on `pipe` |
+| `set_bar` | required | Drop across it at which it lifts, bar |
+| `cv` | 10 (with no `kv`) | Flow coefficient at full lift, US gpm at a 1 psi drop |
+| `kv` | none | Flow coefficient at full lift, m³/h at a 1 bar drop, instead of `cv` |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `lifted` | DI | no | Lifted switch (ZSO): true while it passes flow above its set |
+
+Faults: `weeping`, `stuck_on`, `stuck_off`.
+A weeping relief valve's seat leaks: below its set it passes forward through `factor` of its Kv
+(default 0.02) and `lifted` stays false; above its set it passes that leak's flow at the set plus
+its lift. A program finds it by a flow or a level that moves while the valve should be shut.
+Stuck faults hold `lifted`.
+
+**Pipe ports** (PLAN 5.9, `pipe`): `inlet` and `outlet` at the origin, as `pipe`. A link's `from`
+and `to` join them.
+
+### `filter`
+
+Origin: the filter body; it is drawn joined to its ends. A strainer or cartridge filter in a line
+(PLAN 5.9): a resistance `r·q·|q|` with `r` from `clean_drop_kpa` at `design_flow_m3h` (a clean
+element drops that at that flow, and the square of the flow's ratio at any other). It passes flow
+either way. `dp_hi` is a differential pressure switch (PDSH), true while the drop across it is at
+or above `dp_switch_kpa`. A `transmitter` reads the drop as `F_01.differential_pressure` (bar),
+and its `flow` and `temperature`. `openfactory lint` warns (W222) when the switch is at or below
+the clean drop at design flow.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `from` | required | Upstream end, as on `pipe` |
+| `to` | required | Downstream end, as on `pipe` |
+| `design_flow_m3h` | 6 | Design flow, m³/h |
+| `clean_drop_kpa` | 20 | Drop across the clean element at the design flow, kPa |
+| `dp_switch_kpa` | 100 | Differential pressure at which `dp_hi` reads true, kPa |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `dp_hi` | DI | no | Differential pressure high switch (PDSH) |
+
+Faults: `blinding`, `stuck_on`, `stuck_off`.
+A blinding element's resistance grows by `per_m3` (default 0.5) of its clean resistance for every
+m³ through it since the fault, so the drop rises with throughput, not with time, and a tenth of
+the tick blinds it the same. Clearing the fault fits a clean element. Stuck faults hold `dp_hi`.
+
+**Pipe ports** (PLAN 5.9, `pipe`): `inlet` and `outlet` at the origin, as `pipe`. A link's `from`
+and `to` join them.
+
 ### `heater`
 
 Origin: the element's centre, inside its tank. An immersion heater in one `tank`. While `on` it
@@ -912,6 +1007,38 @@ reads the tank's temperature. The power set in a tick heats from the next, like 
 Faults: `stuck_off`, `drift`, `noisy`.
 An open element (`stuck_off`) adds no heat whatever the command; `drift` and `noisy` act on
 `temp`.
+
+### `agitator`
+
+Origin: the impeller's centre, inside its tank; the viewer draws its shaft up to the tank's top
+and the motor standing there. A top-entry agitator in one `tank` (PLAN 5.9), a fitting like a
+heater. While `run` is on it turns at `speed_rpm` and `running` follows. With the level at or
+above `min_level` its impeller is covered and draws the turbulent-flow power `P = Np·ρ·N³·D⁵`
+(`power_number` Np, `N` in rev/s, `impeller_diameter` D, the liquid's density ρ; Rushton, Costich
+and Everett, "Power characteristics of mixing impellers", *Chemical Engineering Progress* 46,
+1950), which `power` reads as the motor's. Uncovered it draws nothing. The work goes into the
+liquid as heat, the tank's energy account. The tanks are well mixed already: the agitator does not
+change how a tank mixes, and models no blend time, vortex or viscosity.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `tank` | required | The tank it stirs |
+| `impeller_diameter` | 0.3 | Impeller diameter, m |
+| `speed_rpm` | 120 | Shaft speed, rev/min |
+| `power_number` | 5.0 | Impeller power number Np (about 5 for a six-blade disc turbine in a baffled tank, 0.35 for a marine propeller) |
+| `min_level` | 0.4 | Level below which the impeller is uncovered and draws nothing, m |
+| `rated_kw` | 0.75 | Motor rating, kW: the range of `power` |
+
+| Port | Kind | Required | Meaning |
+|---|---|---|---|
+| `run` | DO | yes | Run command |
+| `running` | DI | no | Running feedback |
+| `power` | AI | no | Motor power (JI), kW, 0 to `rated_kw` |
+
+Faults: `trip`, `uncoupled`, `stuck_on`, `stuck_off`, `drift`, `noisy`.
+A tripped motor stops and `running` goes false while `run` is on; an uncoupled one (its coupling
+failed) runs with `running` true and draws nothing. Stuck faults hold `running`; `drift` and
+`noisy` act on `power`.
 
 ### `heat_exchanger`
 
@@ -958,7 +1085,10 @@ Origin: where it is drawn. A generic 4-20 mA-style transmitter of one process va
 names a tank's `level` (m), `temperature` (°C) or `fraction.<ingredient>` (%), a link's `flow`
 (m³/h, positive from its `from` to its `to`: a pipe, valve or pump), a junction's or consumer
 drain's `pressure` (bar, gauge; an open drain is always at 0), or a heat exchanger side's outlet
-`temperature` or `flow` (`HX_01.cold.temperature`). On the air network (PLAN 5.8b): a duct's,
+`temperature` or `flow` (`HX_01.cold.temperature`). PLAN 5.9: a liquid link's `temperature`
+(the stream's: its inlet's the way it flows, with no flow its `from` end's), a tank's `pressure`
+(gauge at its bottom, bar, from its level) and a filter's `differential_pressure` (the drop across
+it, bar). On the air network (PLAN 5.8b): a duct's,
 damper's, fan's or air junction's `temperature`, `pressure` (Pa, gauge; a link's at its `to`
 end), `flow` (m³/h at actual conditions) or `humidity` (%RH), and an air side's temperature, flow
 or humidity. `pv` reads it over `range` in
@@ -969,7 +1099,7 @@ shipped scenes do: `TK_01_LT_AI` (level), `TK_01_TT_AI`, `PIPE_01_FT_AI`, `J_01_
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `measures` | required | `TANK.level`, `TANK.temperature`, `TANK.fraction.<ingredient>`, `LINK.flow`, `JUNCTION.pressure`, `HX.side.temperature`, an air point's `temperature`, `pressure`, `flow` or `humidity` (a burner's and a dryer's too; a dryer's temperature is its zone's), or the `moisture` of a bin, a carrier or a dryer's product (PLAN 5.8c) |
+| `measures` | required | `TANK.level`, `TANK.temperature`, `TANK.fraction.<ingredient>`, `LINK.flow`, `JUNCTION.pressure`, `HX.side.temperature`, an air point's `temperature`, `pressure`, `flow` or `humidity` (a burner's and a dryer's too; a dryer's temperature is its zone's), or the `moisture` of a bin, a carrier or a dryer's product (PLAN 5.8c); a liquid link's `temperature`, a tank's `pressure` and a filter's `differential_pressure` (PLAN 5.9) |
 | `range` | required | `[lo, hi]`: the span of `pv` (4 to 20 mA) |
 | `units` | m, °C, %, m³/h, bar (Pa on air), %RH | Engineering units of `pv` |
 | `lag_s` | 0 | First-order filter time constant, s |

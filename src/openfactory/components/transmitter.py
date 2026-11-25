@@ -6,7 +6,10 @@ A generic 4-20 mA-style transmitter of one process value, ``measures``: a tank's
 ``temperature`` (°C) or ``fraction.<ingredient>`` (%), a link's ``flow`` (m³/h: a pipe, valve or
 pump, positive from its ``from`` to its ``to``), a junction's (or consumer drain's) ``pressure``
 (bar, gauge), or a heat exchanger side's outlet ``temperature`` or ``flow``
-(``HX_01.cold.temperature``, PLAN 5.8a). ``pv`` (AI) reads it over ``range`` in ``units`` (default
+(``HX_01.cold.temperature``, PLAN 5.8a). PLAN 5.9: a liquid link's ``temperature`` (the
+stream's, its inlet's the way it flows), a tank's ``pressure`` (gauge at its bottom, bar, from
+its level) and a filter's ``differential_pressure`` (the drop across it, bar).
+``pv`` (AI) reads it over ``range`` in ``units`` (default
 by quantity), so under ``int16_scaled`` raw 0 to 32767 spans the range as 4 to 20 mA would.
 ``lag_s`` is a first-order filter; ``noise`` adds Gaussian noise of that fraction of the span, drawn
 from the transmitter's own seeded generator so a run replays and no other random draw shifts. It
@@ -28,7 +31,7 @@ from typing import Any
 
 from openfactory.core import flownet
 from openfactory.core.component import Component, num, register
-from openfactory.core.schema import AIR_TYPES
+from openfactory.core.schema import AIR_TYPES, LINK_TYPES
 
 
 @register("transmitter")
@@ -61,6 +64,16 @@ class Transmitter(Component):
             return
         if target.type in AIR_TYPES:  # PLAN 5.8b: an air point
             self._read = _air_reader(target, quantity)
+            return
+        if quantity == "differential_pressure":  # PLAN 5.9: the drop across a filter, bar
+            link = target.link
+            self._read = lambda: link.loss(link.flow) / flownet.BAR_HEAD
+            return
+        if quantity == "temperature" and target.type in LINK_TYPES:  # PLAN 5.9: its stream
+            self._read = _stream_reader(target.link)
+            return
+        if quantity == "pressure" and target.type == "tank":  # PLAN 5.9: at its bottom, gauge
+            self._read = lambda: target.node.level / flownet.BAR_HEAD
             return
         if quantity == "level":
             self._read = lambda: target.node.level
@@ -106,7 +119,8 @@ class Transmitter(Component):
         if quantity in ("hot", "cold"):  # a heat exchanger's side
             source, quantity, rest = f"{source} {quantity} side", rest[0], []
         units = {"level": "m", "temperature": "degC", "fraction": "%", "flow": "m3/h",
-                 "humidity": "%RH", "pressure": geometry.get("pressure_units", "bar")}  # fmt: skip
+                 "humidity": "%RH", "pressure": geometry.get("pressure_units", "bar"),
+                 "differential_pressure": "bar"}  # fmt: skip
         unit = units.get(quantity, "bar")
         what = f"{source} {quantity}" + (f" {rest[0]}" if rest else "")
         return f"reads {num(state['pv'])} {unit} ({what})"
@@ -150,6 +164,17 @@ def _link_reader(link: Any, quantity: str) -> Callable[[], float]:
         return lambda: (lambda n: n.head if math.isfinite(n.head) else 0.0)(link.end[0])  # type: ignore[no-any-return]
     w = (lambda: link.w_out) if isinstance(link, flownet.DryerAir) else (lambda: link.humidity)
     return lambda: flownet.relative_humidity(link.temperature, w())
+
+
+def _stream_reader(link: Any) -> Callable[[], float]:
+    """The temperature of the liquid in a link (PLAN 5.9): its inlet's, the way it flows; with
+    no flow, its ``from`` end's."""
+
+    def read() -> float:
+        node = link.end[0] if link.flow < 0 else link.start[0]
+        return node.temperature  # type: ignore[no-any-return]
+
+    return read
 
 
 def _moisture_reader(target: Any) -> Callable[[], float]:

@@ -1,5 +1,189 @@
 {
   "$defs": {
+    "Agitator": {
+      "additionalProperties": false,
+      "description": "Origin: the impeller's centre. A top-entry agitator in one tank (PLAN 5.9): it draws\n``Np·ρ·N³·D⁵`` from the liquid while its impeller is covered, and that work heats it.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "agitator",
+          "title": "Type",
+          "type": "string"
+        },
+        "tank": {
+          "description": "The tank it stirs.",
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Tank",
+          "type": "string"
+        },
+        "impeller_diameter": {
+          "default": 0.3,
+          "description": "Impeller diameter, m.",
+          "exclusiveMinimum": 0,
+          "title": "Impeller Diameter",
+          "type": "number"
+        },
+        "speed_rpm": {
+          "default": 120.0,
+          "description": "Shaft speed, rev/min.",
+          "exclusiveMinimum": 0,
+          "title": "Speed Rpm",
+          "type": "number"
+        },
+        "power_number": {
+          "default": 5.0,
+          "description": "Impeller power number Np (about 5 for a six-blade disc turbine in a baffled tank, 0.35 for a marine propeller), turbulent flow.",
+          "exclusiveMinimum": 0,
+          "title": "Power Number",
+          "type": "number"
+        },
+        "min_level": {
+          "default": 0.4,
+          "description": "Level below which the impeller is uncovered and draws nothing, m.",
+          "minimum": 0,
+          "title": "Min Level",
+          "type": "number"
+        },
+        "rated_kw": {
+          "default": 0.75,
+          "description": "Motor rating, kW: the power port's range.",
+          "exclusiveMinimum": 0,
+          "title": "Rated Kw",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/AgitatorIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "type",
+        "tank",
+        "io"
+      ],
+      "title": "Agitator",
+      "type": "object"
+    },
+    "AgitatorIO": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DO$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DoTagSpec"
+            }
+          ],
+          "description": "Run command",
+          "title": "Run",
+          "x-io-kind": "DO"
+        },
+        "running": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Running feedback",
+          "title": "Running",
+          "x-io-kind": "DI"
+        },
+        "power": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_AI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/AiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Motor power",
+          "title": "Power",
+          "x-io-kind": "AI",
+          "x-range-from": "rated_kw",
+          "x-units": "kW"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "title": "AgitatorIO",
+      "type": "object"
+    },
     "AiTagSpec": {
       "additionalProperties": false,
       "description": "An AI binding. With ``window: [lo, hi]`` the port feeds a DI tag instead, true while the\nvalue is inside the window (a distance sensor's switching window, PLAN 2.17). ``range`` and\n``units`` set the tag's own span (PLAN 3.7; not with ``window``, which makes it a DI).",
@@ -1985,6 +2169,139 @@
       "title": "BurnerIO",
       "type": "object"
     },
+    "CheckValve": {
+      "additionalProperties": false,
+      "description": "Origin: the valve body. A swing or lift check valve (PLAN 5.9): forward only, shut\nuntil the drop across it passes its cracking pressure.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: TANK.nozzle, a supply, drain, junction, or link.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end, as `from`.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "cv": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Flow coefficient, US gpm at a 1 psi drop. Default 10 (with no kv).",
+          "title": "Cv"
+        },
+        "kv": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Flow coefficient, m³/h at a 1 bar drop, instead of cv (Kv = 0.865 Cv).",
+          "title": "Kv"
+        },
+        "type": {
+          "const": "check_valve",
+          "title": "Type",
+          "type": "string"
+        },
+        "cracking_bar": {
+          "default": 0.02,
+          "description": "Drop across it at which it starts to open, bar.",
+          "minimum": 0,
+          "title": "Cracking Bar",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/CheckValveIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type"
+      ],
+      "title": "CheckValve",
+      "type": "object"
+    },
+    "CheckValveIO": {
+      "additionalProperties": false,
+      "description": "A check valve has no ports: a transmitter reads its flow (``measures: CV_01.flow``).",
+      "properties": {},
+      "title": "CheckValveIO",
+      "type": "object"
+    },
     "Checks": {
       "additionalProperties": false,
       "description": "Exercise checks (PLAN 2.11), evaluated by ``openfactory test`` at the end of a run.",
@@ -2483,6 +2800,7 @@
           "description": "A type from the scene's composites: block.",
           "not": {
             "enum": [
+              "agitator",
               "air_inlet",
               "air_junction",
               "air_outlet",
@@ -2494,6 +2812,7 @@
               "bulk_discharge",
               "bulk_supply",
               "burner",
+              "check_valve",
               "color_sensor",
               "counter_display",
               "damper",
@@ -2503,6 +2822,7 @@
               "dryer",
               "duct",
               "fan",
+              "filter",
               "heat_exchanger",
               "heater",
               "junction",
@@ -2515,6 +2835,7 @@
               "pump",
               "pushbutton",
               "pusher",
+              "relief_valve",
               "roller_conveyor",
               "rotary_airlock",
               "scenery",
@@ -4597,6 +4918,144 @@
         "run"
       ],
       "title": "FanIO",
+      "type": "object"
+    },
+    "Filter": {
+      "additionalProperties": false,
+      "description": "Origin: the filter body. A strainer or cartridge filter in a line (PLAN 5.9): a\nresistance from its clean drop at its design flow, which rises as it blinds.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: TANK.nozzle, a supply, drain, junction, or link.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end, as `from`.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "type": {
+          "const": "filter",
+          "title": "Type",
+          "type": "string"
+        },
+        "design_flow_m3h": {
+          "default": 6.0,
+          "description": "Design flow, m³/h.",
+          "exclusiveMinimum": 0,
+          "title": "Design Flow M3H",
+          "type": "number"
+        },
+        "clean_drop_kpa": {
+          "default": 20.0,
+          "description": "Drop across the clean element at the design flow, kPa.",
+          "exclusiveMinimum": 0,
+          "title": "Clean Drop Kpa",
+          "type": "number"
+        },
+        "dp_switch_kpa": {
+          "default": 100.0,
+          "description": "Differential pressure at which `dp_hi` reads true, kPa.",
+          "exclusiveMinimum": 0,
+          "title": "Dp Switch Kpa",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/FilterIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type"
+      ],
+      "title": "Filter",
+      "type": "object"
+    },
+    "FilterIO": {
+      "additionalProperties": false,
+      "properties": {
+        "dp_hi": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Differential pressure high switch",
+          "title": "Dp Hi",
+          "x-io-kind": "DI"
+        }
+      },
+      "title": "FilterIO",
       "type": "object"
     },
     "FractionBands": {
@@ -7003,6 +7462,158 @@
       "title": "PusherIO",
       "type": "object"
     },
+    "ReliefValve": {
+      "additionalProperties": false,
+      "description": "Origin: the valve body. A spring-loaded relief valve as a process element (PLAN 5.9):\nshut below its set pressure, ``Kv·√(Δp − set)`` above it. Not a sizing tool; it models no\nsafety function.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "position": {
+          "description": "Local origin in meters, x along flow, y up.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Position",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Rotation about the vertical (y) axis, degrees.",
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom housing drawn by the viewer (PLAN 2.15); visual only."
+        },
+        "laid_out": {
+          "default": false,
+          "description": "Placed by `openfactory layout` (PLAN 5.5), not from a drawing; `openfactory layout SCENE` moves only these.",
+          "title": "Laid Out",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "Upstream end: TANK.nozzle, a supply, drain, junction, or link.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "description": "Downstream end, as `from`.",
+          "maxLength": 80,
+          "pattern": "^[A-Z][A-Z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "title": "To",
+          "type": "string"
+        },
+        "cv": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Flow coefficient, US gpm at a 1 psi drop. Default 10 (with no kv).",
+          "title": "Cv"
+        },
+        "kv": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Flow coefficient, m³/h at a 1 bar drop, instead of cv (Kv = 0.865 Cv).",
+          "title": "Kv"
+        },
+        "type": {
+          "const": "relief_valve",
+          "title": "Type",
+          "type": "string"
+        },
+        "set_bar": {
+          "description": "Drop across it at which it lifts, bar.",
+          "exclusiveMinimum": 0,
+          "title": "Set Bar",
+          "type": "number"
+        },
+        "io": {
+          "$ref": "#/$defs/ReliefValveIO"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "position",
+        "from",
+        "to",
+        "type",
+        "set_bar"
+      ],
+      "title": "ReliefValve",
+      "type": "object"
+    },
+    "ReliefValveIO": {
+      "additionalProperties": false,
+      "properties": {
+        "lifted": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[A-Z][A-Z0-9_]*_DI$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DiTagSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lifted (passing flow above its set) switch",
+          "title": "Lifted",
+          "x-io-kind": "DI"
+        }
+      },
+      "title": "ReliefValveIO",
+      "type": "object"
+    },
     "RollerConveyor": {
       "additionalProperties": false,
       "description": "Origin: center of the infeed end, at roller-top height. Flow is local +x (as belt_conveyor).\n\nDriven rollers: the same run, speed, and running ports and the same speed ramp as a belt. Parts\naccelerate at ``friction`` × g (default: the scene's friction).",
@@ -8729,7 +9340,7 @@
         },
         "measures": {
           "description": "What it reads: TANK.level, TANK.temperature, TANK.fraction.<ingredient>, LINK.flow, JUNCTION.pressure (a consumer drain's too), or a heat exchanger side's outlet temperature or flow, HX.hot.temperature or HX.cold.flow. On the air network (PLAN 5.8b): a duct's, damper's, fan's or air junction's temperature, pressure (Pa, gauge; a link's at its `to` end), flow (m³/h at actual conditions) or humidity (%RH), and an air side's temperature, flow or humidity. PLAN 5.8c: a burner's or a dryer's air (a dryer's temperature is its zone's), and the moisture (% wet basis) of a bin's contents or of a carrier's or dryer's product at its outlet, BIN.moisture.",
-          "pattern": "^[A-Z][A-Z0-9_]*\\.((hot|cold)\\.)?(level|temperature|flow|pressure|humidity|moisture|fraction\\.[a-z][a-z0-9_]*)$",
+          "pattern": "^[A-Z][A-Z0-9_]*\\.((hot|cold)\\.)?(level|temperature|flow|pressure|differential_pressure|humidity|moisture|fraction\\.[a-z][a-z0-9_]*)$",
           "title": "Measures",
           "type": "string"
         },
@@ -9846,6 +10457,18 @@
           },
           {
             "$ref": "#/$defs/Heater"
+          },
+          {
+            "$ref": "#/$defs/CheckValve"
+          },
+          {
+            "$ref": "#/$defs/ReliefValve"
+          },
+          {
+            "$ref": "#/$defs/Filter"
+          },
+          {
+            "$ref": "#/$defs/Agitator"
           },
           {
             "$ref": "#/$defs/HeatExchanger"

@@ -1,0 +1,481 @@
+{
+  "tags": [
+    {
+      "name": "_types_",
+      "tagType": "Folder",
+      "tags": [
+        {
+          "name": "OF_Agitator",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Power": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Motor power",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Power",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Power}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Filter",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_DpHi": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Differential pressure high switch",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "DpHi",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_DpHi}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Pump",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Run command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Run",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Run}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            },
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Running feedback",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Running",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Running}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_ReliefValve",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Lifted": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Boolean",
+              "documentation": "Lifted (passing flow above its set) switch",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Lifted",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Lifted}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_Transmitter",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Only",
+              "dataType": "Float4",
+              "documentation": "Process value",
+              "enabled": true,
+              "historyEnabled": true,
+              "name": "Pv",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Pv}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        },
+        {
+          "name": "OF_ValveOnoff",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": ""
+            },
+            "Tag_Open": {
+              "dataType": "String",
+              "value": ""
+            }
+          },
+          "tagType": "UdtType",
+          "tags": [
+            {
+              "accessRights": "Read_Write",
+              "dataType": "Boolean",
+              "documentation": "Open command",
+              "enabled": true,
+              "historyEnabled": false,
+              "name": "Open",
+              "opcItemPath": "nsu=urn:openfactory:sim;s={Tag_Open}",
+              "opcServer": "OpenFactory",
+              "tagType": "AtomicTag",
+              "valueSource": "opc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TRANSFER_FILTER_MIX",
+      "tagType": "Folder",
+      "tags": [
+        {
+          "documentation": "Feed Tank Level Transmitter",
+          "name": "LT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "LT_01"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "TK_01_LT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 2.5,
+              "engLow": 0.0,
+              "engUnit": "m",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "documentation": "Transfer Pump",
+          "name": "P_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "P_01"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "P_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "P_01_RUN_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_Pump"
+        },
+        {
+          "documentation": "Pump Discharge Pressure Transmitter",
+          "name": "PT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "PT_01"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "J_01_PT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 4.0,
+              "engLow": 0.0,
+              "engUnit": "bar",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "documentation": "Pump Discharge Bypass Relief Valve",
+          "name": "PSV_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "PSV_01"
+            },
+            "Tag_Lifted": {
+              "dataType": "String",
+              "value": "PSV_01_ZSO_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_ReliefValve"
+        },
+        {
+          "documentation": "Transfer Line Basket Strainer",
+          "name": "F_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "F_01"
+            },
+            "Tag_DpHi": {
+              "dataType": "String",
+              "value": "F_01_PDSH_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_Filter"
+        },
+        {
+          "documentation": "Strainer Differential Pressure Transmitter",
+          "name": "PDT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "PDT_01"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "F_01_PDT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 1.0,
+              "engLow": 0.0,
+              "engUnit": "bar",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "documentation": "Dilution Water On/Off Valve",
+          "name": "XV_02",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "XV_02"
+            },
+            "Tag_Open": {
+              "dataType": "String",
+              "value": "XV_02_OPEN_DO"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_ValveOnoff"
+        },
+        {
+          "documentation": "Dilution Water Flow Transmitter",
+          "name": "FT_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "FT_01"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "CV_01_FT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 5.0,
+              "engLow": -5.0,
+              "engUnit": "m³/h",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "documentation": "Mix Tank Inlet On/Off Valve",
+          "name": "XV_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "XV_01"
+            },
+            "Tag_Open": {
+              "dataType": "String",
+              "value": "XV_01_OPEN_DO"
+            }
+          },
+          "tagType": "UdtInstance",
+          "typeId": "OF_ValveOnoff"
+        },
+        {
+          "documentation": "Mix Tank Level Transmitter",
+          "name": "LT_02",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "LT_02"
+            },
+            "Tag_Pv": {
+              "dataType": "String",
+              "value": "TK_02_LT_AI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 2.0,
+              "engLow": 0.0,
+              "engUnit": "m",
+              "name": "Pv"
+            }
+          ],
+          "typeId": "OF_Transmitter"
+        },
+        {
+          "documentation": "Mix Tank Agitator",
+          "name": "AG_01",
+          "parameters": {
+            "InstanceName": {
+              "dataType": "String",
+              "value": "AG_01"
+            },
+            "Tag_Power": {
+              "dataType": "String",
+              "value": "AG_01_JI_AI"
+            },
+            "Tag_Run": {
+              "dataType": "String",
+              "value": "AG_01_RUN_DO"
+            },
+            "Tag_Running": {
+              "dataType": "String",
+              "value": "AG_01_RUN_DI"
+            }
+          },
+          "tagType": "UdtInstance",
+          "tags": [
+            {
+              "engHigh": 0.18,
+              "engLow": 0.0,
+              "engUnit": "kW",
+              "name": "Power"
+            }
+          ],
+          "typeId": "OF_Agitator"
+        },
+        {
+          "accessRights": "Read_Only",
+          "dataType": "Boolean",
+          "documentation": "OpenFactory simulator heartbeat — 1 Hz square wave in simulated time, changes every 0.5 s; stops changing when the simulation or its protocol server stops",
+          "enabled": true,
+          "historyEnabled": false,
+          "name": "SIM_HEARTBEAT",
+          "opcItemPath": "nsu=urn:openfactory:sim;s=SIM_HEARTBEAT_DI",
+          "opcServer": "OpenFactory",
+          "tagType": "AtomicTag",
+          "valueSource": "opc"
+        }
+      ]
+    }
+  ],
+  "version": "8.3.0"
+}

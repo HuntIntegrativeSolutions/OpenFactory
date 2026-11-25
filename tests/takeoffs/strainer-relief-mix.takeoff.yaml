@@ -1,0 +1,36 @@
+# Test fixture (PLAN 5.9): a feed tank, a pump, a relief valve held as a back-pressure valve in
+# the line (layout lays one line, so the fixture has no branch), a strainer and a check valve
+# into an agitated mix tank. Made up for the tests, from no customer
+# drawing; no positions, every row is laid out. Not a shipped scene. Training and demo use only.
+# Not a safety-rated simulation; the relief valve is a process element, not a sizing tool.
+takeoff: "0.1"
+plant: {name: strainer-relief-mix, description: A pump fills an agitated tank through a strainer and a check valve.}
+drawings: [{id: P-1, kind: pid, title: Test Transfer and Mix P&ID, rev: A}]
+equipment:
+  - {row: EQ-1, tag: TK-1, type: tank, description: Test Feed Tank,
+     params: {diameter: 1.2, height: 2.0, initial_level: 1.5}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-2, tag: P-1, type: pump, description: Test Transfer Pump,
+     params: {design_flow_m3h: 6, design_head_m: 20}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-3, tag: J-1, type: junction, description: Test Pump Discharge Header, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-4, tag: PSV-1, type: relief_valve, description: Test Bypass Relief Valve,
+     params: {set_bar: 0.3, kv: 6}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-5, tag: STR-1, type: filter, description: Test Transfer Strainer,
+     params: {dp_switch_kpa: 60}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-6, tag: CHK-1, type: check_valve, description: Test Mix Tank Inlet Check Valve, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-7, tag: TK-2, type: tank, description: Test Mix Tank,
+     params: {diameter: 0.8, height: 1.8, initial_level: 0.6, nozzles: {inlet: 1.5}}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-8, tag: AG-1, type: agitator, description: Test Mix Tank Agitator,
+     params: {tank: TK-2, min_level: 0.4}, ref: [{sheet: P-1}], confidence: read, questions: []}
+connections:
+  - {row: CN-1, from: TK-1.bottom, to: P-1.suction, line: 25-W-1, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-2, from: P-1.discharge, to: J-1, line: 25-W-2, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-3, from: J-1, to: PSV-1.inlet, line: 25-W-3, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-4, from: PSV-1.outlet, to: STR-1.inlet, line: 25-W-4, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-5, from: STR-1.outlet, to: CHK-1.inlet, line: 25-W-5, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-6, from: CHK-1.outlet, to: TK-2.inlet, line: 25-W-6, ref: [{sheet: P-1}], confidence: read, questions: []}
+io:
+  - {row: IO-1, equipment: P-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: IO-2, equipment: AG-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: IO-3, equipment: AG-1, port: power, signal: AI, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: IO-4, equipment: PSV-1, port: lifted, signal: DI, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: IO-5, equipment: STR-1, port: dp_hi, signal: DI, ref: [{sheet: P-1}], confidence: read, questions: []}

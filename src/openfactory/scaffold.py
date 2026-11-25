@@ -96,7 +96,9 @@ AIR_LINKS = ("fan", "damper", "duct", "burner")
 DRYER = "dryer"
 #: A heat exchanger (PLAN 5.8a): two links, its sides, each named ``HX.hot`` or ``HX.cold``.
 EXCHANGER = "heat_exchanger"
-LINK_TYPES = ("pipe", "valve_onoff", "valve_control", "pump")
+LINK_TYPES = (
+    "pipe", "valve_onoff", "valve_control", "pump", "check_valve", "relief_valve", "filter",
+)  # fmt: skip
 CONVEYOR_LIKE = (*RAIL_CONVEYORS, "turntable", "lift")
 #: The comment on everything layout placed (PLAN 5.5, ruling 3).
 LAID_OUT = "LAID OUT by openfactory layout (PLAN 5.5), not from a drawing"

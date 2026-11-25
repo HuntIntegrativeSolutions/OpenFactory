@@ -122,6 +122,9 @@ def test_each_process_type_has_its_pipe_ports():
         "valve_onoff",
         "valve_control",
         "pump",
+        "check_valve",  # PLAN 5.9: links of the flow network, as a valve
+        "relief_valve",
+        "filter",
         # the air network (PLAN 5.8b): its nodes and links, by the same rule
         "air_inlet",
         "air_outlet",

@@ -78,6 +78,26 @@ has no process physics, so there is no parity trace. The solver is held to headl
 instead: volume balance every tick, junction continuity, head error, the iteration cap never hit
 on a shipped scene, and byte-identical recordings.
 
+### As built: 5.9 (2026-11-24)
+
+PLAN 5.9 adds three links and a tank fitting without a new decision; this records how they sit
+in the solver.
+
+- **`check_valve` and `relief_valve`** are one new link kind, `CrackingValve` in
+  `core/flownet.py`: shut until the head drop across it passes its opening head (a check valve's
+  `cracking_bar`, a relief valve's `set_bar`), then that head plus `r·q²`. It is forward only, as
+  a pump is, and its `zero_flow_drive` is its opening head (a pump's is minus its shutoff), so
+  the solve's status rounds open and shut it within the tick, with no reading of the last
+  tick's pressure and no chatter between ticks. A `passing` check valve is one resistance either
+  way. A `weeping` relief valve has two modes, seated (a plain resistance) and lifted, chosen in
+  the status rounds as a link's open or closed state is, because one curve through both has a
+  kink Newton's steps cycle across.
+- **`filter`** is a resistance from its clean drop at its design flow; its `blinding` fault grows
+  it by the volume through it, so a tenth of the tick blinds it the same.
+- **`agitator`** is a fitting in one tank, as a heater is: its shaft power goes into the tank's
+  energy account. Tanks stay well mixed (decision 8); it changes no mixing.
+- Every scene built before these types records the same bytes (`build_kit.py --check`).
+
 ## Consequences
 
 - Process scenes behave with the right shape: square-root drain, pump and system curves meeting,
