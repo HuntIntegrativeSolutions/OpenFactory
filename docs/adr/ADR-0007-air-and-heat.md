@@ -4,7 +4,9 @@
 thirteen questions at the end are answered as recommended, the burner's sentence as written;
 three amendments were written in before acceptance (decision 1, "No flow, and the start";
 decision 10, "The zone's update"; decision 18, "Ambient") and a warning on a burner's rise
-(decision 9). Built in the order of question 11: 5.8a, 5.8b, 5.8c.
+(decision 9). Built in the order of question 11: 5.8a, 5.8b, 5.8c. Two amendments of
+2026-11-24 record where 5.8c was built differently (decision 10, "The product in the zone";
+decision 13, "The dryer's water").
 **Deciders:** HIS Controls (owner), Claude Opus 5.5 (proposal)
 **Applies to:** PLAN 5.8 (air and heat): fans and blowers, dampers, ducts, burners, heat
 exchangers and dryers, and temperature carried through the liquid flow network.
@@ -228,6 +230,19 @@ temperature to 5.8). There is no air.
     on-line moisture meter, optional). Faults: those of a carrier, and `wet_feed` (the product
     entering carries `factor` × its moisture).
 
+    **The product in the zone (amendment, 2026-11-24, recording what 5.8c built).** The
+    product on the ring is not a separate pull at its inlet temperature, as the list above has
+    it: the zone and every slot of the ring are solved as one heat capacity. Each step the zone
+    and all the product in it come to one temperature, with the slots' enthalpy as the state,
+    so `ṁ_product·c_product` becomes the ring's storage, and product just in joins the lump at
+    its own temperature on the next step. Evaporation is linear in the rise and the vapour's
+    enthalpy is taken at the new temperature, so the step's balance is a quadratic in `T_new`,
+    solved in closed form by the root that tends to the linear one; energy closes to rounding
+    with no iteration. The update is still implicit and stays between the old temperature and
+    the pulls. Its discriminant is negative only far outside any dryer (a zone of a few J/K
+    under air thousands of degrees hot); a solve that meets one stops with a `FlowNetError`
+    naming the dryer and its air temperature (review of 5.8c, 2026-11-24).
+
 11. **Moisture and temperature in the solids network.** `materials:` gains `moisture` (the
     water a supply's product carries, wet basis, default 0), `specific_heat` (the dry solid's,
     kJ/(kg·K)), `equilibrium_moisture` and `drying_constant_per_s` (decision 10). Each bin and
@@ -255,6 +270,15 @@ temperature to 5.8). There is no air.
     scene order so transmitters and switches read what this tick produced. All actuator states
     (fan speeds, damper positions, firing rates) are from the end of the last tick: the PLC sees
     the plant one tick behind its commands, as it does today.
+
+    **The dryer's water (amendment, 2026-11-24, recording what 5.8c built).** The solids step
+    does not dry the product with the last tick's zone. The water leaves the slots and enters
+    the air inside the air solve, in the same tick: decision 10's implicit zone needs the
+    water it drives off at the temperature it is solved at. A solve with a dryer mixes
+    humidity and solves temperatures again until the dryers' outlet humidities agree, so the
+    air downstream carries this tick's water; the slots lose it after the solve (in the air
+    network's accounting), before the solids step moves them. A recirculation loop through a
+    dryer is refused at run time.
 
 14. **Transmitters and checks.** `transmitter.measures` reaches the air network as it reaches the
     liquid one: `<item>.temperature`, `<item>.pressure`, `<item>.flow` (m³/h at actual

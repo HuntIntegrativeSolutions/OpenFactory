@@ -334,6 +334,21 @@ def test_the_two_ticks_end_in_the_same_state():
     assert ends[0.02] == pytest.approx(ends[0.002], abs=0.05)
 
 
+def test_a_zone_whose_quadratic_has_no_root_is_a_flow_net_error_naming_the_dryer():
+    """Review of 5.8c (2026-11-24): the zone's quadratic takes a square root. Far outside any
+    dryer (a 1 J/K zone, 50 kg/s of air at 50,000 °C onto wet product) its discriminant is
+    negative; the solve says which dryer and what air, not a math domain error."""
+    from types import SimpleNamespace
+
+    zone = flownet.DryerAir(id="DRY_9", from_ref="a", to_ref="b", capacity=1.0, zone_old=20.0,
+                            design_c=80.0, drying=1.0, ambient=20.0)  # fmt: skip
+    zone.ring = SimpleNamespace(slots=[1.0], water=[1.0], heat=[(1500.0 + 4186.0) * 20.0])
+    zone.flow = 50.0
+    zone.prepare_zone()
+    with pytest.raises(flownet.FlowNetError, match=r"DRY_9.*50000\.0 °C"):
+        zone.solve_zone(50000.0, 0.02)
+
+
 # -- lint --------------------------------------------------------------------------------------
 
 

@@ -657,7 +657,13 @@ class DryerAir(Resistance):
             d = CP_VAPOUR - C_WATER
             a2, a1 = beta * d, base + beta * (H_FG - d * amb)
             a0 = -(rhs + beta * H_FG * amb)
-            temp = -2 * a0 / (a1 + math.sqrt(a1 * a1 - 4 * a2 * a0))
+            disc = a1 * a1 - 4 * a2 * a0
+            if disc < 0.0:  # only far outside a dryer (a hot air on a tiny zone; review of 5.8c)
+                raise FlowNetError(
+                    f"dryer {self.id}: its zone's heat balance has no solution with air in at "
+                    f"{t_in:.1f} °C; the zone is too small for its air and product"
+                )
+            temp = -2 * a0 / (a1 + math.sqrt(disc))
             e = beta * (temp - amb)
             if temp <= amb:
                 e, temp = 0.0, rhs / base
