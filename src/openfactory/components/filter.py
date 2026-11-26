@@ -5,8 +5,10 @@ Behavior spec
 A strainer or cartridge filter in a line: a link of the flow network whose head loss is
 ``r·q·|q|``, with ``r`` from its ``clean_drop_kpa`` at its ``design_flow_m3h`` (a clean element
 drops that at that flow, and the square of the flow's ratio at any other). It passes flow either
-way. ``dp_hi`` (DI, optional) is a differential pressure switch, true while the drop across it is
-at or above ``dp_switch_kpa``; a ``transmitter`` reads the drop
+way. ``dp_hi`` (DI, optional) is a differential pressure switch, true while the size of the drop
+across it is at or above ``dp_switch_kpa``: it reads the size of the drop, whichever way the flow
+goes. The state's ``dp_kpa`` and a transmitter's ``differential_pressure`` are signed, positive
+from ``from`` to ``to``. A ``transmitter`` reads the drop
 (``measures: F_01.differential_pressure``, bar), its flow (``F_01.flow``) and the stream's
 temperature. Its state reports the flow (m³/h), the drop (kPa) and the volume it has caught
 from since it began to blind (m³).
@@ -57,7 +59,7 @@ class Filter(Component):
     def step(self, dt: float) -> None:
         link = self.link
         self.dp_kpa = link.loss(link.flow) / flownet.BAR_HEAD * 100
-        self.write("dp_hi", self.dp_kpa >= self.config.dp_switch_kpa)  # type: ignore[attr-defined]
+        self.write("dp_hi", abs(self.dp_kpa) >= self.config.dp_switch_kpa)  # type: ignore[attr-defined]
         fault = self.fault
         if fault is not None and fault.kind == "blinding":
             self.blinded_m3 += abs(link.flow) * dt

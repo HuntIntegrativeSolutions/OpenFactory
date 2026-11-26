@@ -200,6 +200,17 @@ def test_a_blinding_filter_rises_with_the_volume_through_it_and_trips_its_dp_swi
     assert f.state()["dp_kpa"] == pytest.approx(50.0, rel=1e-4)
 
 
+def test_the_dp_switch_reads_the_size_of_the_drop_whichever_way_the_flow_goes():
+    # flow from `to` to `from`: the supply on the filter's `to` side, the drain on its `from`
+    s = sim(sup("SUP_A", 1.0, x=3.0), drain(x=0.0),
+            {**FT, "from": "DR_01", "to": "SUP_A", "dp_switch_kpa": 60.0})  # fmt: skip
+    run(s, 0.1)
+    f = s.component("F_01")
+    assert flow(s, "F_01") < 0
+    assert f.state()["dp_kpa"] == pytest.approx(-100.0, rel=1e-4)  # signed, from `from` to `to`
+    assert s.io.get("F_01_PDSH_DI") is True  # the size, 100 kPa, is above the 60 kPa switch
+
+
 def test_blinding_is_by_volume_so_a_tenth_of_the_tick_ends_in_the_same_place():
     ends = []
     for dt in (0.02, 0.002):

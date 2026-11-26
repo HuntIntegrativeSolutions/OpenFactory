@@ -1024,8 +1024,10 @@ and `to` join them.
 Origin: the filter body; it is drawn joined to its ends. A strainer or cartridge filter in a line
 (PLAN 5.9): a resistance `r·q·|q|` with `r` from `clean_drop_kpa` at `design_flow_m3h` (a clean
 element drops that at that flow, and the square of the flow's ratio at any other). It passes flow
-either way. `dp_hi` is a differential pressure switch (PDSH), true while the drop across it is at
-or above `dp_switch_kpa`. A `transmitter` reads the drop as `F_01.differential_pressure` (bar),
+either way. `dp_hi` is a differential pressure switch (PDSH), true while the size of the drop
+across it is at or above `dp_switch_kpa`: `dp_hi` reads the size of the drop, whichever way the
+flow goes; `dp_kpa` and the transmitter's `differential_pressure` are signed, positive from `from`
+to `to`. A `transmitter` reads the drop as `F_01.differential_pressure` (bar),
 and its `flow` and `temperature`. `openfactory lint` warns (W222) when the switch is at or below
 the clean drop at design flow.
 
