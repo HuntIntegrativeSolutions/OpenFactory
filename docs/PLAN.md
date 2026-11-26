@@ -3722,6 +3722,15 @@ runs the sorting program against it; a box visibly gets pushed.
             (2026-11-24) and the second (4.15a). *Done when:* agreement with the key is
             measured per question, with the cost and time per round, and the owner rules
             whether the score is kept beside the written review. Starts after 4.15a.
+            *Prepared (2026-11-26, no service called):* `docs/research/look-questions.md`, the
+            recurring defects of the three blind reviews as seventeen fixed questions, each
+            answerable from one picture, yes meaning the defect is present (one recurring item,
+            unreadable codes on labels, is not a question: one picture cannot tell it); and
+            `docs/research/look-questions-key.md`, the key for the 26 pictures of the first and
+            second reviews, taken from the written reviews only (first: 90 yes, 0 no, 1 not
+            applicable, 113 silent; second: 71, 29, 2, 136). Where a review is silent the key says
+            so and does not guess, so agreement can be measured only on the answered cells. The
+            trial runs outside the repository when the owner has access.
       - [ ] 4.16b Symbols on a drawing. On the public wash-skid sample only (`docs/samples/`),
             each symbol is put to the model as a choice from our own component types. The key
             is the sample's takeoff file. *Done when:* accuracy and the share of low-probability
