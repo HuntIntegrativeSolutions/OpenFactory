@@ -28,9 +28,10 @@ def test_a_view_is_taken_and_listed(tmp_path, monkeypatch):
     short = look_shots.View("eye-short", "sorting-by-height", 2, "a test", look="PE_01")
     monkeypatch.setattr(look_shots, "VIEWS", (short,))
     assert look_shots.main(["--only", "eye-short", "--out", str(tmp_path)]) == 0
-    png = tmp_path / "eye-short.png"
+    png = tmp_path / "eye-short.light-status.png"  # named for the view it shows (PLAN 4.15a)
     assert png.is_file() and png.stat().st_size > 10_000
     listed = json.loads((tmp_path / "views.json").read_text(encoding="utf-8"))
-    assert listed == [{"name": "eye-short", "scene": "sorting-by-height", "seconds": 2,
-                       "purpose": "a test", "view": None, "look": "PE_01",
-                       "labels": "off"}]  # fmt: skip
+    assert listed == [{"file": "eye-short.light-status.png", "name": "eye-short",
+                       "scene": "sorting-by-height", "seconds": 2, "purpose": "a test",
+                       "view": None, "look": "PE_01", "labels": "off", "setting": "light",
+                       "belts": "status"}]  # fmt: skip

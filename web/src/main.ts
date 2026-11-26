@@ -142,7 +142,7 @@ hud.id = "hud";
 hud.style.cssText =
   `position:absolute;top:12px;left:16px;font:14px/1.45 Arial,sans-serif;color:${cssColor("normalText")};` +
   // a dark translucent plate, as the labels have, so the text reads over the light floor (4.15a)
-  "pointer-events:none;white-space:pre;background:rgba(31,42,54,0.75);border-radius:3px;padding:4px 8px";
+  "pointer-events:none;white-space:pre;background:rgba(31,42,54,0.75);border-radius:3px;padding:0 6px";
 hud.textContent = "OpenFactory: connecting…";
 app.appendChild(hud);
 
