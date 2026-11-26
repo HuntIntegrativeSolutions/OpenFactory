@@ -176,6 +176,7 @@ The mark is not sent to the viewer and is not in a recording.
 link that passes through a body: every component, not only conveyors (W205 stays for two
 conveyors). Bodies are the shapes the viewer draws, in three dimensions, so a supply above a
 tank's top does not overlap it. Not a finding: a device that works on a conveyor touching it, a
-panel device on a body or cabinet, and a component touching what it names (a link's ends, a
+panel device on a body or cabinet, two scenery bodies (any two, plain boxes included: a beam on a
+column or a box stacked on a box joins it), and a component touching what it names (a link's ends, a
 transmitter's measured item, a heater's tank, a drive's load). Layout and the lint use the same
 bodies (`openfactory.core.footprints`).

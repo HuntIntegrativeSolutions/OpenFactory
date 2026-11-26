@@ -109,8 +109,10 @@ centre line, and the plate height after the loader's default.
   axis. Not a finding: two conveyors (W205), a component that works on a conveyor touching one
   (eyes, sensors, pushers, stoppers, arms, emitters, removers, pick-and-place; their fit is
   W206, W207 and W214's), a panel device (button, light, selector, counter) on a scenery body or
-  a drive cabinet, and a component touching what it names (a link's ``from`` and ``to``,
-  a transmitter's ``measures``, a heater's ``tank``, a drive's ``drives``).
+  a drive cabinet, two ``scenery`` bodies (any two: a plain box as well as a surrounding with a
+  ``shape``, so a beam on a column or a box stacked on a box is not a finding), and a component
+  touching what it names (a link's ``from`` and ``to``, a transmitter's ``measures``, a
+  heater's ``tank``, a drive's ``drives``).
 
 - ``W218`` a bulk link (an airlock, a gate, a carrier) rated above the carrier it drops into
   (ruled 2026-11-22, ruling 2): at full speed it brings more than the carrier's inlet takes, so

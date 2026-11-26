@@ -17,6 +17,22 @@
 // 5.11's before-and-after: with `enabled` false it does nothing but count (the "before").
 import * as THREE from "three";
 
+/**
+ * Why three's shadow map cannot be wrapped, or null if it can: StaticShadows replaces
+ * `WebGLShadowMap.render(lights, scene, camera)`, which three r186 sets in its constructor but
+ * does not document. A three upgrade that renames or reshapes it must fail here, plainly.
+ */
+export function shadowMapProblem(shadowMap: unknown): string | null {
+  const render = (shadowMap as { render?: unknown } | null)?.render;
+  if (typeof render !== "function") {
+    return "three's WebGLShadowMap has no render() to wrap (re-check web/src/staticshadow.ts after a three upgrade, PLAN 4.9)";
+  }
+  if (render.length !== 3) {
+    return `three's WebGLShadowMap.render takes ${render.length} arguments, not (lights, scene, camera) (re-check web/src/staticshadow.ts, PLAN 4.9)`;
+  }
+  return null;
+}
+
 export class StaticShadows {
   /** Cache the static casters' shadows (false: every caster every frame, as before 5.11). */
   enabled = true;
@@ -55,6 +71,14 @@ export class StaticShadows {
     const shadowMap = renderer.shadowMap as unknown as {
       render: (lights: THREE.Light[], scene: THREE.Object3D, camera: THREE.Camera) => void;
     };
+    // `render` is three's own, not a public interface: a three upgrade must re-check it (PLAN 4.9)
+    const problem = shadowMapProblem(shadowMap);
+    if (problem) {
+      this.enabled = false; // every caster every frame, as before 5.11; the picture is the same
+      this.draw = () => {};
+      console.warn(`static shadows off: ${problem}`);
+      return;
+    }
     this.draw = shadowMap.render.bind(shadowMap);
     shadowMap.render = (lights, s, camera) => {
       const before = renderer.info.render.calls;

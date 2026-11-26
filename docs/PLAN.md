@@ -3155,6 +3155,10 @@ runs the sorting program against it; a box visibly gets pushed.
 - [ ] 4.9 Dependency upgrade cadence: a quarterly task that bumps three, Rapier, and pymodbus, reruns
       the parity trace and the Modbus round trip, and records the result in `docs/research/`.
       *Why:* Rapier and pymodbus both changed APIs under us during planning (§2.1, 1.7).
+      *Re-check on a three upgrade (added 2026-11-26):* `web/src/staticshadow.ts` (5.11)
+      replaces three's `WebGLShadowMap.render`, which three sets in its constructor and does not
+      document; `web/src/staticshadow.test.ts` fails with a plain message if it is gone or takes
+      other arguments, and the viewer then draws every shadow every frame, as before 5.11.
 - [ ] 4.10 Stretch, on request only: OpenUSD exporter (`export/usd.py`) mapping scene components to
       USD prims so a scene can be opened in NVIDIA Omniverse or any USD viewer for photoreal client
       presentations, plus import of SimReady USD assets as component meshes.
