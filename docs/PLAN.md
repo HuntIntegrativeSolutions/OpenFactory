@@ -3587,9 +3587,10 @@ runs the sorting program against it; a box visibly gets pushed.
       reading still decides the default quality level (2.9, 4.14) and nothing else. The blind
       reviewer's list under 4.15-0 is the look's work list: 4.15a answers its items 1, 2, 3 and
       10; items 4 to 9 and 11 belong to 4.15b, 4.15c, 4.15e and 4.15f.
-- [ ] 4.16 Trial: a decision model as a second check (proposed 2026-11-26 by the reviewing
-      session at the owner's request; not yet scheduled). A decision model answers a fixed
-      question with a typed answer and a probability (yes or no, one of a list we give, a
+- [ ] 4.16 Trial: Jev, a decision model, as a second check (proposed 2026-11-26 by the
+      reviewing session at the owner's request; not yet scheduled; named here by the owner's
+      ruling of 2026-11-26). Jev is a hosted model from TypeSafe AI. A decision model answers a
+      fixed question with a typed answer and a probability (yes or no, one of a list we give, a
       score, a box on a picture) and writes no text. Two trials, in this order, both run
       **outside this repository**; only the questions, the answer key and the measured results
       are recorded here, under `docs/research/`.
