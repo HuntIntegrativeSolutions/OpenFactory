@@ -13,6 +13,9 @@ item's body is an obstacle.
 - **Process equipment** (supplies, drains, junctions, tanks, valves, pumps) goes on one line
   along +x in flow order: an item's rank is the longest chain of connections from a supply to
   it (supplies first, drains last), equal ranks in the order given, bodies :data:`GAP_M` clear.
+  An item passes its line on to its first downstream item only: a second branch off it (a
+  junction's second outlet) starts a line of its own in front (scene -z), its first item square
+  in front of the item it branches from, and goes on along +x there.
 - **Elevation**: a tank stands :data:`TANK_Y_M` up, so its bottom nozzle (drawn 0.05 m up) is on
   the low line at :data:`LINE_Y_M`, where pumps are. A valve, supply, drain or junction whose
   connections lead (through links) into one tank's top, and to no pump or low nozzle, is on that
@@ -35,8 +38,10 @@ item's body is an obstacle.
   downstream of it; a low nozzle gets a stub along the line so it faces along it. The route is
   the first of: a straight run, the one-axis-at-a-time routes in the axis orders x-y-z, x-z-y,
   y-x-z, y-z-x, z-x-y, z-y-x, over everything, in front of everything, whose runs pass through no
-  body but its ends' (:mod:`openfactory.core.footprints`). None clear: the straight line, and a
-  note.
+  body but its ends' (:mod:`openfactory.core.footprints`). A pipe into or out of a tank's top
+  first tries those routes to a point :data:`HIGH_ABOVE_M` above the top, then drops onto it, with
+  no run but the drop inside the tank; when something stands over the top, the routes without the
+  drop. None clear: the straight line, and a note.
 
 With items already placed, the free items start :data:`BAND_GAP_M` past the largest x of the
 placed ones. A pipe's default length is its drawn length, so a routed pipe has a new length and
@@ -313,6 +318,35 @@ class _Plant:
         by = {i.id: i for i in free}
         return [by[i] for i in done + drains]
 
+    def lanes(self, order: list[Item]) -> dict[str, tuple[int, str | None]]:
+        """Each item's line and the item it branches from (round of 2026-11-25): an item takes
+        the line of its first upstream item, in ``order``, that has not yet passed its line on;
+        when every upstream item has (a second branch off a junction), it starts a new line,
+        branching from the first of them. An item with no upstream item is on line 0."""
+        ids = {i.id for i in order}
+        index = {i.id: k for k, i in enumerate(order)}
+        ups: dict[str, list[str]] = {i: [] for i in ids}
+        for a, _, b, _ in self.edges:
+            ok = a in ids and b in ids and a != b and self.by_id[b].type != "supply"
+            if ok and a not in ups[b] and index[a] < index[b]:
+                ups[b].append(a)
+        out: dict[str, tuple[int, str | None]] = {}
+        passed: set[str] = set()
+        count = 1
+        for item in order:
+            mine = sorted(ups[item.id], key=index.__getitem__)
+            if not mine:
+                out[item.id] = (0, None)
+                continue
+            giver = next((u for u in mine if u not in passed), None)
+            if giver is not None:
+                passed.add(giver)
+                out[item.id] = (out[giver][0], None)
+            else:
+                out[item.id] = (count, mine[0])
+                count += 1
+        return out
+
     def line_group(self, start: str) -> tuple[list[tuple[str, str]], bool]:
         """From ``start``, through links, junctions, supplies and drains: the tank ends reached
         (tank, nozzle) and whether a pump is on the way."""
@@ -409,12 +443,20 @@ def lay_out(  # noqa: C901, PLR0912, PLR0915 - one pass per kind of item, in ord
             return tank_top(tanks[0][0]) + HIGH_ABOVE_M
         return LINE_Y_M
 
-    cursor = x0
+    # a second branch off one item gets a line of its own, LANE_M in front of the one before
+    lanes = plant.lanes(order)
+    across = [max(-b[4], b[5]) for b in map(_local_bounds, order)]
+    lane_m = 2 * max(across, default=0.5) + GAP_M
+    cursors: dict[int, float] = {0: x0}
     for item in order:
+        lane, branch = lanes[item.id]
         lx0, lx1, *_ = _local_bounds(item)
-        x = cursor - lx0
-        put(item, (x, elevation(item), z0), 0.0, "process line")
-        cursor = x + lx1 + GAP_M
+        x = cursors.get(lane, x0) - lx0
+        if branch is not None:  # the new line's first item stands square in front of its tee
+            x = out[branch].position[0] if branch in out else x0 - lx0
+        note = "process line" if lane == 0 else f"process line {lane + 1} (a branch)"
+        put(item, (x, elevation(item), z0 - lane * lane_m), 0.0, note)
+        cursors[lane] = x + lx1 + GAP_M
     cursor = x0
     for item in air_order:
         lx0, lx1, *_ = _local_bounds(item)
@@ -891,16 +933,47 @@ def _route(plant: _Plant, pipe: Pipe, where: Any) -> tuple[Vec3, list[Vec3]] | N
     else:
         end, stub = _point_of(plant, pipe.to, where, head[-1][0])
         tail = ([stub] if stub else []) + [end]
+    # a pipe into (or out of) a tank's top comes down onto it from HIGH_ABOVE_M above (round of
+    # 2026-11-25): every run but that drop stays out of the tank's body. When the space over the
+    # top is taken (an item standing on it), the routes without the drop are tried after.
     radius = max(pipe.diameter / 2, 0.015)
     ends = {a.id, b.id}
     obstacles = [
         box for i in plant.items if i.id not in ends and where(i) is not None
         for box in body(i, *where(i))
     ]  # fmt: skip
+    a_top, b_top = _on_top(plant, pipe.from_), _on_top(plant, pipe.to)
+    tries = [(False, False)]
+    if a_top or b_top:
+        tries.insert(0, (a_top, b_top))
+    for drop_a, drop_b in tries:
+        h = [*head, (start[0], start[1] + HIGH_ABOVE_M, start[2])] if drop_a else head
+        t = [(end[0], end[1] + HIGH_ABOVE_M, end[2]), *tail] if drop_b else tail
+        shells = [box for i, on in ((a, drop_a), (b, drop_b)) if on for box in body(i, *where(i))]
+        route = _first_clear(h, t, radius, obstacles, shells, (drop_a, drop_b))
+        if route is not None:
+            return pos, route
+    return None
+
+
+def _first_clear(
+    head: list[Vec3],
+    tail: list[Vec3],
+    radius: float,
+    obstacles: list[fp.Box],
+    shells: list[fp.Box],
+    drops: tuple[bool, bool],
+) -> list[Vec3] | None:
+    """The first candidate route from ``head`` to ``tail`` whose runs pass through no obstacle,
+    and, but for a drop onto a tank's top (``drops``, at the start and the end), no shell; its
+    points between the ends, or None."""
 
     def clear(points: list[Vec3]) -> bool:
         runs = fp.runs(points, radius)
-        return not any(fp.overlap(r, o) for r in runs for o in obstacles)
+        if any(fp.overlap(r, o) for r in runs for o in obstacles):
+            return False
+        above = fp.runs(points[int(drops[0]) : len(points) - int(drops[1])], radius)
+        return not any(fp.overlap(r, o) for r in above for o in shells)
 
     p, q = head[-1], tail[0]
     candidates = _orthogonal(p, q)
@@ -915,8 +988,15 @@ def _route(plant: _Plant, pipe: Pipe, where: Any) -> tuple[Vec3, list[Vec3]] | N
     for route in candidates:
         points = [*head[:-1], *_dedupe(route), *tail[1:]]
         if clear(points):
-            return pos, points[1:-1]
+            return points[1:-1]
     return None
+
+
+def _on_top(plant: _Plant, ref: str) -> bool:
+    """Whether ``ref`` is a tank's top, or a nozzle at its top."""
+    item = plant.by_id.get(_base(ref))
+    name = _nozzle(ref)
+    return item is not None and item.type == "tank" and bool(name) and not _is_low(item, name)
 
 
 def _dedupe(points: list[Vec3]) -> list[Vec3]:

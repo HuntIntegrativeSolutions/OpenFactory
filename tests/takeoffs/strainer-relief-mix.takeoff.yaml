@@ -1,10 +1,10 @@
-# Test fixture (PLAN 5.9): a feed tank, a pump, a relief valve held as a back-pressure valve in
-# the line (layout lays one line, so the fixture has no branch), a strainer and a check valve
-# into an agitated mix tank. Made up for the tests, from no customer
+# Test fixture (PLAN 5.9): a feed tank, a pump, a discharge header that branches: a relief valve
+# returning to the feed tank's top, and a strainer and a check valve into an agitated mix tank.
+# Made up for the tests, from no customer
 # drawing; no positions, every row is laid out. Not a shipped scene. Training and demo use only.
 # Not a safety-rated simulation; the relief valve is a process element, not a sizing tool.
 takeoff: "0.1"
-plant: {name: strainer-relief-mix, description: A pump fills an agitated tank through a strainer and a check valve.}
+plant: {name: strainer-relief-mix, description: A pump fills an agitated tank through a strainer and a check valve; a relief valve returns to the feed tank.}
 drawings: [{id: P-1, kind: pid, title: Test Transfer and Mix P&ID, rev: A}]
 equipment:
   - {row: EQ-1, tag: TK-1, type: tank, description: Test Feed Tank,
@@ -25,7 +25,8 @@ connections:
   - {row: CN-1, from: TK-1.bottom, to: P-1.suction, line: 25-W-1, ref: [{sheet: P-1}], confidence: read, questions: []}
   - {row: CN-2, from: P-1.discharge, to: J-1, line: 25-W-2, ref: [{sheet: P-1}], confidence: read, questions: []}
   - {row: CN-3, from: J-1, to: PSV-1.inlet, line: 25-W-3, ref: [{sheet: P-1}], confidence: read, questions: []}
-  - {row: CN-4, from: PSV-1.outlet, to: STR-1.inlet, line: 25-W-4, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-4, from: J-1, to: STR-1.inlet, line: 25-W-4, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-7, from: PSV-1.outlet, to: TK-1.top, line: 25-W-7, ref: [{sheet: P-1}], confidence: read, questions: []}
   - {row: CN-5, from: STR-1.outlet, to: CHK-1.inlet, line: 25-W-5, ref: [{sheet: P-1}], confidence: read, questions: []}
   - {row: CN-6, from: CHK-1.outlet, to: TK-2.inlet, line: 25-W-6, ref: [{sheet: P-1}], confidence: read, questions: []}
 io:

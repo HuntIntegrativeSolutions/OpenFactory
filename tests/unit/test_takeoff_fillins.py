@@ -32,7 +32,7 @@ def test_scaffold_joins_the_links_lays_the_agitator_in_its_tank_and_the_scene_ru
     data = yaml.safe_load(result.text)
     raw = {c["id"]: c for c in data["components"]}
     assert raw["PSV_1"]["from"] == "J_1" and raw["PSV_1"]["set_bar"] == 0.3
-    assert raw["STR_1"]["from"] == "PSV_1"
+    assert raw["STR_1"]["from"] == "J_1" and raw["PSV_1"]["to"] == "PIPE_102"  # a branch
     assert raw["CHK_1"]["type"] == "check_valve"
     ag, tank = raw["AG_1"], raw["TK_2"]
     assert ag["tank"] == "TK_2"
@@ -51,6 +51,46 @@ def test_scaffold_joins_the_links_lays_the_agitator_in_its_tank_and_the_scene_ru
     assert loaded.component("CHK_1").state()["flow_m3h"] > 0
     assert loaded.component("PSV_1").state()["lifted"] is True
     assert loaded.component("AG_1").state()["power_kw"] > 0
+
+
+def _laid(tmp_path):  # type: ignore[no-untyped-def]
+    result = scaffold(tk.load(SAMPLE))
+    raw = {c["id"]: c for c in yaml.safe_load(result.text)["components"]}
+    path = tmp_path / "strainer-relief-mix.yaml"
+    path.write_text(result.text, encoding="utf-8")
+    return result, raw, path
+
+
+def test_a_branch_off_a_junction_is_laid_on_a_line_of_its_own(tmp_path):
+    """Round of 2026-11-25, part 1b: J-1 branches to the relief valve and to the strainer. The
+    second branch gets a line of its own beside the first, so no link's run passes through the
+    other branch's bodies."""
+    result, raw, path = _laid(tmp_path)
+    psv, strainer = raw["PSV_1"]["position"], raw["STR_1"]["position"]
+    assert psv[2] != strainer[2]  # two lines
+    assert raw["CHK_1"]["position"][2] == strainer[2]  # the branch goes on along its own line
+    assert not result.overlaps, result.overlaps
+    assert not [f for f in lint_scene(path) if f.code == "W217"]
+
+
+def test_a_pipe_into_a_tanks_top_comes_down_onto_it_from_above(tmp_path):
+    """Round of 2026-11-25, part 1b: the relief valve's return into TK-1's top is routed over
+    the tank and drops onto the top; no run before that drop enters the tank's body."""
+    from types import SimpleNamespace
+
+    from openfactory.core import footprints as fp
+
+    result, raw, _ = _laid(tmp_path)
+    tank = raw["TK_1"]
+    pipe = next(c for c in raw.values() if c["type"] == "pipe" and c["to"] == "TK_1.top")
+    tx, ty, tz = tank["position"]
+    top = ty + tank["height"]
+    points = [pipe["position"], *pipe.get("path", []), [tx, top, tz]]
+    last = points[-2]  # the point the drop starts from
+    assert (last[0], last[2]) == (tx, tz) and last[1] > top
+    shell = fp.boxes(SimpleNamespace(**{**tank, "rotation_deg": 0.0}), "tank")
+    runs = fp.runs([tuple(p) for p in points[:-1]], 0.015)  # every run but the drop
+    assert not [r for r in runs for b in shell if fp.overlap(r, b)]
 
 
 INCLINE = Path(__file__).resolve().parents[1] / "takeoffs" / "incline-reader-scale.takeoff.yaml"

@@ -35,11 +35,18 @@ def test_each_topology_lays_out_clear_builds_and_runs(tmp_path, name):
 
 
 def test_the_junction_keeps_each_branch_together_in_flow_order(tmp_path):
-    """Each tank is followed by its own pump along the line, so a pump's straight run from its
-    tank's bottom crosses no other body; supplies first, drains last."""
+    """Each tank is followed by its own pump along its line, so a pump's straight run from its
+    tank's bottom crosses no other body; supplies first. Since the round of 2026-11-25 the
+    junction's second branch has a line of its own in front of the first, its tank square in
+    front of the junction, rather than following the first branch along one line."""
     result = scaffold(tk.load(FIXTURES / "junction-two-tanks.takeoff.yaml"))
     scene = tmp_path / "j.yaml"
     scene.write_text(result.text, encoding="utf-8")
-    x = {c.id: c.config.position[0] for c in load(scene).components}
-    order = sorted(("SUP_1", "J_1", "TK_1", "P_1", "TK_2", "P_2", "DR_1", "DR_2"), key=x.get)
-    assert order == ["SUP_1", "J_1", "TK_1", "P_1", "TK_2", "P_2", "DR_1", "DR_2"]
+    at = {c.id: c.config.position for c in load(scene).components}
+    first, second = ("TK_1", "P_1", "DR_1"), ("TK_2", "P_2", "DR_2")
+    assert len({at[i][2] for i in first}) == 1 and len({at[i][2] for i in second}) == 1
+    assert at["TK_2"][2] < at["TK_1"][2] == at["J_1"][2]  # the branch in front (scene -z)
+    assert at["TK_2"][0] == at["J_1"][0]  # square in front of its tee
+    for line in (first, second):
+        assert sorted(line, key=lambda i: at[i][0]) == list(line)
+    assert at["SUP_1"][0] < at["J_1"][0] < at["TK_1"][0]

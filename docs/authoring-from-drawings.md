@@ -529,7 +529,8 @@ openfactory layout plant.yaml --in-place                # later: place the laid-
 ## 9. What laid out means
 
 A row with no position on any sheet is placed by `openfactory layout`: process equipment on one
-line in flow order, instruments beside what they measure, conveyors end to end, devices on a
+line in flow order (a second branch off a junction on a line of its own in front of it; a pipe
+into a tank's top routed over the tank and dropped onto it), instruments beside what they measure, conveyors end to end, devices on a
 belt's rail, the rest in a row behind. Every position it gives is **marked laid out** (a
 `laid_out: true` key and a `LAID OUT` comment in the scene, `laid out` in scaffold's report, a
 dashed grey outline in the review).
