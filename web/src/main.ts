@@ -58,6 +58,8 @@ import { boundTags, LABEL_MODES, labelLines, parseLabels, showsValues, stackLabe
 import { applyShadowRoles, buildStage, editOverlay, Lighting } from "./lighting";
 import { SurroundingBatches } from "./surroundings";
 import { initialSetting, PALETTE, readSetting, rememberSetting, SETTING_TOOLTIP, SETTINGS, type Setting } from "./setting";
+import { runningLine } from "./running";
+import { floatingPieces } from "./floating";
 import { BELT_VIEW_TOOLTIP, BELT_VIEWS, initialBeltView, readBeltView, rememberBeltView, type BeltView } from "./beltview";
 import { tintStage, type Stage } from "./stage";
 import { StaticShadows } from "./staticshadow";
@@ -869,13 +871,12 @@ function onFrame(frame: StateFrame): void {
   if (frame.instructor) status.instructor = "on";
   examPanel?.sync(frame.io); // switches are the core's: another viewer's turn shows here (PLAN 4.3)
   status.ready = true;
-  const running = views.filter((v) => (BELT_TYPES.has(v.type) || v.type === "turntable" || v.type === "lift") && frame.components[v.id]?.running);
   hud.textContent =
     `OpenFactory · ${doc.scene.name}${doc.mode === "replay" ? "   REPLAY" : ""}` +
     `${INSTRUCTOR ? "   INSTRUCTOR" : ""}\n` +
     `t = ${frame.t.toFixed(2)} s   tick ${frame.tick}   parts ${frame.parts.length}` +
     `${frame.viewers === undefined ? "" : `   viewers ${frame.viewers}`}\n` +
-    `running: ${running.map((v) => v.id).join(", ") || "none"}\n` +
+    `${runningLine(views, frame.components)}\n` + // every machine that runs (PLAN 4.15c)
     frameLine();
   // PLAN 5.14i: the stand-in script's own state, with the tags' values (labels=tags)
   const program = labelMode === "tags" ? watchLine(frame.watch) : null;
@@ -1397,6 +1398,24 @@ async function start(): Promise<void> {
     __openfactoryTrend: trend,
     // this browser's own camera (PLAN 4.3: each viewer orbits independently)
     __openfactoryCamera: () => camera.position.toArray(),
+    // PLAN 4.15c: what each component costs to draw: its visible meshes and lines (a draw call
+    // each, an instanced mesh one) and their triangles, for the cost per type that orders 4.15f
+    __openfactoryCost: () => views.map((v) => {
+      let calls = 0;
+      let triangles = 0;
+      v.object.traverseVisible((o) => {
+        const m = o as THREE.Mesh;
+        if (!(m.isMesh || (o as THREE.LineSegments).isLineSegments) || !m.geometry) return;
+        if (m.isMesh && (m.material as THREE.Material).visible === false) return;
+        calls += 1;
+        if (!m.isMesh) return;
+        const n = m.geometry.index ? m.geometry.index.count : (m.geometry.getAttribute("position")?.count ?? 0);
+        triangles += (n / 3) * ((o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 1);
+      });
+      return { id: v.id, type: v.type, calls, triangles: Math.round(triangles) };
+    }),
+    // PLAN 4.15c: the pieces of the plant (not its surroundings) that touch neither floor nor body
+    __openfactoryFloating: () => (stageAt ? floatingPieces(views, stageAt.floorY, 0.01, (v) => !surroundingIds.has(v.id)) : null),
     // PLAN 4.15b tests: where a named part of a component is (the drive lamp), and a camera aimed
     __openfactoryWorldOf: (id: string, name: string) => {
       const part = views.find((v) => v.id === id)?.object.getObjectByName(name);

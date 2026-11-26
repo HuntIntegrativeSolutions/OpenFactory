@@ -105,11 +105,12 @@ function stub(color: number): THREE.Group {
   return g;
 }
 
-/** Supply: origin at the connection point; a flanged stub, green while it delivers. */
+/** Supply: origin at the connection point; a flanged stub, green while it delivers, stopped grey otherwise. */
 export const supply: Builder = (g) => {
   const group = placed(g);
   const body = stub(NEUTRAL.structure);
   const pipe = body.children[0] as THREE.Mesh;
+  showStatus(pipe, ISA101.stopped); // PLAN 4.15c: a status end, stopped until liquid passes
   group.add(body);
   return {
     id: g.id,
@@ -118,7 +119,8 @@ export const supply: Builder = (g) => {
     labelAnchor: new THREE.Vector3(0, 0.15, 0),
     pickable: [],
     update(state) {
-      showStatus(pipe, Number(state.flow_m3h ?? 0) > 1e-6 ? ISA101.running : null);
+      // PLAN 4.15c: green while liquid passes this end, stopped grey otherwise
+      showStatus(pipe, Number(state.flow_m3h ?? 0) > 1e-6 ? ISA101.running : ISA101.stopped);
     },
   };
 };
@@ -128,6 +130,7 @@ export const drain: Builder = (g) => {
   const group = placed(g);
   const body = stub(NEUTRAL.structure);
   const pipe = body.children[0] as THREE.Mesh;
+  showStatus(pipe, ISA101.stopped); // PLAN 4.15c: a status end, stopped until liquid passes
   const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.05, 0.14, 24, 1, true), new THREE.MeshStandardMaterial({ color: NEUTRAL.frame, side: THREE.DoubleSide, roughness: 0.6 }));
   funnel.position.y = 0.07;
   group.add(body, funnel);
@@ -138,7 +141,8 @@ export const drain: Builder = (g) => {
     labelAnchor: new THREE.Vector3(0, 0.25, 0),
     pickable: [],
     update(state) {
-      showStatus(pipe, Number(state.flow_m3h ?? 0) > 1e-6 ? ISA101.running : null);
+      // PLAN 4.15c: green while liquid passes this end, stopped grey otherwise
+      showStatus(pipe, Number(state.flow_m3h ?? 0) > 1e-6 ? ISA101.running : ISA101.stopped);
     },
   };
 };

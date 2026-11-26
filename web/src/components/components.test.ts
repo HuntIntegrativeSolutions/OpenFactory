@@ -79,7 +79,7 @@ describe("component mesh builders", () => {
     expect(bounds.min.x).toBeCloseTo(-0.04 - 0.0, 1);
     expect(bounds.max.x).toBeCloseTo(4.04, 1);
     expect(bounds.min.y).toBeCloseTo(-0.75, 5);
-    expect(bounds.max.y).toBeCloseTo(0.054, 3); // the drive lamp's top (PLAN 4.15b), 5.4 cm over the belt
+    expect(bounds.max.y).toBeCloseTo(0.08, 3); // PLAN 4.15c: the guard rails' top, 8 cm over the belt
   });
 
   it("moves the pusher plate with the core's stroke and colors it while extending", () => {

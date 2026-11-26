@@ -59,11 +59,15 @@ shadow do not change them), on the surface that shows the status:
 
 | Status | Colour | Where it shows |
 |---|---|---|
-| Running, open, on | Green `#22C55E` | A running belt (status view), a running motor, an open valve's handle, a lit green lamp |
-| Stopped, closed, off, normal | Grey `#9CA3AF` | The same surfaces when stopped |
+| Running, open, on | Green `#22C55E` | A running belt (status view), a belt's drive lamp (realistic view), a running motor, pump, fan or feeder, a supply or drain end while liquid passes it, a pusher's plate while it extends, an open valve's handle, a lit green lamp |
+| Stopped, closed, off, normal | Grey `#9CA3AF` | The same surfaces when stopped (a plate or blade at rest is painted steel, not status grey) |
 | Alarm, abnormal | Yellow `#FACC15` | A fault, an overflow, a lifted relief valve, a no-read, a dp switch |
 | High alarm | Red `#EF4444` | A tripped drive, a lit red lamp |
 | Selection, highlight | Blue `#60A5FA` | What the user picked |
+
+The readout's `running:` line names every machine whose status shows running (belts, pumps,
+fans, motors, feeders, heaters) and, after `flowing:`, every supply or drain end liquid is
+passing, so a green surface always has its name there.
 
 A lamp that is off is dark glass of its colour (a fifth of its lit brightness), never a status
 colour. Text is near-white `#E5E7EB` on a dark translucent plate, readable over any background.
@@ -93,11 +97,11 @@ quality level, fine detail may drop away; the outline and the status surface sta
 
 | Kind | Close up it shows |
 |---|---|
-| Conveyors | Side rails, end drums, legs with feet and a cross brace, a motor and gearbox at the drive end; the belt or rollers moving visibly when running |
-| Parts (cartons) | A box with a tape strip along the top and down both ends (the darker cardboard tone), and an off-white label on one side showing the part's code, if it has one, in dark figures; coloured parts in their colour, with tape and label |
-| Sensors | A body with a lens and a mounting bracket on the rail; a beam drawn thin, in its status colour while it sees something |
-| Actuators (pushers, stoppers, arms) | A cylinder body with its rod and mounting, the plate or blade at the rod's end |
-| Emitters and removers | A chute or hopper outline where parts appear or leave, not a wire box |
+| Conveyors | Side rails, end drums, legs with feet and a cross brace; guard rails along both sides on short posts, broken wherever a device acts on that side (a pusher, an arm, an eye, a hopper, a joining belt); a gearbox on the frame at the discharge end with its motor, fan cowl and terminal box (one per curve); the belt or rollers moving visibly when running |
+| Parts (cartons) | A box with a tape strip along the top and a short way down both ends (the darker cardboard tone), and an off-white label on one side showing the part's code, if it has one, in dark figures; coloured parts in their colour, with tape and label |
+| Sensors | A body with a lens; a photo eye's two heads each on a post with a tab to the belt's side rail (or on a post to the floor); a sensor that looks down hangs from an arm on a post standing on the rail beside the belt; a beam drawn thin, in its status colour while it sees something |
+| Actuators (pushers, stoppers, arms) | A mid-grey cylinder body with its rod; a pusher's cylinder bolted to a rail on two posts to the floor, a stopper's actuator to a cross plate between the conveyor's rails; the plate or blade at the rod's end in painted steel, status green only while it extends or is raised, never status grey |
+| Emitters and removers | An emitter: a sheet-steel hopper with a flared mouth just above where parts appear, on four legs standing outside the belt's rails. A remover: a discharge chute sloping down away from the belt that feeds it, with low side walls, on legs. Neither wears a status colour |
 | Tanks | A shell you can see the liquid through, legs or a skirt to the floor, nozzles where pipes join |
 | Pumps, valves, filters | A casing at the line, its motor or actuator, joined to the pipes without a gap |
 | Pipes and ducts | Round or rectangular, continuous through bends, meeting each body at a flange or nozzle |

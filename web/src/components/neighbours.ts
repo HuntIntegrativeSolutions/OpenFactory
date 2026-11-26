@@ -80,9 +80,9 @@ export function beltNear(ctx: BuildContext, world: V3, across = 0.3, along = 0.0
 /**
  * Where other components act on a belt's sides (PLAN 4.15c guard rails): each a stretch of the
  * belt's length (local x, m) on one side (+1 or -1). A pusher's plate, a diverter arm, a photo
- * eye's heads, an emitter's hopper legs, a remover beside the belt and another belt's end that
- * joins from the side each leave a gap there, so a part never meets a rail where it is meant to
- * pass.
+ * eye's heads, an emitter's hopper legs, a remover beside the belt, another belt's end that
+ * joins from the side and a belt running alongside, edge to edge, each leave a gap there, so a
+ * part never meets a rail where it is meant to pass.
  */
 export function sideStretches(belt: ComponentGeometry, ctx: BuildContext): { side: number; from: number; to: number }[] {
   const width = n(belt, "width", 0.5);
@@ -125,9 +125,12 @@ export function sideStretches(belt: ComponentGeometry, ctx: BuildContext): { sid
       }
       case "belt_conveyor":
       case "roller_conveyor": {
-        const half = n(c, "width", 0.5) / 2 + 0.08;
-        mark(c.position as V3, half, 0.6);
-        mark(toWorld(c, [n(c, "length", 1), 0, 0]), half, 0.6);
+        // a belt that ends at this one's side (a merge), or runs alongside it, edge to edge, so
+        // parts cross from one to the other (pushed or swept across): no rail where they meet
+        const other = n(c, "width", 0.5);
+        const length = n(c, "length", 1);
+        const steps = Math.max(1, Math.ceil(length / 0.2));
+        for (let i = 0; i <= steps; i++) mark(toWorld(c, [(length * i) / steps, 0, 0]), 0.15, other / 2 + 0.12);
         break;
       }
       default:

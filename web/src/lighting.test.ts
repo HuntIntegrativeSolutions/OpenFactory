@@ -124,13 +124,16 @@ describe("status materials (PLAN 4.14 item 1)", () => {
   });
 
   it("equipment that shows a status color only while active keeps its lit material otherwise", () => {
-    const view = buildComponent(geom("supply"), ctx);
-    const pipe = meshes(view.object).find((m) => (m.material as THREE.Material).type === "MeshStandardMaterial" && colorOf(m) === 0x6b7280)!;
+    // PLAN 4.15c: a pusher's plate (a supply's end, the example before, is now a status surface
+    // that is stopped grey while idle: status-state.test.ts)
+    const view = buildComponent(geom("pusher"), ctx);
+    const pipe = view.object.getObjectByName("plate") as THREE.Mesh;
     const lit = pipe.material;
-    view.update({ flow_m3h: 2 });
+    expect(lit).toBeInstanceOf(THREE.MeshStandardMaterial);
+    view.update({ extending: true, position_m: 0.1 });
     expect(pipe.material).toBeInstanceOf(THREE.MeshBasicMaterial);
     expect(colorOf(pipe)).toBe(ISA101.running);
-    view.update({ flow_m3h: 0 });
+    view.update({ extending: false, position_m: 0 });
     expect(pipe.material).toBe(lit);
   });
 });
@@ -182,9 +185,10 @@ describe("shadow roles (PLAN 4.14 item 2): a walk of the scene graph", () => {
     for (const [type, name] of [["photo_eye", "beam"], ["distance_sensor", "beam"]]) {
       expect([named(type, name).castShadow, named(type, name).receiveShadow], `${type} beam`).toEqual([false, false]);
     }
+    // PLAN 4.15c: an emitter's hopper and a remover's chute are solid sheet steel, not outlines
     for (const type of ["box_emitter", "part_remover"]) {
       for (const mesh of meshes(scene.getObjectByName(`${type.toUpperCase()}_01`)!)) {
-        expect([mesh.castShadow, mesh.receiveShadow], `${type} outline`).toEqual([false, false]);
+        expect([mesh.castShadow, mesh.receiveShadow], `${type} body`).toEqual([true, true]);
       }
     }
     expect(named("belt_conveyor", "belt").castShadow).toBe(true);

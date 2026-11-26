@@ -7,10 +7,13 @@ import type { ComponentGeometry } from "../api";
 import { ISA101 } from "../isa101";
 import { PART_COLORS } from "../parts";
 import { SEGMENTS } from "../segments";
-import { NEUTRAL, asStatus, box, noShadow, num, placed, setColor, showStatus, wireBox, zCylinder, type Builder, type DefaultHousing, type HousingPart } from "./types";
+import { bar, boxPiece, merged, post, type Piece } from "./detail";
+import { beltNear, toLocal, toWorld } from "./neighbours";
+import { overheadStand, panelPedestal, supportUnder } from "./supports";
+import { NEUTRAL, asStatus, box, noShadow, num, placed, setColor, showStatus, zCylinder, type BuildContext, type Builder, type DefaultHousing, type HousingPart } from "./types";
 
 /** Photo eye: origin at the beam midpoint; the beam spans local z. */
-export const photoEye: Builder = (g) => {
+export const photoEye: Builder = (g, ctx) => {
   const beamLength = num(g, "beam_length", 0.5);
   const group = placed(g);
   const eye = new THREE.Group(); // heads and beam; moved along x by a misaligned fault (PLAN 2.6)
@@ -24,6 +27,10 @@ export const photoEye: Builder = (g) => {
     for (const part of ["head", "bracket"]) parts.push({ part, at, turnDeg: side < 0 ? 0 : 180 });
   }
   eye.add(...heads);
+  // PLAN 4.15c: each head on a post, to the side rail of the belt it watches or to the floor
+  const stands: Piece[] = [];
+  for (const side of [-1, 1]) stands.push(...supportUnder(g, ctx, [0, -0.045, side * (beamLength / 2 + 0.02)]));
+  eye.add(...merged(stands, "brackets"));
   const beam = noShadow(asStatus(zCylinder(0.006, beamLength, ISA101.stopped)));
   beam.name = "beam";
   eye.add(beam);
@@ -44,8 +51,13 @@ export const photoEye: Builder = (g) => {
   };
 };
 
-/** Pusher: origin at the center of the retracted plate face; the plate extends along local +z. */
-export const pusher: Builder = (g) => {
+/**
+ * Pusher: origin at the center of the retracted plate face; the plate extends along local +z. The
+ * plate is painted steel at rest and status green while extending (PLAN 4.15c: never status grey,
+ * which would say "stopped" on a part that is not a status); the cylinder stands on two posts to
+ * the floor under its feet.
+ */
+export const pusher: Builder = (g, ctx) => {
   const stroke = num(g, "stroke", 0.5);
   const plateW = num(g, "plate_width", 0.3);
   const plateH = num(g, "plate_height", 0.15);
@@ -55,9 +67,16 @@ export const pusher: Builder = (g) => {
   group.add(body);
   const rod = zCylinder(0.012, 1, NEUTRAL.structure);
   group.add(rod);
-  const plate = asStatus(box([plateW, plateH, 0.02], ISA101.stopped, [0, 0, -0.01]));
+  const plate = box([plateW, plateH, 0.02], NEUTRAL.frame, [0, 0, -0.01]);
   plate.name = "plate";
   group.add(plate);
+  // the stand: a post under each foot, from the feet's underside (0.085 m below the axis) to the
+  // floor, and the mounting rail the feet bolt to
+  const feet = -0.085;
+  const floor = ctx.floorY - g.position[1];
+  const stand: Piece[] = [boxPiece([0.16, 0.012, bodyLength + 0.02], [0, feet - 0.006, -0.06 - bodyLength / 2], NEUTRAL.frame)];
+  for (const z of [-0.06 - 0.05, -0.06 - bodyLength + 0.05]) stand.push(...post(0, z, feet - 0.012, floor, NEUTRAL.frame, NEUTRAL.slat, true, 0.05));
+  group.add(...merged(stand, "stand"));
   const setStroke = (z: number) => {
     plate.position.z = z - 0.01;
     rod.scale.y = z + 0.06; // cylinder height runs along local y before the x rotation
@@ -74,7 +93,7 @@ export const pusher: Builder = (g) => {
     defaultHousing: pusherModel(bodyLength),
     update(state) {
       setStroke(typeof state.position_m === "number" ? state.position_m : 0);
-      setColor(plate, state.extending ? ISA101.running : ISA101.stopped);
+      showStatus(plate, state.extending ? ISA101.running : null);
     },
   };
 };
@@ -101,35 +120,116 @@ function pusherModel(bodyLength: number): DefaultHousing {
   };
 }
 
-/** Box emitter: origin at the spawn point; drawn as an open hopper outline around it. */
-export const boxEmitter: Builder = (g) => {
+/**
+ * Box emitter (PLAN 4.15c): origin at the spawn point. An infeed hopper over it, where parts come
+ * from: a square chute just above the tallest part with a flared mouth, in sheet steel, on four
+ * legs to the floor that stand outside the belt's rails (or at the hopper's corners with no belt
+ * under it). No status colour: what an emitter does is seen in the parts it makes.
+ */
+export const boxEmitter: Builder = (g, ctx) => {
   const parts = (g.parts as { size: number[] }[] | undefined) ?? [];
-  const max = [0, 1, 2].map((i) => Math.max(0.2, ...parts.map((p) => p.size[i] ?? 0)) * 1.15);
+  const max = [0, 1, 2].map((i) => Math.max(0.2, ...parts.map((p) => p.size[i] ?? 0)));
   const group = placed(g);
-  const hopper = wireBox([max[0], max[1], max[2]], ISA101.stopped, 0.06);
-  group.add(hopper);
+  const hx = (max[0] * 1.2) / 2;
+  const hz = (max[2] * 1.2) / 2;
+  const bottom = max[1] / 2 + 0.03; // just over the tallest part's top
+  const wall = 0.14;
+  const flare = 0.1;
+  const t = 0.008;
+  const sheet = NEUTRAL.structure;
+  const pieces: Piece[] = [];
+  const top = bottom + wall;
+  for (const s of [-1, 1]) {
+    pieces.push(boxPiece([t, wall, 2 * hz], [s * hx, bottom + wall / 2, 0], sheet)); // the chute's sides
+    pieces.push(boxPiece([2 * hx, wall, t], [0, bottom + wall / 2, s * hz], sheet));
+    // the mouth: each side leans out 35 degrees
+    const lean = THREE.MathUtils.degToRad(35);
+    const run = flare * Math.sin(lean);
+    pieces.push({ shape: "box", size: [t, flare, 2 * (hz + run)], at: [s * (hx + run / 2), top + (flare * Math.cos(lean)) / 2, 0], color: sheet, tilt: s * -lean });
+    pieces.push({ shape: "box", size: [t, flare, 2 * (hx + run)], at: [0, top + (flare * Math.cos(lean)) / 2, s * (hz + run / 2)], color: sheet, tilt: s * lean, yaw: Math.PI / 2 });
+  }
+  // the legs: outside the rails of the belt under it, braced to the chute; else at its corners
+  const floor = ctx.floorY - g.position[1];
+  const near = beltNear(ctx, toWorld(g, [0, 0, 0]), 0, 0.3, g.id);
+  for (const s of [-1, 1]) {
+    for (const x of [-hx, hx]) {
+      let leg: [number, number, number] = [x, 0, s * hz];
+      if (near) {
+        const w = toWorld(g, [x, 0, 0]);
+        const b = toLocal(near.belt, w);
+        const out = toWorld(near.belt, [b[0], 0, s * (near.width / 2 + 0.07)]);
+        leg = toLocal(g, [out[0], 0, out[2]]);
+        pieces.push(bar([leg[0], bottom + 0.02, leg[2]], [x, bottom + 0.02, s * hz], 0.03, 0.03, NEUTRAL.frame));
+      }
+      pieces.push(...post(leg[0], leg[2], bottom + 0.035, floor, NEUTRAL.frame, NEUTRAL.slat, true, 0.035));
+    }
+  }
+  const hopper = merged(pieces, "hopper");
+  group.add(...hopper);
   return {
     id: g.id,
     type: g.type,
     object: group,
-    labelAnchor: new THREE.Vector3(0, max[1] / 2 + 0.05, 0),
+    labelAnchor: new THREE.Vector3(0, top + flare + 0.05, 0),
     pickable: [],
-    update(state) {
-      setColor(hopper, state.enabled ? ISA101.running : ISA101.stopped);
-    },
+    update() {},
   };
 };
 
-/** Part remover: origin at the center of its volume; a translucent grey box. */
-export const partRemover: Builder = (g) => {
+/**
+ * Part remover (PLAN 4.15c): origin at the centre of its volume. A discharge chute through it: a
+ * trough sloping down 30 degrees away from the belt that feeds it (from the belt's end or side),
+ * starting just under the belt's top, on legs to the floor. No status colour.
+ */
+export const partRemover: Builder = (g, ctx) => {
   const size = (g.size as number[] | undefined) ?? [0.3, 0.3, 0.3];
   const group = placed(g);
-  group.add(wireBox([size[0], size[1], size[2]], ISA101.stopped, 0.1));
+  const centre = toWorld(g, [0, 0, 0]);
+  // which way the chute falls (local x, z): away from the belt near it
+  let dir: [number, number] = [1, 0];
+  let topY = size[1] / 2 - 0.05;
+  let width = Math.min(size[2], 0.7);
+  const near = beltNear(ctx, centre, 0.6, 0.6, g.id);
+  if (near) {
+    const length = typeof near.belt.length === "number" ? near.belt.length : 1;
+    const beyond = near.local[0] > length - 0.05 ? 1 : near.local[0] < 0.05 ? -1 : 0;
+    // off the end: along the belt's flow; beside it: out across it
+    const along: [number, number, number] = beyond !== 0 ? [beyond, 0, 0] : [0, 0, near.side];
+    const a = toWorld(near.belt, [0, 0, 0]);
+    const b = toWorld(near.belt, along);
+    const local = toLocal(g, [centre[0] + (b[0] - a[0]), 0, centre[2] + (b[2] - a[2])]);
+    dir = [local[0], local[2]];
+    topY = near.top - 0.06 - g.position[1];
+    width = Math.min(beyond !== 0 ? near.width + 0.1 : Math.max(size[0], size[2]), 0.8);
+  }
+  const yaw = Math.atan2(-dir[1], dir[0]);
+  const run = Math.max(0.25, Math.abs(dir[0]) > 0.5 ? size[0] : size[2]);
+  const slope = THREE.MathUtils.degToRad(30);
+  const drop = run * Math.tan(slope);
+  const t = 0.008;
+  // in the chute's frame: x along its fall, z across; turned by `yaw` into the remover's
+  const turn = (x: number, y: number, z: number): [number, number, number] => [x * Math.cos(yaw) + z * Math.sin(yaw), y, -x * Math.sin(yaw) + z * Math.cos(yaw)];
+  const mid = topY - drop / 2;
+  const pieces: Piece[] = [
+    { shape: "box", size: [run / Math.cos(slope), t, width], at: turn(0, mid, 0), color: NEUTRAL.structure, tilt: -slope, yaw },
+  ];
+  for (const s of [-1, 1]) {
+    pieces.push({ shape: "box", size: [run / Math.cos(slope), 0.1, t], at: turn(0, mid + 0.05, s * width / 2), color: NEUTRAL.structure, tilt: -slope, yaw });
+  }
+  const floor = ctx.floorY - g.position[1];
+  for (const s of [-1, 1]) {
+    for (const along of [-run / 2 + 0.03, run / 2 - 0.03]) {
+      const p = turn(along, 0, s * (width / 2 - 0.02));
+      const under = topY - (along + run / 2) * Math.tan(slope) - 0.01;
+      pieces.push(...post(p[0], p[2], under, floor, NEUTRAL.frame, NEUTRAL.slat, true, 0.03));
+    }
+  }
+  group.add(...merged(pieces, "chute"));
   return {
     id: g.id,
     type: g.type,
     object: group,
-    labelAnchor: new THREE.Vector3(0, size[1] / 2 + 0.05, 0),
+    labelAnchor: new THREE.Vector3(0, Math.max(size[1] / 2, topY) + 0.05, 0),
     pickable: [],
     update() {},
   };
@@ -159,11 +259,17 @@ export function dimmed(color: number): number {
   return new THREE.Color(color).multiplyScalar(0.2).getHex();
 }
 
+/** Marks a panel device's pedestal as not framed by the camera (framing.ts). */
+function unframed(meshes: THREE.Mesh[]): THREE.Mesh[] {
+  for (const m of meshes) m.userData.unframed = true;
+  return meshes;
+}
+
 /** Pushbutton: origin at the button face center, facing local +z. Click to press. */
-export const pushbutton: Builder = (g) => {
+export const pushbutton: Builder = (g, ctx) => {
   const group = placed(g);
   const plate = box([0.08, 0.08, 0.02], NEUTRAL.frame, [0, 0, -0.03]);
-  group.add(plate);
+  group.add(plate, ...unframed(merged(panelPedestal(g, ctx, -0.04, -0.04), "pedestal"))); // PLAN 4.15c
   const color = LAMP[String(g.color ?? "green")] ?? ISA101.running;
   // a lit (shaded) cap at rest; pressed, it shows its color exactly as a status (PLAN 4.14)
   const cap = zCylinder(0.03, 0.025, color);
@@ -188,10 +294,10 @@ export const pushbutton: Builder = (g) => {
 };
 
 /** Pilot light: origin at the lens center; lit while `on`. */
-export const pilotLight: Builder = (g) => {
+export const pilotLight: Builder = (g, ctx) => {
   const group = placed(g);
   const plate = box([0.08, 0.08, 0.02], NEUTRAL.frame, [0, 0, -0.03]);
-  group.add(plate);
+  group.add(plate, ...unframed(merged(panelPedestal(g, ctx, -0.04, -0.04), "pedestal"))); // PLAN 4.15c
   const lit = LAMP[String(g.color ?? "green")] ?? ISA101.running;
   const lamp = lens(lit);
   setColor(lamp, dimmed(lit));
@@ -229,14 +335,14 @@ export function displayCells(text: string, digits: number): { ch: string; dot: b
 }
 
 /** Counter display: origin at the display face centre, facing local +z; seven-segment digits. */
-export const counterDisplay: Builder = (g) => {
+export const counterDisplay: Builder = (g, ctx) => {
   const digits = Math.max(1, Math.round(num(g, "digits", 4)));
   const on = LAMP[String(g.color ?? "red")] ?? ISA101.alarmHigh;
   const group = placed(g);
   const pitch = DIGIT_W + 0.012;
   const width = digits * pitch + 0.02;
   const plate = box([width, DIGIT_H + 0.03, 0.02], NEUTRAL.frame, [0, 0, -0.011]);
-  group.add(plate);
+  group.add(plate, ...unframed(merged(panelPedestal(g, ctx, -(DIGIT_H + 0.03) / 2, -0.021), "pedestal"))); // PLAN 4.15c
   const at: Record<string, [number, number, number]> = {
     a: [0, DIGIT_H / 2, 0], b: [DIGIT_W / 2, DIGIT_H / 4, 0], c: [DIGIT_W / 2, -DIGIT_H / 4, 0],
     d: [0, -DIGIT_H / 2, 0], e: [-DIGIT_W / 2, -DIGIT_H / 4, 0], f: [-DIGIT_W / 2, DIGIT_H / 4, 0],
@@ -284,11 +390,11 @@ export const counterDisplay: Builder = (g) => {
 const SELECTOR_ANGLE: Record<string, number> = { a: Math.PI / 4, center: 0, b: -Math.PI / 4 };
 
 /** Selector switch: origin at the switch face center; the handle turns a / center / b. */
-export const selectorSwitch: Builder = (g) => {
+export const selectorSwitch: Builder = (g, ctx) => {
   const group = placed(g);
   const plate = box([0.08, 0.08, 0.02], NEUTRAL.frame, [0, 0, -0.03]);
   const bezel = zCylinder(0.03, 0.02, NEUTRAL.structure, [0, 0, -0.01]);
-  group.add(plate, bezel);
+  group.add(plate, bezel, ...unframed(merged(panelPedestal(g, ctx, -0.04, -0.04), "pedestal"))); // PLAN 4.15c
   const handle = box([0.012, 0.05, 0.02], ISA101.normalText, [0, 0, 0.005]);
   group.add(handle);
   return {
@@ -327,17 +433,23 @@ export const fallback: Builder = (g: ComponentGeometry) => {
  * local z and rises to `height` above the belt with the core's raised fraction. ISA-101: green
  * while raised or rising, grey when lowered.
  */
-export const stopper: Builder = (g) => {
+export const stopper: Builder = (g, ctx) => {
   const width = num(g, "width", 0.5);
   const height = num(g, "height", 0.05);
   const thickness = num(g, "thickness", 0.02);
   const group = placed(g);
-  const blade = asStatus(box([thickness, height, width], ISA101.stopped, [thickness / 2, -height / 2, 0]));
+  // PLAN 4.15c: painted steel when lowered, status green while raised or rising (never status grey)
+  const blade = box([thickness, height, width], NEUTRAL.frame, [thickness / 2, -height / 2, 0]);
   blade.name = "blade";
   group.add(blade);
   // actuator housing under the belt, so a lowered stopper is still visible
   const actuator = box([0.08, 0.06, 0.12], NEUTRAL.structure, [thickness / 2, -0.11, 0]);
   group.add(actuator);
+  // its mounting: a cross plate under the belt from rail to rail, the actuator's flange bolted to
+  // it (the flange's top at 0.08 m below the belt, the rails' underside at 0.07 m)
+  const near = beltNear(ctx, toWorld(g, [0, 0, 0]), 0, 0.05, g.id);
+  const span = (near ? near.width : width) + 0.06;
+  group.add(...merged([boxPiece([0.1, 0.01, span], [thickness / 2, -0.075, 0], NEUTRAL.frame)], "mount"));
   return {
     id: g.id,
     type: g.type,
@@ -350,7 +462,7 @@ export const stopper: Builder = (g) => {
     update(state) {
       const raised = typeof state.position === "number" ? state.position : 0;
       blade.position.y = height * raised - height / 2;
-      setColor(blade, state.raising || raised > 0 ? ISA101.running : ISA101.stopped);
+      showStatus(blade, state.raising || raised > 0 ? ISA101.running : null);
     },
   };
 };
@@ -445,12 +557,24 @@ export const pickAndPlace: Builder = (g, ctx) => {
  * down (axis "-y") and is drawn to the core's measured distance_m. ISA-101: green while a part is
  * in range, grey when the beam is clear. The reading is core-only (no physics body, PLAN §3.3).
  */
-export const distanceSensor: Builder = (g) => {
+export const distanceSensor: Builder = (g, ctx) => sensorBody(g, ctx, 0.06);
+
+/**
+ * The sensor body and beam a distance sensor, a colour sensor and a code reader share, and its
+ * stand (PLAN 4.15c): looking down (axis -y), a post on the side rail of the belt below and an arm
+ * over to the body, whose top is `top` (local y); looking across (+z), a post under the body to the
+ * belt's rail or the floor. A lens on the face the beam leaves.
+ */
+function sensorBody(g: ComponentGeometry, ctx: BuildContext, top: number): ReturnType<Builder> {
   const reach = num(g, "beam_length", 1);
   const down = g.axis === "-y";
   const group = placed(g);
   const housing = box([0.06, 0.06, 0.06], NEUTRAL.frame, down ? [0, 0.03, 0] : [0, 0, -0.03]);
   group.add(housing);
+  const lensAt: [number, number, number] = down ? [0, -0.002, 0] : [0, 0, 0.002];
+  const lensPiece: Piece = { shape: down ? "ycyl" : "zcyl", size: [0.016, 0.004, 0.016], at: lensAt, color: NEUTRAL.slat };
+  const stand = down ? overheadStand(g, ctx, top) : supportUnder(g, ctx, [0, -0.03, -0.03]);
+  group.add(...merged([lensPiece, ...stand], "stand"));
   const beam = noShadow(asStatus(zCylinder(0.005, 1, ISA101.stopped)));
   beam.name = "beam";
   const aim = new THREE.Group(); // beam along local +z, or turned to point down
@@ -483,7 +607,7 @@ export const distanceSensor: Builder = (g) => {
  * seen (match), grey otherwise.
  */
 export const colorSensor: Builder = (g, ctx) => {
-  const view = distanceSensor(g, ctx);
+  const view = sensorBody(g, ctx, g.axis === "-y" ? 0.072 : 0.06);
   const down = g.axis === "-y";
   const tone = PART_COLORS[String(g.teach)] ?? NEUTRAL.frame;
   const swatch = box([0.04, 0.012, 0.04], tone, down ? [0, 0.066, 0] : [0, 0.036, -0.03]);
@@ -502,7 +626,7 @@ export const colorSensor: Builder = (g, ctx) => {
  * the beam is green while it reads a code, alarm yellow on a no-read, grey with nothing in its field.
  */
 export const codeReader: Builder = (g, ctx) => {
-  const view = distanceSensor(g, ctx);
+  const view = sensorBody(g, ctx, g.axis === "-y" ? 0.11 : 0.06);
   const down = g.axis === "-y";
   const head = box([0.12, 0.05, 0.08], NEUTRAL.structure, down ? [0, 0.085, 0] : [0, 0, -0.085]);
   head.name = "head";

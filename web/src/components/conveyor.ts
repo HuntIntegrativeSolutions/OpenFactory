@@ -19,9 +19,6 @@ const BELT_T = 0.02;
 const RAIL_H = 0.08;
 const SLAT_PITCH = 0.25;
 
-/** Guard rails along the belts (PLAN 4.15c). */
-const GUARD_RAILS = false;
-
 /** A belt's rubber in the realistic view: dark grey-black, matt (docs/look.md). */
 const RUBBER = 0x25282c;
 /** Marks across the rubber in the realistic view (belt joints), lighter than the rubber. */
@@ -117,22 +114,30 @@ function drivePieces(length: number, width: number, side: number): { pieces: Pie
  * from the side rail, broken wherever another component acts on that side (neighbours.ts
  * sideStretches), so a pushed or merging part never meets a rail.
  */
-function guardPieces(g: ComponentGeometry, ctx: BuildContext, length: number, width: number): Piece[] {
-  const pieces: Piece[] = [];
+/** Where a belt's guard rails run on each side (local x from, to), between the gaps (PLAN 4.15c). */
+export function guardRuns(g: ComponentGeometry, ctx: BuildContext, length: number): Record<number, [number, number][]> {
   const gaps = sideStretches(g, ctx);
-  const z = width / 2 + 0.02;
-  const barY = 0.065; // the bar's centre above the belt top
+  const out: Record<number, [number, number][]> = { [-1]: [], [1]: [] };
   for (const side of [-1, 1]) {
     const cuts = gaps.filter((s) => s.side === side).map((s) => [Math.max(0, s.from), Math.min(length, s.to)] as const).filter(([a, b]) => b > a);
     cuts.sort((a, b) => a[0] - b[0]);
     let x = 0.02;
-    const runs: [number, number][] = [];
     for (const [a, b] of cuts) {
-      if (a - x > 0.15) runs.push([x, a]);
+      if (a - x > 0.15) out[side].push([x, a]);
       x = Math.max(x, b);
     }
-    if (length - 0.02 - x > 0.15) runs.push([x, length - 0.02]);
-    for (const [a, b] of runs) {
+    if (length - 0.02 - x > 0.15) out[side].push([x, length - 0.02]);
+  }
+  return out;
+}
+
+function guardPieces(g: ComponentGeometry, ctx: BuildContext, length: number, width: number): Piece[] {
+  const pieces: Piece[] = [];
+  const z = width / 2 + 0.02;
+  const barY = 0.065; // the bar's centre above the belt top
+  const all = guardRuns(g, ctx, length);
+  for (const side of [-1, 1]) {
+    for (const [a, b] of all[side]) {
       pieces.push(boxPiece([b - a, 0.03, 0.008], [(a + b) / 2, barY, side * z], NEUTRAL.structure));
       const posts = Math.max(2, Math.ceil((b - a) / 1.0) + 1);
       for (let i = 0; i < posts; i++) {
@@ -165,7 +170,7 @@ export const beltConveyor: Builder = (g, ctx) => {
   group.add(...frame.filter((m) => m.parent === null));
 
   // PLAN 4.15c: guard rails and the drive, merged per colour; the lamp for the realistic view
-  const pieces: Piece[] = GUARD_RAILS ? guardPieces(g, ctx, length, width) : [];
+  const pieces: Piece[] = guardPieces(g, ctx, length, width);
   let lamp: ReturnType<typeof driveLamp> | null = null;
   if (hasDrive(g, ctx)) {
     const drive = drivePieces(length, width, driveSide(g, ctx));
@@ -362,7 +367,7 @@ export const rollerConveyor: Builder = (g, ctx) => {
     rollers.push(roller);
     group.add(roller);
   }
-  const pieces: Piece[] = GUARD_RAILS ? guardPieces(g, ctx, length, width) : [];
+  const pieces: Piece[] = guardPieces(g, ctx, length, width);
   let lamp: ReturnType<typeof driveLamp> | null = null;
   if (hasDrive(g, ctx)) {
     const drive = drivePieces(length, width, driveSide(g, ctx));

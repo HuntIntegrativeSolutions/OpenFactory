@@ -3609,10 +3609,76 @@ runs the sorting program against it; a box visibly gets pushed.
             where the shadow pass draws them too), three a conveyor for its drive (one merged
             mesh per colour), none per carton. Triangles: about 15,000 more, the
             tape, labels and code figures of 200 cartons and the ten drives.
-      - [ ] 4.15c Device detail: a sensor body with lens and bracket, a cylinder with rod and
+      - [x] 4.15c Device detail: a sensor body with lens and bracket, a cylinder with rod and
             mounting, guard rails, a motor and gearbox per conveyor; remover and emitter as a
             chute and a hopper outline. *Done when:* the sorter's five device types rebuilt; a
             side-by-side screenshot looked at and blind-reviewed.
+            *Done (2026-11-26):* every support is derived from the component's own geometry, the
+            belts near it and the floor (`web/src/components/neighbours.ts`, `supports.ts`), and
+            merged into one mesh per colour per component (`detail.ts`). **What each device
+            carries** (`docs/look.md`, "Detail by kind of body"): a photo eye's two heads each on a
+            post with a tab to the side rail of the belt beside it, else a post to the floor; a
+            sensor looking down (the colour sensor, a distance sensor, a code reader) hangs from
+            an arm on a post standing on the rail, a lens on its face; a pusher's cylinder (mid
+            grey, its tie rods charcoal: the near-white of `tools/make_models.py` is gone from
+            every actuator, a test reads the models' colours) bolted to a mounting rail on two
+            posts to the floor, its plate painted steel and status green only while extending; a
+            stopper's actuator on a cross plate between the conveyor's rails, its blade likewise;
+            guard rails on short posts along both sides of every belt, broken wherever a pusher,
+            arm, eye, hopper, remover or a belt alongside acts on that side (a test); the drive of
+            4.15b; an emitter as a sheet-steel hopper with a flared mouth on four legs outside the
+            rails; a remover as a discharge chute sloping away from the belt that feeds it, on
+            legs; a panel device with no body behind it on a pedestal. No emitter, remover, frame
+            or plate wears a status colour. **Status follows state** (ruling 5 of 2026-11-26): a
+            test per type (`status-state.test.ts`, 13 types) reads the colours idle and running.
+            Every machine type was already right: pump, fan, agitator, heater, drive, airlock,
+            screw, elevator, bulk belt, bulk supply and discharge. The look shots run under the
+            stand-in scripts, so their pumps and fans really ran; what was wrong was the readout,
+            whose `running:` line named only conveyors. It now names every machine that runs and,
+            after `flowing:`, every supply or drain end liquid is passing. The types that had it
+            wrong: the emitter (green while enabled) and the supply and drain ends (lit grey, not
+            stopped grey, when idle; now stopped grey). **Nothing floats** (`web/src/floating.ts`):
+            a component's meshes grouped by touching boxes must each reach the floor or touch
+            another component; checked on the two sorters' layouts in node and on all nine
+            discrete shipped scenes in the viewer with their models
+            (`tests/integration/test_nothing_floats.py`). It is told from axis-aligned boxes, so a
+            piece whose box only grazes a body passes; a piece clear by more than 1 cm is found.
+            Nothing floats on the discrete scenes; the process scenes' pipes, instruments and
+            ducts still do (4.15f). *Shown and reviewed:* the fourteen views in light-status, the
+            sorter, carton and hall views in light-realistic, and the sorter overview before
+            (`f9a75fd`) and after, side by side; looked at, then blind-reviewed as the third
+            review, recorded in full with what was done in `docs/research/look-review-2026-11-26b.md`:
+            on this round's items nothing was left to fix (the colour sensor's post, out of the
+            close frame, and the beam over a short carton answered); the rest listed there for
+            4.15e and 4.15f. *The flight on `load-200`* (before: after 4.15b, `e0493e3`; low twice):
+
+            | Quality | | Frames | Median | p95 | p99 | Worst | Draw calls | Triangles |
+            |---|---|---|---|---|---|---|---|---|
+            | low | before | 170 | 333.3 | 650.0 | 883.2 | 1,000.0 | 236 (534) | 37,894 (42,825) |
+            | low | before, again | 181 | 283.3 | 566.7 | 933.3 | 950.0 | 230 (534) | 37,631 (42,825) |
+            | low | after | 170 | 266.8 | 933.3 | 1,050.0 | 1,083.3 | 247 (554) | 46,888 (53,985) |
+            | low | after, again | 171 | 283.4 | 683.3 | 1,116.6 | 1,116.6 | 245 (554) | 46,851 (53,985) |
+            | standard | before | 45 | 1,000.0 | 3,783.2 | 4,066.5 | 4,066.5 | 222 (534) | 37,836 (42,825) |
+            | standard | after | 53 | 1,116.6 | 2,233.4 | 2,333.2 | 2,333.2 | 252 (554) | 46,998 (53,985) |
+            | high | before | 44 | 1,349.9 | 2,950.0 | 3,099.9 | 3,099.9 | 524 (824) | 79,512 (84,305) |
+            | high | after | 39 | 1,549.9 | 3,049.9 | 3,266.6 | 3,266.6 | 599 (904) | 99,800 (106,865) |
+
+            Low's median is no slower (275 ms against 308, the means of two runs); standard and
+            high about 12 % and 15 % slower on one run each, within the software renderer's
+            spread but likely real at high, where the shadow pass draws the new detail too.
+            Draw calls: 20 more at most (the hoppers' and chutes' merged meshes; the guard rails
+            and posts join each conveyor's merged meshes), 80 at high with the shadow pass.
+            **Cost per type** (every shipped scene in the viewer, nothing running, models in; draw
+            calls and triangles per component, the mean over the scenes; a merged mesh, a line
+            set and an instanced mesh one call each): heat exchanger 11.5 calls (420 triangles),
+            fan 11.0 (576), agitator 10.0 (284), damper 10.0 (120), pick-and-place 10.0 (120),
+            belt conveyor 9.0 (1,190), dryer 9.0 (1,488), turntable 9.0 (868), bin 7.5 (368),
+            bucket elevator 7.0, pump 7.0 (496), pusher 7.0 (632), valves, filter, airlock,
+            screw, gate and panel devices 5.8 to 6.0, photo eye 5.2 (446), tank 5.2 (255),
+            stopper 5.0, diverter 5.0, emitter 3.0, remover 3.0, pipe 2.1, transmitter 2.0. For
+            4.15f the process types cost most per piece (heat exchanger, fan, agitator, damper,
+            pump, valves), and the most numerous (transmitters 18, pipes 13, tanks 12, valves 12)
+            are cheap; process equipment first stands.
       - [ ] 4.15d Detail by distance: fine detail drops far from the camera and at quality low.
             Built with 5.12b. *Done when:* a 300-component scene flies within the frame budget
             2.9 sets.
@@ -3638,6 +3704,12 @@ runs the sorting program against it; a box visibly gets pushed.
       reading still decides the default quality level (2.9, 4.14) and nothing else. The blind
       reviewer's list under 4.15-0 is the look's work list: 4.15a answers its items 1, 2, 3 and
       10; items 4 to 9 and 11 belong to 4.15b, 4.15c, 4.15e and 4.15f.
+      *Ruled (2026-11-26, owner's rulings 1 to 6):* the last round's decisions stand; the light
+      view's extra frame time on the software renderer is accepted; this round is 4.15b and
+      4.15c, after which the look stops and the owner judges from the pictures before 4.15f; the
+      second blind review's recurring items 1, 2, 4, 5 and 7 (in part) are this round's, 3 and the
+      process bodies 4.15f's, 6 4.15e's; a status colour saying running while nothing runs is
+      wrong information, fixed on every type; the realistic view is built with 4.15b.
 - [ ] 4.16 Trial: Jev, a decision model, as a second check (proposed 2026-11-26 by the
       reviewing session at the owner's request; not yet scheduled; named here by the owner's
       ruling of 2026-11-26). Jev is a hosted model from TypeSafe AI. A decision model answers a

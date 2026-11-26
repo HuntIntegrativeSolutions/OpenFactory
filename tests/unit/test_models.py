@@ -60,3 +60,13 @@ def test_status_colors_stay_off_the_models():
     for name in make_models.MODELS:
         for geometry in make_models.MODELS[name]().values():
             assert not set(geometry.by_color) & status, name
+
+
+def test_actuator_bodies_wear_the_palette_not_near_white():
+    """PLAN 4.15c (blind review of 2026-11-26, item 7): a pusher's barrel and tie rods, a stopper's
+    body and a diverter's drive are the palette's neutrals (docs/look.md), not a near-white that
+    renders lighter still under the sun."""
+    palette = {0x4B5563, 0x6B7280, 0x374151, 0x1F2937}
+    for name in ("pusher", "stopper", "diverter_arm"):
+        for part, geometry in make_models.MODELS[name]().items():
+            assert set(geometry.by_color) <= palette, f"{name} {part}"

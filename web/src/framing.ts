@@ -21,9 +21,18 @@ export function framedBounds(objects: THREE.Object3D[]): THREE.Box3 {
   const bounds = new THREE.Box3();
   for (const object of objects) {
     object.updateMatrixWorld(true);
-    bounds.expandByObject(object);
+    // a panel device's pedestal (PLAN 4.15c, userData.unframed) holds it up; the device is framed
+    object.traverse((o) => {
+      if (o.userData.unframed || !(o as THREE.Mesh).isMesh || hasUnframedParent(o)) return;
+      bounds.union(new THREE.Box3().setFromObject(o, false));
+    });
   }
   return bounds;
+}
+
+function hasUnframedParent(o: THREE.Object3D): boolean {
+  for (let p = o.parent; p; p = p.parent) if (p.userData.unframed) return true;
+  return false;
 }
 
 export interface CameraPose {

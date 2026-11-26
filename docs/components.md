@@ -37,8 +37,12 @@ OpenFactory is a training and demo tool. It is not a safety-rated simulation.
   lamp, a pressed button, a sensor's beam, an alarm) is drawn in its ISA-101 color
   (`web/src/isa101.ts`) at that color's exact hex, at every viewer quality level: it is unlit,
   not tone mapped, and no shadow falls on it. Equipment that shows a status only while active (a
-  pressed pushbutton's cap, a lift's posts while moving, a supply's stub while delivering, an
-  overflowing tank's liquid) is shaded like other equipment the rest of the time. An unlit
+  pressed pushbutton's cap, a lift's posts while moving, a pusher's plate while extending, a raised
+  stopper's blade, an overflowing tank's liquid) is shaded like other equipment the rest of the
+  time. A machine's status surface (a pump's volute, a fan's housing, a motor, a feeder's drive)
+  is running green only while it runs and stopped grey otherwise; a `supply` or `drain` end is
+  green while liquid passes it and stopped grey otherwise (PLAN 4.15c). An emitter, a remover, a
+  frame or a plate that is not a status never wears a status colour. An unlit
   `pilot_light` lens follows one rule for every lamp color: each channel is a fifth of the lit
   color in linear light, unlit = sRGB(0.2 x linear(lit)), using the sRGB transfer function
   (`dimmed` in `web/src/components/devices.ts`). It is dark glass of the lamp's color and never
@@ -333,7 +337,9 @@ runs both at half speed; stuck faults act on `running`, `at_top`, `at_bottom`).
 ### `pusher`
 
 A single-solenoid, spring-return linear actuator. Origin: centre of the retracted push-plate face;
-the plate extends along local +z.
+the plate extends along local +z. Drawn (PLAN 4.15c): a mid-grey cylinder with its rod, bolted to a
+mounting rail on two posts down to the floor; the plate is painted steel, status green only while
+extending.
 
 | Parameter | Default | Meaning |
 |---|---|---|
@@ -366,7 +372,9 @@ its stroke.
 ### `stopper`
 
 A blade that rises out of the belt to hold parts. Origin: centre of the blade's upstream face at
-belt-top height; the blade spans local z and stops flow along local +x.
+belt-top height; the blade spans local z and stops flow along local +x. Drawn (PLAN 4.15c): the
+actuator under the belt bolted to a cross plate between the conveyor's rails; the blade painted
+steel, status green while raised or rising.
 
 | Parameter | Default | Meaning |
 |---|---|---|
@@ -469,7 +477,9 @@ held).
 
 ### `photo_eye`
 
-A through-beam photo eye. Origin: the beam midpoint; the beam spans local z.
+A through-beam photo eye. Origin: the beam midpoint; the beam spans local z. Drawn (PLAN 4.15c):
+each head on a post with a tab to the side rail of the belt it stands beside, or on a post to the
+floor with no belt there.
 
 | Parameter | Default | Meaning |
 |---|---|---|
@@ -488,7 +498,10 @@ rail in the editor, its beam midpoint goes over the centre line, across the belt
 
 ### `distance_sensor`
 
-A laser or ultrasonic range sensor. Origin: the sensor face.
+A laser or ultrasonic range sensor. Origin: the sensor face. Drawn (PLAN 4.15c): a body with a
+lens; looking down (`axis: -y`), it hangs from an arm on a post standing on the side rail of the
+belt below; looking across, it stands on a post to the rail or the floor. The `color_sensor` and
+`code_reader` are drawn the same way.
 
 | Parameter | Default | Meaning |
 |---|---|---|
@@ -604,10 +617,11 @@ Spawns boxes. Origin: the spawn point, the centre of each new part.
 |---|---|---|---|
 | `enable` | DO | no | Emitter enable; unbound means always enabled |
 
-A due part waits until its spawn volume is clear, and the next interval starts from that spawn. The
-scene holds at most 200 parts; a spawn over the cap is skipped and counted. A part without a
-`color` is plain cardboard; the viewer draws a colored part in its color. Every part is drawn as a
-carton (PLAN 4.15b): a tape strip along its top and down both ends, and a paper label on one side
+Drawn (PLAN 4.15c): a sheet-steel hopper with a flared mouth just above the tallest part, on legs
+standing outside the belt's rails; no status colour. A due part waits until its spawn volume is
+clear, and the next interval starts from that spawn. The scene holds at most 200 parts; a spawn
+over the cap is skipped and counted. A part without a `color` is plain cardboard; the viewer draws
+a colored part in its color. Every part is drawn as a carton (PLAN 4.15b): a tape strip along its top and down both ends, and a paper label on one side
 that shows the part's `code` in seven-segment figures when it has one; all in the part's one
 mesh, so the tape and label cost no draw call.
 
@@ -616,6 +630,8 @@ Faults: `jammed`, `slow` (jammed: nothing is spawned; slow stretches each interv
 ### `part_remover`
 
 Deletes parts that enter its volume and counts them by part name. Origin: the volume's centre.
+Drawn (PLAN 4.15c): a discharge chute sloping down away from the belt that feeds it, on legs; no
+status colour.
 
 | Parameter | Default | Meaning |
 |---|---|---|

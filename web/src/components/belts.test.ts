@@ -120,3 +120,25 @@ describe("belt views (PLAN 4.15b)", () => {
     expect(hex(rollers.object.getObjectByName("drive lamp"))).toBe(ISA101.running);
   });
 });
+
+describe("guard rails (PLAN 4.15c)", () => {
+  it("run along both sides of a belt, broken where a pusher acts and where a belt runs alongside", async () => {
+    const { guardRuns } = await import("./conveyor");
+    const conv: ComponentGeometry = { id: "CONV_01", type: "belt_conveyor", description: "", position: [0, 0, 0], rotation_deg: 0, length: 4, width: 0.5 };
+    const components: ComponentGeometry[] = [
+      conv,
+      { id: "CYL_01", type: "pusher", description: "", position: [2.5, 0.175, -0.3], rotation_deg: 0, stroke: 0.6, plate_width: 0.3 },
+      { id: "CONV_02", type: "belt_conveyor", description: "", position: [2.0, 0, 0.5], rotation_deg: 0, length: 1.5, width: 0.5 },
+    ];
+    const runs = guardRuns(conv, { floorY: -0.75, scene: { components, connections: [] } }, 4);
+    const covers = (side: number, x: number) => runs[side].some(([a, b]) => a <= x && x <= b);
+    expect(covers(-1, 1.0)).toBe(true); // the pusher's side, before it
+    expect(covers(-1, 2.5)).toBe(false); // where its plate passes
+    expect(covers(-1, 3.5)).toBe(true);
+    expect(covers(1, 1.0)).toBe(true); // the far side, before the belt alongside
+    for (const x of [2.1, 2.75, 3.4]) expect(covers(1, x)).toBe(false); // open to CONV_02
+    // a belt alone: one rail each side, end to end
+    const alone = guardRuns(conv, { floorY: -0.75, scene: { components: [conv], connections: [] } }, 4);
+    expect(alone).toEqual({ [-1]: [[0.02, 3.98]], [1]: [[0.02, 3.98]] });
+  });
+});
