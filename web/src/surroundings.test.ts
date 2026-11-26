@@ -68,6 +68,15 @@ describe("surroundings (PLAN 5.11)", () => {
     const m = partMatrix({ ...part("box", "paint", [0, 0, 0], [1, 1, 1]), turn: [0, Math.PI / 2, 0] });
     const x = new THREE.Vector3(1, 0, 0).applyMatrix4(m);
     expect([x.x, x.y, x.z].map((v) => Math.round(v * 1e9) / 1e9)).toEqual([0, 0, -1]);
+    // about two axes, where the order shows: the core's surroundings.rotation gives these columns
+    // (Ry·Rz·Rx); a turn of one axis alone, as above, reads the same in every order
+    const round = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 1e9) / 1e9 + 0);
+    const at = (turn: [number, number, number], v: [number, number, number]) =>
+      round(new THREE.Vector3(...v).applyMatrix4(partMatrix({ ...part("box", "paint", [0, 0, 0], [1, 1, 1]), turn })));
+    expect(at([Math.PI / 2, Math.PI / 2, 0], [0, 1, 0])).toEqual([1, 0, 0]);
+    expect(at([Math.PI / 2, Math.PI / 2, 0], [1, 0, 0])).toEqual([0, 0, -1]);
+    expect(at([Math.PI / 2, 0, Math.PI / 2], [1, 0, 0])).toEqual([0, 1, 0]);
+    expect(at([Math.PI / 2, 0, Math.PI / 2], [0, 1, 0])).toEqual([0, 0, 1]);
   });
 
   it("never sets the floor: surroundings stand on the one the plant sets", () => {
