@@ -98,7 +98,7 @@ describe("default component models", () => {
     expect(model.min.y).toBeCloseTo(primitive.min.y, 1); // the feet's rubber pads reach the floor
     for (const part of view.housing!) expect(part.visible).toBe(false);
     expect(view.object.getObjectByName("belt")!.visible).toBe(true); // status stays a primitive
-    expect(view.object.getObjectByName("slats")!.visible).toBe(true);
+    expect(view.object.getObjectByName("edge marks")!.visible).toBe(true); // PLAN 4.15b
   });
 
   it("give every listed type a default model, and the roller conveyor no drums", () => {

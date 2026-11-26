@@ -47,7 +47,8 @@ Equipment wears **neutral colours**; colour is kept for status (ISA-101). The ne
 |---|---|
 | Frames, rails, legs, housings | Dark grey `#4B5563` |
 | Bodies, rollers, pipes, cylinders | Mid grey `#6B7280` |
-| Belt slats, dark parts | Charcoal `#374151` |
+| Belt marks (status view), dark parts | Charcoal `#374151` |
+| Belt rubber (realistic view) | Grey-black `#25282C`, its marks `#4B5563` |
 | Cartons | Cardboard brown `#A78B6A`, a darker `#8C7356` on its tape and edges |
 | Liquids | A muted blue `#4A6FA5`, seen through a tank's clear shell |
 | Scenery bodies | Their own colour, never a status colour |
@@ -70,13 +71,20 @@ colour. Text is near-white `#E5E7EB` on a dark translucent plate, readable over 
 ## Two views: status and realistic
 
 - **Status** (the default) is today's: a running belt's whole surface is status green, a stopped
-  one status grey. A trainee sees at a glance what runs. Nothing about this view changes.
-- **Realistic** shows a belt as a belt: dark grey-black rubber with its texture visibly moving
-  at the belt's speed. Its status shows on a small indicator (a lamp on the drive end) and on its
-  label, not on the belt. Every other status surface (lamps, handles, beams, alarm marks) is the
-  same in both views.
+  one status grey. A trainee sees at a glance what runs. Its colours never change. The belt's
+  motion shows as short charcoal marks along its two edges that travel at the belt's speed and
+  stand still when it stops; the middle of the belt is never crossed by a mark, so it is always
+  exactly its status colour.
+- **Realistic** shows a belt as a belt: dark grey-black matt rubber with lighter marks across it
+  that travel at the belt's speed. Its status shows on a small lamp on the drive's terminal box at
+  the discharge end and on a bar at the left of its label, in the exact status colours; the belt
+  itself never shows a status colour. A roller conveyor's rollers are lit metal. Every other status
+  surface (lamps, handles, beams, alarm marks) is the same in both views.
 
-The user switches between them in the viewer; a screenshot names which view it shows.
+The choice is the viewer's, kept as the setting is: `?belts=status` or `?belts=realistic` for one
+page, else the `belts` control's last choice in this browser, else status. A screenshot names which
+view it shows (`sorter-overview.light-realistic.png`), and so does the readout's last line
+(`view: light, realistic`).
 
 ## Detail by kind of body
 
@@ -86,7 +94,7 @@ quality level, fine detail may drop away; the outline and the status surface sta
 | Kind | Close up it shows |
 |---|---|
 | Conveyors | Side rails, end drums, legs with feet and a cross brace, a motor and gearbox at the drive end; the belt or rollers moving visibly when running |
-| Parts (cartons) | A box with a tape strip across the top and a label on one side; coloured parts in their colour |
+| Parts (cartons) | A box with a tape strip along the top and down both ends (the darker cardboard tone), and an off-white label on one side showing the part's code, if it has one, in dark figures; coloured parts in their colour, with tape and label |
 | Sensors | A body with a lens and a mounting bracket on the rail; a beam drawn thin, in its status colour while it sees something |
 | Actuators (pushers, stoppers, arms) | A cylinder body with its rod and mounting, the plate or blade at the rod's end |
 | Emitters and removers | A chute or hopper outline where parts appear or leave, not a wire box |

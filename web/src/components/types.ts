@@ -2,6 +2,7 @@
 // type). Builders are DOM-free (three.js objects only) so vitest can run them under node.
 import * as THREE from "three";
 import type { ComponentGeometry } from "../api";
+import type { BeltView } from "../beltview";
 
 /** Non-status colors for equipment and product. Status colors come from ISA101 only. */
 export const NEUTRAL = {
@@ -15,6 +16,13 @@ export const NEUTRAL = {
 export interface BuildContext {
   /** World y of the floor, for conveyor legs. */
   floorY: number;
+  /** The belt view a conveyor starts in (PLAN 4.15b); status when absent. */
+  beltView?: BeltView;
+  /**
+   * The scene's other components and connections (PLAN 4.15c): what a bracket, a post or a gap
+   * in a guard rail is derived from. Absent in a test that builds one component alone.
+   */
+  scene?: { components: ComponentGeometry[]; connections: { from: string; to: string }[] };
 }
 
 export interface ComponentView {
@@ -38,6 +46,8 @@ export interface ComponentView {
    */
   defaultHousing?: DefaultHousing;
   update(state: Record<string, unknown>): void;
+  /** Switch a conveyor between the status and realistic belt views (PLAN 4.15b). */
+  setBeltView?(view: BeltView): void;
 }
 
 /** One copy of a model part, in the local frame of the housing's parent (PLAN 4.2). */

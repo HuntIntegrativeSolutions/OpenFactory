@@ -6,7 +6,7 @@ Usage::
                                             [--script F.py | --bundled-script]
                                             [--size 1280x720] [--build]
                                             [--quality low|standard|high]
-                                            [--setting light|dark]
+                                            [--setting light|dark] [--belts status|realistic]
                                             [--look-at ID | --view px,py,pz,tx,ty,tz | --view top]
                                             [--no-panels] [--labels ids|tags|off]
 
@@ -45,6 +45,7 @@ What it does:
    the plan view's scale bar and north mark, and the bottom-left controls stay. ``--labels
    tags`` opens it at ``?labels=tags``: each label shows the component's bound tags with their
    live values (PLAN 5.14d); ``--labels off`` shows none but a faulted component's.
+   ``--belts status|realistic`` opens it in that belt view (PLAN 4.15b, ``?belts=``).
    ``--setting light|dark`` opens it in that view (PLAN 4.15a, ``?setting=``): light, the
    viewer's default, is a pale concrete floor under a pale sky; dark is the view of before 4.15a.
 4. Saves a PNG (default ``tools/screenshots/<scene>-<N>s.png``, git-ignored) and checks it is not
@@ -79,6 +80,8 @@ WEB = REPO / "web"
 DEFAULT_DIR = REPO / "tools" / "screenshots"
 BACKGROUND = (0x1F, 0x2A, 0x36)
 CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+#: The viewer's belt views (PLAN 4.15b, web/src/beltview.ts); status is its default.
+BELT_VIEWS = ("status", "realistic")
 #: The viewer's views (PLAN 4.15a, web/src/setting.ts); light is its default.
 SETTINGS = ("light", "dark")
 MIN_FOREGROUND = 0.02
@@ -222,6 +225,7 @@ def running_viewer(
     view: dict[str, str] | None = None,
     run_args: list[str] | None = None,
     setting: str = "light",
+    belts: str = "status",
     headless: bool = True,
     chromium_args: list[str] | None = None,
 ) -> Iterator[tuple[Any, int, list[str]]]:
@@ -260,7 +264,8 @@ def running_viewer(
             page.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
             from urllib.parse import urlencode
 
-            query = urlencode({"quality": quality, "setting": setting, **(view or {})}, safe=",")
+            params = {"quality": quality, "setting": setting, "belts": belts, **(view or {})}
+            query = urlencode(params, safe=",")
             page.goto(f"http://127.0.0.1:{web_port}/?{query}")
             yield page, web_port, console
             browser.close()
@@ -331,6 +336,7 @@ def screenshot(
     quality: str = "low",
     view: dict[str, str] | None = None,
     setting: str = "light",
+    belts: str = "status",
 ) -> dict[str, object]:
     with running_viewer(
         scene,
@@ -341,6 +347,7 @@ def screenshot(
         quality=quality,
         view=view,
         setting=setting,
+        belts=belts,
     ) as (
         page,
         web_port,
@@ -392,6 +399,12 @@ def main(argv: list[str] | None = None) -> int:
         choices=SETTINGS,
         default="light",
         help="the view the plant stands in (PLAN 4.15a): light, the default, or dark",
+    )
+    parser.add_argument(
+        "--belts",
+        choices=BELT_VIEWS,
+        default="status",
+        help="the belt view (PLAN 4.15b, ?belts=): status, the default, or realistic",
     )
     parser.add_argument(
         "--look-at",
@@ -475,6 +488,7 @@ def main(argv: list[str] | None = None) -> int:
         bundled_script=args.bundled_script,
         quality=args.quality,
         setting=args.setting,
+        belts=args.belts,
         view=view_params(
             look=args.look_at, view=args.view, panels=not args.no_panels, labels=args.labels
         ),

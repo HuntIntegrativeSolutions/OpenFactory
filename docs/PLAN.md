@@ -3559,9 +3559,56 @@ runs the sorting program against it; a box visibly gets pushed.
             renderer, which shades every pixel on the CPU: the lit floor now fills the whole
             background where the clear colour was. Drawing the sky last took back a little; a
             GPU is not expected to notice (the owner's reading, 2.9, will say).
-      - [ ] 4.15b Belts and boxes: a rubber belt surface that visibly moves; cardboard boxes
+      - [x] 4.15b Belts and boxes: a rubber belt surface that visibly moves; cardboard boxes
             with tape and a label; drawn by code. *Done when:* belt motion matches the simulated
             speed; the 5.12a flight's frame time at 200 parts recorded before and after.
+            *Done (2026-11-26):* **the realistic view** (ruled 2026-11-24) beside the status view
+            (`web/src/beltview.ts`): kept as the setting is, `?belts=` for one page, else the
+            `belts` control's remembered choice, else status; the readout's last line and every
+            look shot's name say which (`view: light, realistic`,
+            `sorter-overview.light-realistic.png`); `tools/screenshot.py`, `look_shots.py` and
+            `flight.py` take `--belts`. In realistic a belt is dark matt rubber (`#25282C`) and
+            its status is on a lamp on the drive's terminal box at the discharge end and on a bar
+            at the left of its label, in the exact status colours, unlit; a roller conveyor's
+            rollers are lit metal. **Motion:** in the status view, short charcoal marks along the
+            belt's two edges (within 3.6 cm of each edge) travel with the core's `travel_m`; the
+            middle of the belt, where `test_status_colors` reads it, is never crossed by a mark,
+            so it stays its exact status colour (before 4.15b the slats crossed the whole belt).
+            In realistic, lighter marks across the rubber. Both stand still when the belt does,
+            on straight belts, inclines (in the pitched frame), the curve's segments, a
+            turntable's and a lift's deck. Tests: the marks move by exactly the `travel_m` they
+            are given (`web/src/components/belts.test.ts`) and the core's `travel_m` grows by
+            speed x time and holds when stopped (`tests/unit/test_belt_travel.py`). The drive (a
+            gearbox on the frame, a motor with its fan cowl and terminal box) came with this step
+            because the lamp sits on it; a curve has one, on its last segment. **Cartons**
+            (`web/src/carton.ts`): a tape strip along the top and down both ends in the darker
+            cardboard tone, and an off-white label on the +z face showing the part's `code` in
+            seven-segment figures when its emitter gives one (looked up by part name from the
+            scene document, once, so no state frame carries it); a coloured part keeps its colour.
+            All in the carton's one geometry, with a colour per vertex and one shared material:
+            no draw call added per carton (a test counts them), no texture, no image file.
+            *Pixel test:* the drive lamps of a running and a stopped belt in the realistic view,
+            seen from 0.4 m, are exact at every level in both settings, the label bars are the
+            exact CSS colours, and the running belt's rubber is dark (`test_status_colors`).
+            *The flight on `load-200`* (as 4.15a's; before at `f9a75fd`, after with this step;
+            low flown twice each, since SwiftShader varies about 5 % from run to run):
+
+            | Quality | | Frames | Median | p95 | p99 | Worst | Draw calls | Triangles |
+            |---|---|---|---|---|---|---|---|---|
+            | low | before | 175 | 316.7 | 766.6 | 883.4 | 916.7 | 228 (504) | 22,575 (24,665) |
+            | low | before, again | 183 | 300.0 | 733.3 | 866.7 | 883.4 | 232 (504) | 22,648 (24,665) |
+            | low | after | 170 | 333.3 | 650.0 | 883.2 | 1,000.0 | 236 (534) | 37,894 (42,825) |
+            | low | after, again | 181 | 283.3 | 566.7 | 933.3 | 950.0 | 230 (534) | 37,631 (42,825) |
+            | standard | before | 56 | 1,016.6 | 2,133.2 | 3,249.8 | 3,249.8 | 229 (504) | 22,498 (24,665) |
+            | standard | after | 45 | 1,000.0 | 3,783.2 | 4,066.5 | 4,066.5 | 222 (534) | 37,836 (42,825) |
+            | high | before | 40 | 1,449.9 | 2,816.6 | 2,866.5 | 2,866.5 | 496 (764) | 46,112 (47,985) |
+            | high | after | 44 | 1,349.9 | 2,950.0 | 3,099.9 | 3,099.9 | 524 (824) | 79,512 (84,305) |
+
+            The median frame at low is the same (308 ms, the mean of the two runs, before and
+            after; the gate was 10 %). Draw calls: at most 30 more at low and standard (60 at high,
+            where the shadow pass draws them too), three a conveyor for its drive (one merged
+            mesh per colour), none per carton. Triangles: about 15,000 more, the
+            tape, labels and code figures of 200 cartons and the ten drives.
       - [ ] 4.15c Device detail: a sensor body with lens and bracket, a cylinder with rod and
             mounting, guard rails, a motor and gearbox per conveyor; remover and emitter as a
             chute and a hopper outline. *Done when:* the sorter's five device types rebuilt; a

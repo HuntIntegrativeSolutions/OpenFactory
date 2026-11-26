@@ -119,6 +119,15 @@ control is remembered by the browser. It is never in the scene file. Status colo
 in both, and the readout's last line names the view (`view: light, status`).
 `tools/screenshot.py`, `tools/look_shots.py` and `tools/flight.py` take `--setting`.
 
+## Belt view
+
+The `belts` control beside it chooses how belts are drawn (PLAN 4.15b): **status**, the default,
+a running belt's surface in status green and a stopped one in status grey, with marks along its
+edges that move at the belt's speed; or **realistic**, dark rubber with marks across it, each belt's
+status on a lamp at its drive and on a bar at the left of its label. Every other status colour is
+the same in both. `?belts=status` or `realistic` sets it for one page; a choice made with the
+control is remembered by the browser, never in the scene file. The tools take `--belts`.
+
 ## Viewer quality
 
 The control at the bottom left of the viewer sets how the plant is lit (PLAN 4.14). There are

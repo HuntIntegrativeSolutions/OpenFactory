@@ -13,8 +13,8 @@ runs of the same build give pictures a reviewer can compare. ``--list`` prints t
 
 The pictures go to ``--out`` (default ``tools/screenshots/look``, never committed), one PNG per
 view, named for the view it shows: ``<view>.<setting>-<belts>.png``, e.g.
-``sorter-overview.light-status.png`` (the belts in the status view; ``realistic`` once that view
-exists, PLAN 4.15b). ``views.json`` beside them gives each picture's file, view, scene, camera,
+``sorter-overview.light-status.png`` (the belts in the status view, or ``realistic`` with ``--belts
+realistic``, PLAN 4.15b). ``views.json`` beside them gives each picture's file, view, scene, camera,
 setting, belt view and what it is for.
 
 Training and demo tool; not a safety-rated simulation.
@@ -121,7 +121,7 @@ VIEWS: tuple[View, ...] = (
     ),
 )
 
-#: The belt views (docs/look.md, "Two views"); only status exists before PLAN 4.15b.
+#: The default belt view (docs/look.md, "Two views"; PLAN 4.15b): status, or realistic.
 BELTS = "status"
 
 
@@ -136,19 +136,19 @@ def scene_path(view: View) -> Path:
     return REPO / "scenes" / f"{view.scene}.yaml"
 
 
-def file_name(view: View, setting: str) -> str:
+def file_name(view: View, setting: str, belts: str = BELTS) -> str:
     """The picture's file name: the view, then which setting and belt view it shows."""
-    return f"{view.name}.{setting}-{BELTS}.png"
+    return f"{view.name}.{setting}-{belts}.png"
 
 
-def take(view: View, out: Path, setting: str = "light") -> Path:
+def take(view: View, out: Path, setting: str = "light", belts: str = BELTS) -> Path:
     """Take one view's picture with tools/screenshot.py; returns the PNG's path."""
     import screenshot
 
-    png = out / file_name(view, setting)
+    png = out / file_name(view, setting, belts)
     args = [str(scene_path(view)), "--seconds", str(view.seconds), "--out", str(png),
             "--quality", "high", "--size", "1280x720", "--no-panels",
-            "--labels", view.labels, "--setting", setting]  # fmt: skip
+            "--labels", view.labels, "--setting", setting, "--belts", belts]  # fmt: skip
     script = REPO / "examples" / "pyplc" / f"{view.scene}.py"
     if script.is_file():
         args += ["--script", str(script)]
@@ -169,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="print the views and exit")
     parser.add_argument("--setting", choices=("light", "dark"), default="light",
                         help="the view the plant stands in (PLAN 4.15a)")  # fmt: skip
+    parser.add_argument("--belts", choices=("status", "realistic"), default=BELTS,
+                        help="the belt view (PLAN 4.15b): status or realistic")  # fmt: skip
     args = parser.parse_args(argv)
     if args.list:
         for v in VIEWS:
@@ -177,10 +179,18 @@ def main(argv: list[str] | None = None) -> int:
     views = [find(n) for n in args.only] if args.only else list(VIEWS)
     args.out.mkdir(parents=True, exist_ok=True)
     for v in views:
-        print(f"{v.name}: {take(v, args.out, args.setting)}")
-    shown = [{"file": file_name(v, args.setting), **asdict(v), "setting": args.setting,
-              "belts": BELTS} for v in views]  # fmt: skip
-    (args.out / "views.json").write_text(json.dumps(shown, indent=2) + "\n", encoding="utf-8")
+        print(f"{v.name}: {take(v, args.out, args.setting, args.belts)}")
+    shown = [{"file": file_name(v, args.setting, args.belts), **asdict(v),
+              "setting": args.setting, "belts": args.belts} for v in views]  # fmt: skip
+    # pictures of another setting or belt view taken into the same folder stay listed
+    listing = args.out / "views.json"
+    kept: list[dict] = []
+    if listing.is_file():
+        new = {e["file"] for e in shown}
+        kept = [
+            e for e in json.loads(listing.read_text(encoding="utf-8")) if e.get("file") not in new
+        ]
+    listing.write_text(json.dumps(kept + shown, indent=2) + "\n", encoding="utf-8")
     return 0
 
 

@@ -50,11 +50,12 @@ describe("component mesh builders", () => {
     expect(color(belt)).toBe(ISA101.stopped);
   });
 
-  it("draws a belt's slats as one instanced mesh that runs with the core's travel (PLAN 2.9)", () => {
+  it("draws a belt's marks as one instanced mesh that runs with the core's travel (PLAN 2.9, 4.15b)", () => {
     const view = buildComponent(geom("belt_conveyor", { length: 4, width: 0.5 }), ctx);
-    const slats = view.object.getObjectByName("slats") as THREE.InstancedMesh;
+    // PLAN 4.15b: the status view's marks run along the two edges, a pair every 0.25 m
+    const slats = view.object.getObjectByName("edge marks") as THREE.InstancedMesh;
     expect(slats).toBeInstanceOf(THREE.InstancedMesh);
-    expect(slats.count).toBe(16); // one every 0.25 m
+    expect(slats.count).toBe(32); // a pair every 0.25 m
     const xs = () => {
       const m = new THREE.Matrix4();
       const v = new THREE.Vector3();
@@ -63,11 +64,11 @@ describe("component mesh builders", () => {
         return v.setFromMatrixPosition(m).x;
       });
     };
-    expect(xs()[1]).toBeCloseTo(0.25, 6);
+    expect(xs()[2]).toBeCloseTo(0.25, 6);
     view.update({ running: true, travel_m: 1.1 }); // 0.1 m past a whole number of pitches
     const moved = xs();
     expect(moved[0]).toBeCloseTo(0.1, 6);
-    expect(moved[15]).toBeCloseTo(3.85, 6);
+    expect(moved[31]).toBeCloseTo(3.85, 6);
     expect(Math.max(...moved)).toBeLessThan(4); // wrapped round, never past the discharge end
   });
 
@@ -78,7 +79,7 @@ describe("component mesh builders", () => {
     expect(bounds.min.x).toBeCloseTo(-0.04 - 0.0, 1);
     expect(bounds.max.x).toBeCloseTo(4.04, 1);
     expect(bounds.min.y).toBeCloseTo(-0.75, 5);
-    expect(bounds.max.y).toBeCloseTo(0.0, 1);
+    expect(bounds.max.y).toBeCloseTo(0.054, 3); // the drive lamp's top (PLAN 4.15b), 5.4 cm over the belt
   });
 
   it("moves the pusher plate with the core's stroke and colors it while extending", () => {

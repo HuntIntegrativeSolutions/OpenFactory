@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { ComponentGeometry } from "../api";
 import { ISA101 } from "../isa101";
 import { PART_COLORS } from "../parts";
+import { SEGMENTS } from "../segments";
 import { NEUTRAL, asStatus, box, noShadow, num, placed, setColor, showStatus, wireBox, zCylinder, type Builder, type DefaultHousing, type HousingPart } from "./types";
 
 /** Photo eye: origin at the beam midpoint; the beam spans local z. */
@@ -211,12 +212,6 @@ export const pilotLight: Builder = (g) => {
   };
 };
 
-// Seven segments a-g of one digit (a top, b top right, c bottom right, d bottom, e bottom left,
-// f top left, g middle) and the segments each character lights.
-const SEGMENTS: Record<string, string> = {
-  "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg",
-  "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "",
-};
 const DIGIT_W = 0.024;
 const DIGIT_H = 0.04;
 const SEG_T = 0.004;

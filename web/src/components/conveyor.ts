@@ -1,16 +1,148 @@
 // belt_conveyor and roller_conveyor meshes (PLAN §5). Origin: center of the infeed end at belt-top height; flow is
-// local +x. The belt surface shows status: running green, stopped grey (ISA-101). Slats across
-// the belt move with the core's travel_m, so a running belt visibly runs even with no parts.
+// local +x. Two belt views (PLAN 4.15b, docs/look.md): in the status view the belt surface shows
+// status, running green, stopped grey (ISA-101, exact and unlit), and short marks along its two
+// edges move with the core's travel_m, so a running belt visibly runs and the middle of the belt
+// stays its exact status colour; in the realistic view the belt is dark lit rubber with marks
+// across it, and its status shows on a lamp at the drive. A motor and gearbox at the discharge end
+// and guard rails along the sides (PLAN 4.15c) are merged detail (detail.ts).
 // The mesh is always drawn at the scene position ("home"); viewer physics (PLAN 1.12) moves its
 // own kinematic body, never this mesh.
 import * as THREE from "three";
 import type { ComponentGeometry } from "../api";
+import type { BeltView } from "../beltview";
 import { ISA101 } from "../isa101";
+import { boxPiece, merged, type Piece } from "./detail";
+import { driveSide, hasDrive, sideStretches } from "./neighbours";
 import { NEUTRAL, asStatus, box, noShadow, num, placed, setColor, showStatus, zCylinder, type BuildContext, type Builder, type DefaultHousing, type HousingPart } from "./types";
 
 const BELT_T = 0.02;
 const RAIL_H = 0.08;
 const SLAT_PITCH = 0.25;
+
+/** Guard rails along the belts (PLAN 4.15c). */
+const GUARD_RAILS = false;
+
+/** A belt's rubber in the realistic view: dark grey-black, matt (docs/look.md). */
+const RUBBER = 0x25282c;
+/** Marks across the rubber in the realistic view (belt joints), lighter than the rubber. */
+const RUBBER_MARK = 0x4b5563;
+/** The status view's edge marks: this deep (across the belt) and this far in from each edge. */
+const EDGE_MARK_W = 0.03;
+const EDGE_MARK_IN = 0.006;
+
+/**
+ * A belt's surface (PLAN 4.15b): the belt, its two sets of marks (one per view, one instanced mesh
+ * each, so one draw call whichever is shown), placed from `x0` along local +x, and how to show a
+ * view and a state.
+ */
+function beltSurface(length: number, width: number, x0: number) {
+  const belt = box([length, BELT_T, width], RUBBER, [x0 + length / 2, -BELT_T / 2, 0]);
+  belt.material.roughness = 0.9;
+  belt.material.metalness = 0;
+  belt.name = "belt";
+  const count = Math.max(1, Math.floor(length / SLAT_PITCH));
+  const edge = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.015, 0.003, EDGE_MARK_W),
+    new THREE.MeshStandardMaterial({ color: NEUTRAL.slat, roughness: 0.7, metalness: 0.1 }),
+    count * 2,
+  );
+  edge.name = "edge marks";
+  const rubber = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.012, 0.002, width * 0.96),
+    new THREE.MeshStandardMaterial({ color: RUBBER_MARK, roughness: 0.9, metalness: 0 }),
+    count,
+  );
+  rubber.name = "rubber marks";
+  const at = new THREE.Matrix4();
+  const edgeZ = width / 2 - EDGE_MARK_IN - EDGE_MARK_W / 2;
+  /** Put the marks `travel` m along: the core's travel_m, folded into one pitch. */
+  const place = (travel: number) => {
+    const phase = ((travel % SLAT_PITCH) + SLAT_PITCH) % SLAT_PITCH;
+    for (let i = 0; i < count; i++) {
+      const x = x0 + ((i * SLAT_PITCH + phase) % (count * SLAT_PITCH));
+      edge.setMatrixAt(2 * i, at.makeTranslation(x, 0.0015, edgeZ));
+      edge.setMatrixAt(2 * i + 1, at.makeTranslation(x, 0.0015, -edgeZ));
+      rubber.setMatrixAt(i, at.makeTranslation(x, 0.001, 0));
+    }
+    edge.instanceMatrix.needsUpdate = true;
+    rubber.instanceMatrix.needsUpdate = true;
+    edge.computeBoundingSphere(); // three culls an instanced mesh by the instances' bounds
+    rubber.computeBoundingSphere();
+  };
+  place(0);
+  /** Show a view and a state: the status view's belt in its status colour, else lit rubber. */
+  const show = (view: BeltView, running: boolean) => {
+    const status = view === "status";
+    showStatus(belt, status ? (running ? ISA101.running : ISA101.stopped) : null);
+    belt.userData.status = status; // lighting.ts: a status surface takes no shadow, rubber does
+    belt.receiveShadow = !status;
+    edge.visible = status;
+    rubber.visible = !status;
+  };
+  return { belt, marks: [edge, rubber] as THREE.InstancedMesh[], place, show };
+}
+
+/**
+ * The status lamp at a belt's drive (PLAN 4.15b): shown in the realistic view only, where it
+ * carries the belt's status (exact and unlit); the status view shows it on the belt itself.
+ */
+function driveLamp(at: [number, number, number]): THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial> {
+  const lamp = asStatus(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 16), new THREE.MeshStandardMaterial({ color: ISA101.stopped })));
+  lamp.name = "drive lamp";
+  lamp.position.set(...at);
+  return lamp;
+}
+
+/**
+ * A conveyor's drive (PLAN 4.15c): a gearbox bolted to the frame's outer face at the discharge
+ * drum, a motor along the frame behind it with its fan cowl and terminal box, all in the frame's
+ * neutrals. Returns the pieces and where the status lamp sits (on the terminal box).
+ */
+function drivePieces(length: number, width: number, side: number): { pieces: Piece[]; lamp: [number, number, number] } {
+  const face = width / 2 + 0.03; // the side rail's outer face
+  const gz = side * (face + 0.05);
+  const y = -0.045; // the drum's axis
+  const pieces: Piece[] = [
+    boxPiece([0.13, 0.14, 0.1], [length, y, gz], NEUTRAL.frame), // gearbox
+    { shape: "zcyl", size: [0.02, 0.012, 0.02], at: [length, y, side * (face + 0.106)], color: NEUTRAL.slat }, // output cap
+    { shape: "xcyl", size: [0.055, 0.2, 0.055], at: [length - 0.165, y, gz], color: NEUTRAL.structure }, // motor
+    { shape: "xcyl", size: [0.05, 0.05, 0.05], at: [length - 0.29, y, gz], color: NEUTRAL.slat }, // fan cowl
+    boxPiece([0.07, 0.03, 0.06], [length - 0.15, y + 0.07, gz], NEUTRAL.frame), // terminal box
+  ];
+  return { pieces, lamp: [length - 0.15, y + 0.092, gz] };
+}
+
+/**
+ * Guard rails along a belt's two sides (PLAN 4.15c): a flat bar over each edge on short posts
+ * from the side rail, broken wherever another component acts on that side (neighbours.ts
+ * sideStretches), so a pushed or merging part never meets a rail.
+ */
+function guardPieces(g: ComponentGeometry, ctx: BuildContext, length: number, width: number): Piece[] {
+  const pieces: Piece[] = [];
+  const gaps = sideStretches(g, ctx);
+  const z = width / 2 + 0.02;
+  const barY = 0.065; // the bar's centre above the belt top
+  for (const side of [-1, 1]) {
+    const cuts = gaps.filter((s) => s.side === side).map((s) => [Math.max(0, s.from), Math.min(length, s.to)] as const).filter(([a, b]) => b > a);
+    cuts.sort((a, b) => a[0] - b[0]);
+    let x = 0.02;
+    const runs: [number, number][] = [];
+    for (const [a, b] of cuts) {
+      if (a - x > 0.15) runs.push([x, a]);
+      x = Math.max(x, b);
+    }
+    if (length - 0.02 - x > 0.15) runs.push([x, length - 0.02]);
+    for (const [a, b] of runs) {
+      pieces.push(boxPiece([b - a, 0.03, 0.008], [(a + b) / 2, barY, side * z], NEUTRAL.structure));
+      const posts = Math.max(2, Math.ceil((b - a) / 1.0) + 1);
+      for (let i = 0; i < posts; i++) {
+        const px = a + 0.03 + ((b - a - 0.06) * i) / (posts - 1);
+        pieces.push(boxPiece([0.02, barY - 0.01, 0.012], [px, 0.01 + (barY - 0.01) / 2, side * z], NEUTRAL.frame)); // rail top to bar
+      }
+    }
+  }
+  return pieces;
+}
 
 export const beltConveyor: Builder = (g, ctx) => {
   const length = num(g, "length", 1);
@@ -26,34 +158,36 @@ export const beltConveyor: Builder = (g, ctx) => {
     outer.add(group);
   }
 
-  const belt = asStatus(box([length, BELT_T, width], ISA101.stopped, [length / 2, -BELT_T / 2, 0]));
-  belt.name = "belt";
-  group.add(belt);
+  const surface = beltSurface(length, width, 0);
+  group.add(surface.belt, ...surface.marks);
   const frame = incline ? inclineFrame(g, ctx, length, width, incline, outer) : railsAndLegs(g, ctx, length, width);
   for (const x of [0, length]) frame.push(zCylinder(0.04, width, NEUTRAL.structure, [x, -0.045, 0]));
   group.add(...frame.filter((m) => m.parent === null));
 
-  // One instanced mesh for all of a belt's slats: one draw call instead of one per slat (PLAN 2.9).
-  const count = Math.max(1, Math.floor(length / SLAT_PITCH));
-  const slats = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.015, 0.003, width * 0.96),
-    new THREE.MeshStandardMaterial({ color: NEUTRAL.slat, roughness: 0.7, metalness: 0.1 }),
-    count,
-  );
-  slats.name = "slats";
-  const slatAt = new THREE.Matrix4();
-  const placeSlats = (phase: number) => {
-    for (let i = 0; i < count; i++) {
-      slats.setMatrixAt(i, slatAt.makeTranslation((i * SLAT_PITCH + phase) % (count * SLAT_PITCH), 0.0015, 0));
-    }
-    slats.instanceMatrix.needsUpdate = true;
-    slats.computeBoundingSphere(); // three culls an instanced mesh by the instances' bounds
-  };
-  placeSlats(0);
-  group.add(slats);
+  // PLAN 4.15c: guard rails and the drive, merged per colour; the lamp for the realistic view
+  const pieces: Piece[] = GUARD_RAILS ? guardPieces(g, ctx, length, width) : [];
+  let lamp: ReturnType<typeof driveLamp> | null = null;
+  if (hasDrive(g, ctx)) {
+    const drive = drivePieces(length, width, driveSide(g, ctx));
+    pieces.push(...drive.pieces);
+    lamp = driveLamp(drive.lamp);
+    group.add(lamp);
+  }
+  group.add(...merged(pieces, "detail"));
 
   const arrow = directionArrow(g, length, width);
   if (arrow) group.add(arrow.mesh);
+
+  let beltView: BeltView = ctx.beltView ?? "status";
+  let running = false;
+  const show = () => {
+    surface.show(beltView, running);
+    if (lamp) {
+      lamp.visible = beltView === "realistic";
+      setColor(lamp, running ? ISA101.running : ISA101.stopped);
+    }
+  };
+  show();
 
   return {
     id: g.id,
@@ -66,9 +200,13 @@ export const beltConveyor: Builder = (g, ctx) => {
     defaultHousing: incline ? undefined : frameModel(g, ctx, length, width, true),
     update(state) {
       arrow?.update(state);
-      setColor(belt, state.running ? ISA101.running : ISA101.stopped);
-      const travel = typeof state.travel_m === "number" ? state.travel_m : 0;
-      placeSlats(((travel % SLAT_PITCH) + SLAT_PITCH) % SLAT_PITCH);
+      running = Boolean(state.running);
+      show();
+      surface.place(typeof state.travel_m === "number" ? state.travel_m : 0);
+    },
+    setBeltView(view) {
+      beltView = view;
+      show();
     },
   };
 };
@@ -201,9 +339,10 @@ function railsAndLegs(g: ComponentGeometry, ctx: BuildContext, length: number, w
 }
 
 /**
- * roller_conveyor: same frame and status colors as the belt, drawn as rollers across the flow every
- * `roller_pitch` m. The rollers turn with the core's travel_m (angle = travel / radius) and show
- * status: running green, stopped grey.
+ * roller_conveyor: same frame as the belt, drawn as rollers across the flow every `roller_pitch`
+ * m. The rollers turn with the core's travel_m (angle = travel / radius). Status view: the rollers
+ * show status, running green, stopped grey; realistic view (PLAN 4.15b): they are lit metal and
+ * the status shows on the lamp at the drive.
  */
 export const rollerConveyor: Builder = (g, ctx) => {
   const length = num(g, "length", 1);
@@ -212,18 +351,42 @@ export const rollerConveyor: Builder = (g, ctx) => {
   const group = placed(g);
   const frame = railsAndLegs(g, ctx, length, width);
   group.add(...frame);
-  const rollers: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>[] = [];
+  const rollers: THREE.Mesh[] = [];
   const count = Math.max(2, Math.floor(length / pitch) + 1);
   for (let i = 0; i < count; i++) {
     const x = Math.min(length, i * pitch);
-    const roller = asStatus(zCylinder(ROLLER_R, width, ISA101.stopped, [x, -ROLLER_R, 0]));
+    const roller = zCylinder(ROLLER_R, width, NEUTRAL.structure, [x, -ROLLER_R, 0]);
+    roller.name = "roller";
     // a dark stripe along each roller makes its rotation visible
     roller.add(box([0.006, width * 0.98, 0.006], NEUTRAL.slat, [ROLLER_R, 0, 0]));
     rollers.push(roller);
     group.add(roller);
   }
+  const pieces: Piece[] = GUARD_RAILS ? guardPieces(g, ctx, length, width) : [];
+  let lamp: ReturnType<typeof driveLamp> | null = null;
+  if (hasDrive(g, ctx)) {
+    const drive = drivePieces(length, width, driveSide(g, ctx));
+    pieces.push(...drive.pieces);
+    lamp = driveLamp(drive.lamp);
+    group.add(lamp);
+  }
+  group.add(...merged(pieces, "detail"));
   const arrow = directionArrow(g, length, width);
   if (arrow) group.add(arrow.mesh);
+  let beltView: BeltView = ctx.beltView ?? "status";
+  let running = false;
+  const show = () => {
+    const color = running ? ISA101.running : ISA101.stopped;
+    for (const roller of rollers) {
+      showStatus(roller, beltView === "status" ? color : null); // the roller only, not its stripe
+      roller.userData.status = beltView === "status";
+    }
+    if (lamp) {
+      lamp.visible = beltView === "realistic";
+      setColor(lamp, color);
+    }
+  };
+  show();
   return {
     id: g.id,
     type: g.type,
@@ -234,12 +397,14 @@ export const rollerConveyor: Builder = (g, ctx) => {
     defaultHousing: frameModel(g, ctx, length, width, false),
     update(state) {
       arrow?.update(state);
-      const color = state.running ? ISA101.running : ISA101.stopped;
+      running = Boolean(state.running);
+      show();
       const travel = typeof state.travel_m === "number" ? state.travel_m : 0;
-      for (const roller of rollers) {
-        roller.material.color.setHex(color); // the roller only, not its stripe
-        roller.rotation.y = -travel / ROLLER_R; // about the roller's own axis
-      }
+      for (const roller of rollers) roller.rotation.y = -travel / ROLLER_R; // about the roller's own axis
+    },
+    setBeltView(view) {
+      beltView = view;
+      show();
     },
   };
 };
@@ -268,19 +433,22 @@ export const turntable: Builder = (g, ctx) => {
   const deck = new THREE.Group();
   deck.name = "deck";
   group.add(deck);
-  const belt = asStatus(box([length, BELT_T, width], ISA101.stopped, [0, -BELT_T / 2, 0]));
-  belt.name = "belt";
-  deck.add(belt);
+  const surface = beltSurface(length, width, -length / 2);
+  deck.add(surface.belt, ...surface.marks);
   for (const side of [-1, 1]) {
     deck.add(box([length, RAIL_H, 0.03], NEUTRAL.frame, [0, -RAIL_H / 2 + 0.01, side * (width / 2 + 0.015)]));
   }
-  const slats: THREE.Mesh[] = [];
-  const count = Math.max(1, Math.floor(length / SLAT_PITCH));
-  for (let i = 0; i < count; i++) {
-    const slat = box([0.015, 0.003, width * 0.96], NEUTRAL.slat, [i * SLAT_PITCH - length / 2, 0.0015, 0]);
-    slats.push(slat);
-    deck.add(slat);
-  }
+  // the deck belt's lamp (realistic view, PLAN 4.15b) on the deck's rail at its discharge end
+  const lamp = driveLamp([length / 2 - 0.05, 0.017, width / 2 + 0.015]);
+  deck.add(lamp);
+  let beltView: BeltView = ctx.beltView ?? "status";
+  let running = false;
+  const show = () => {
+    surface.show(beltView, running);
+    lamp.visible = beltView === "realistic";
+    setColor(lamp, running ? ISA101.running : ISA101.stopped);
+  };
+  show();
   return {
     id: g.id,
     type: g.type,
@@ -291,13 +459,14 @@ export const turntable: Builder = (g, ctx) => {
     defaultHousing: pedestalModel(pedestal),
     update(state) {
       deck.rotation.y = THREE.MathUtils.degToRad(typeof state.angle_deg === "number" ? state.angle_deg : 0);
-      setColor(belt, state.running ? ISA101.running : ISA101.stopped);
+      running = Boolean(state.running);
+      show();
       setColor(platform, state.turning ? ISA101.running : ISA101.stopped);
-      const travel = typeof state.travel_m === "number" ? state.travel_m : 0;
-      const phase = ((travel % SLAT_PITCH) + SLAT_PITCH) % SLAT_PITCH;
-      slats.forEach((slat, i) => {
-        slat.position.x = ((i * SLAT_PITCH + phase) % (count * SLAT_PITCH)) - length / 2;
-      });
+      surface.place(typeof state.travel_m === "number" ? state.travel_m : 0);
+    },
+    setBeltView(view) {
+      beltView = view;
+      show();
     },
   };
 };
@@ -328,19 +497,21 @@ export const lift: Builder = (g, ctx) => {
   const deck = new THREE.Group();
   deck.name = "deck";
   group.add(deck);
-  const belt = asStatus(box([length, BELT_T, width], ISA101.stopped, [length / 2, -BELT_T / 2, 0]));
-  belt.name = "belt";
-  deck.add(belt);
+  const surface = beltSurface(length, width, 0);
+  deck.add(surface.belt, ...surface.marks);
   for (const side of [-1, 1]) {
     deck.add(box([length, RAIL_H, 0.03], NEUTRAL.frame, [length / 2, -RAIL_H / 2 + 0.01, side * (width / 2 + 0.015)]));
   }
-  const slats: THREE.Mesh[] = [];
-  const count = Math.max(1, Math.floor(length / SLAT_PITCH));
-  for (let i = 0; i < count; i++) {
-    const slat = box([0.015, 0.003, width * 0.96], NEUTRAL.slat, [i * SLAT_PITCH, 0.0015, 0]);
-    slats.push(slat);
-    deck.add(slat);
-  }
+  const lamp = driveLamp([length - 0.05, 0.017, width / 2 + 0.015]); // realistic view (PLAN 4.15b)
+  deck.add(lamp);
+  let beltView: BeltView = ctx.beltView ?? "status";
+  let running = false;
+  const show = () => {
+    surface.show(beltView, running);
+    lamp.visible = beltView === "realistic";
+    setColor(lamp, running ? ISA101.running : ISA101.stopped);
+  };
+  show();
   return {
     id: g.id,
     type: g.type,
@@ -350,13 +521,14 @@ export const lift: Builder = (g, ctx) => {
     housing: posts,
     update(state) {
       deck.position.y = typeof state.height_m === "number" ? state.height_m : 0;
-      setColor(belt, state.running ? ISA101.running : ISA101.stopped);
+      running = Boolean(state.running);
+      show();
       for (const post of posts) showStatus(post, state.moving ? ISA101.running : null);
-      const travel = typeof state.travel_m === "number" ? state.travel_m : 0;
-      const phase = ((travel % SLAT_PITCH) + SLAT_PITCH) % SLAT_PITCH;
-      slats.forEach((slat, i) => {
-        slat.position.x = (i * SLAT_PITCH + phase) % (count * SLAT_PITCH);
-      });
+      surface.place(typeof state.travel_m === "number" ? state.travel_m : 0);
+    },
+    setBeltView(view) {
+      beltView = view;
+      show();
     },
   };
 };

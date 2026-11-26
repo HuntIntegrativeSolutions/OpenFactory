@@ -148,6 +148,55 @@ def test_belts_render_their_exact_status_colors(tmp_path, level, setting):
         assert apart > 40, f"{level}: the floor {_hex(floor)} is near stopped grey"
 
 
+#: The belt status a realistic view's label plate shows, as CSS gives it back (PLAN 4.15b).
+CSS_RUNNING = "rgb(34, 197, 94)"
+CSS_STOPPED = "rgb(156, 163, 175)"
+
+
+@pytest.mark.parametrize("setting", SETTINGS)
+@pytest.mark.parametrize("level", LEVELS)
+def test_realistic_belts_show_exact_status_on_the_drive_lamp(tmp_path, level, setting):
+    """PLAN 4.15b: in the realistic view a belt is dark rubber, and its status is on the lamp at
+    its drive, exact and unlit, and on its label plate; in both settings, at every level. Each
+    lamp is looked at from 0.4 m, so the 9 x 9 patch lies inside it."""
+    copy = tmp_path / SORTER.name
+    copy.write_text(SORTER.read_text(encoding="utf-8"), encoding="utf-8")
+    view = {"labels": "ids"}
+    measured, plates, rubber = {}, {}, None
+    with screenshot.running_viewer(
+        copy, forces=["CONV_01_RUN_DO=1"], quality=level, setting=setting, belts="realistic",
+        view=view,
+    ) as (page, _port, console):  # fmt: skip
+        screenshot.wait_for_viewer(page, console, seconds=1.0, min_sensor_events=0, timeout=60.0)
+        assert page.evaluate("() => window.__openfactory.belts") == "realistic"
+        for name, cid in (("running lamp", "CONV_01"), ("stopped lamp", "CONV_02")):
+            lamp = page.evaluate("([id]) => window.__openfactoryWorldOf(id, 'drive lamp')", [cid])
+            assert lamp is not None, f"{cid} has no drive lamp"
+            eye = [lamp[0] + 0.15, lamp[1] + 0.35, lamp[2] + 0.15]
+            page.evaluate("([a, b]) => window.__openfactoryAim(a, b)", [eye, lamp])
+            page.wait_for_timeout(600)
+            xy = page.evaluate("(p) => window.__openfactoryProject(p[0], p[1], p[2])", lamp)
+            png = tmp_path / f"{cid}-{level}-{setting}.png"
+            page.screenshot(path=str(png))
+            measured[name] = _patch_median(png, *xy)
+            plates[name] = page.evaluate(
+                "(id) => getComputedStyle(document.querySelector(`[data-label-id='${id}']`))"
+                ".borderLeftColor",
+                cid,
+            )
+            if cid == "CONV_01":  # the running belt's own surface, beside the lamp: rubber
+                belt = page.evaluate("() => window.__openfactoryScreenOf('CONV_01', [3.2, 0, 0])")
+                rubber = (
+                    _patch_median(png, *belt) if 4 < belt[0] < 1276 and 4 < belt[1] < 716 else None
+                )
+    _assert_exact(
+        measured, {"running lamp": RUNNING, "stopped lamp": STOPPED}, f"{level} {setting}"
+    )
+    assert plates == {"running lamp": CSS_RUNNING, "stopped lamp": CSS_STOPPED}
+    if rubber is not None:  # dark rubber, nowhere near the running green
+        assert max(rubber) < 90, f"{level} {setting}: the running belt renders {_hex(rubber)}"
+
+
 @pytest.mark.parametrize("level", LEVELS)
 @pytest.mark.parametrize(("color", "hex_value"), [("amber", ALARM_MEDIUM), ("red", ALARM_HIGH)])
 def test_a_lit_pilot_light_renders_its_exact_alarm_color(tmp_path, level, color, hex_value):

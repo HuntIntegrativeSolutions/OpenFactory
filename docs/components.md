@@ -191,6 +191,17 @@ The slope does not reduce the friction and a part never slides back: `openfactor
 belt and its rails on the slope with plumb legs, and places parts on it at the core's position.
 An incline is a belt with a slope, not a type of its own.
 
+**How it is drawn (PLAN 4.15b, [the look](look.md)).** The viewer has two belt views, chosen in
+the viewer (`?belts=` or its `belts` control), never in the scene. In the **status** view, the
+default, the belt's whole surface is status green while `run` is on and status grey otherwise,
+exact and unlit, and short charcoal marks along its two edges move with the core's belt travel
+(`travel_m`, speed × time), so a running belt visibly runs while the middle of the belt stays its
+exact status colour. In the **realistic** view the belt is dark matt rubber with marks across it
+that move the same way, and its status is on a lamp on the drive's terminal box and on a bar at the
+left of its label, in the same exact colours. Either way the marks stand still when the belt does.
+A motor and gearbox hang on the frame at the discharge end, on the side with less beside it (a
+curve has one, on its last segment).
+
 **Snap ports** (PLAN 4.1d, `load`): `infeed` at the origin and `discharge` `length` along
 local +x, both at belt-top height; the editor snaps a conveyor's end to another's, and the lint
 checks them (W212, W213). On a `bidirectional` belt both ends both send and receive.
@@ -203,7 +214,9 @@ rail"); the lint checks that an eye, stopper or diverter reaches across (W214).
 
 ### `roller_conveyor`
 
-Driven rollers. Same origin, ports, and speed behavior as `belt_conveyor`.
+Driven rollers. Same origin, ports, and speed behavior as `belt_conveyor`. Drawn (PLAN 4.15b): the
+rollers turn with the belt travel; in the status view they show status as a belt does, in the
+realistic view they are lit metal and the status is on the drive's lamp and the label.
 
 | Parameter | Default | Meaning |
 |---|---|---|
@@ -593,7 +606,10 @@ Spawns boxes. Origin: the spawn point, the centre of each new part.
 
 A due part waits until its spawn volume is clear, and the next interval starts from that spawn. The
 scene holds at most 200 parts; a spawn over the cap is skipped and counted. A part without a
-`color` is plain cardboard; the viewer draws a colored part in its color.
+`color` is plain cardboard; the viewer draws a colored part in its color. Every part is drawn as a
+carton (PLAN 4.15b): a tape strip along its top and down both ends, and a paper label on one side
+that shows the part's `code` in seven-segment figures when it has one; all in the part's one
+mesh, so the tape and label cost no draw call.
 
 Faults: `jammed`, `slow` (jammed: nothing is spawned; slow stretches each interval by 1 / `factor`).
 

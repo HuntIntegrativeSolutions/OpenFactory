@@ -58,6 +58,7 @@ import { boundTags, LABEL_MODES, labelLines, parseLabels, showsValues, stackLabe
 import { applyShadowRoles, buildStage, editOverlay, Lighting } from "./lighting";
 import { SurroundingBatches } from "./surroundings";
 import { initialSetting, PALETTE, readSetting, rememberSetting, SETTING_TOOLTIP, SETTINGS, type Setting } from "./setting";
+import { BELT_VIEW_TOOLTIP, BELT_VIEWS, initialBeltView, readBeltView, rememberBeltView, type BeltView } from "./beltview";
 import { tintStage, type Stage } from "./stage";
 import { StaticShadows } from "./staticshadow";
 import { initialQuality, isAutomatedBrowser, QUALITIES, QUALITY_TOOLTIP, readStored, remember, type Quality } from "./quality";
@@ -205,6 +206,27 @@ settingControl.addEventListener("change", () => {
   applySetting();
 });
 app.appendChild(settingControl);
+
+// PLAN 4.15b: the belt view, status (the default) or realistic; kept as the setting is
+let beltView: BeltView = initialBeltView(window.location.search, readBeltView(storage()));
+window.__openfactory.belts = beltView;
+/** The belt view control (PLAN 4.15b): status or realistic; a choice made here is remembered. */
+const beltControl = document.createElement("select");
+beltControl.id = "belts";
+beltControl.title = BELT_VIEW_TOOLTIP;
+beltControl.style.cssText =
+  `position:absolute;bottom:12px;left:712px;font:12px Arial,sans-serif;color:${cssColor("normalText")};` +
+  "background:#1f2937;border:1px solid #4b5563;border-radius:3px;padding:2px 4px";
+for (const v of BELT_VIEWS) beltControl.add(new Option(`belts: ${v}`, v));
+beltControl.value = beltView;
+beltControl.addEventListener("change", () => {
+  beltView = beltControl.value as BeltView;
+  rememberBeltView(storage(), beltView);
+  window.__openfactory.belts = beltView;
+  for (const v of views) v.setBeltView?.(beltView);
+  renderLabels();
+});
+app.appendChild(beltControl);
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 200);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -411,11 +433,36 @@ function renderLabel(id: string, entry: LabelEntry): void {
   const quiet = surroundingIds.has(id) && id !== selectedLive && id !== editorSelected;
   const lines = quiet ? null : labelLines(labelMode, id, tagsOf.get(id) ?? [], lastFrame?.io ?? null, entry.fault, values);
   const shown = lines ? lines.join("\n") : null;
+  // PLAN 4.15b: in the realistic view a conveyor's label plate carries its status, exact
+  const plate = beltView === "realistic" && RUNS_A_BELT.has(typeOf.get(id) ?? "")
+    ? cssColor(lastFrame?.components[id]?.running ? "running" : "stopped")
+    : "";
+  if (entry.text.dataset.plate !== plate) {
+    entry.text.dataset.plate = plate;
+    entry.text.style.borderLeft = plate ? `4px solid ${plate}` : "";
+  }
   if (shown === entry.shown) return;
   entry.shown = shown;
   entry.label.visible = shown !== null; // the CSS2D renderer hides an invisible object's element
   if (shown !== null) entry.text.textContent = shown;
   stackDue = true;
+}
+
+/** Types whose belt's status the realistic view puts on the label plate (PLAN 4.15b). */
+const RUNS_A_BELT = new Set([...BELT_TYPES, "turntable", "lift"]);
+/** Component id -> type, for the label plate. */
+const typeOf = new Map<string, string>();
+
+/** The codes the scene's emitters give their parts, by part name (PLAN 5.10), for the labels on
+ * the cartons (PLAN 4.15b): from the scene document, so no state frame carries them. */
+function partCodes(d: SceneDocument): Map<string, string | number> {
+  const codes = new Map<string, string | number>();
+  for (const c of d.components) {
+    for (const spec of (c.parts as { name?: string; code?: string | number }[] | undefined) ?? []) {
+      if (spec.name && spec.code !== undefined && spec.code !== null) codes.set(spec.name, spec.code);
+    }
+  }
+  return codes;
 }
 
 /** The stage the plant stands on (stage.ts), where it was last built: its floor and the plant's bounds. */
@@ -540,8 +587,13 @@ function clearScene(): void {
 function buildScene(doc: SceneDocument, frame = true): void {
   burnerBanner.update(doc.components.map((g) => g.type)); // PLAN 5.8c, ADR-0007 decision 9
   const floorY = floorFor(doc.components);
-  views = doc.components.map((g) => buildComponent(g, { floorY }));
+  // PLAN 4.15b/c: the belt view, and the scene a bracket or a guard rail's gap is derived from
+  const context = { floorY, beltView, scene: { components: doc.components, connections: doc.connections } };
+  views = doc.components.map((g) => buildComponent(g, context));
+  parts.setCodes(partCodes(doc));
   for (const v of views) if (v.object.userData.surrounding) surroundingIds.add(v.id);
+  typeOf.clear();
+  for (const v of views) typeOf.set(v.id, v.type);
   tagsOf = boundTags(doc);
   for (const view of views) {
     scene.add(view.object);
@@ -798,7 +850,8 @@ function onFrame(frame: StateFrame): void {
     view.update(state);
     markFault(view.id, faultOf(frame, view.id));
   }
-  if (labelMode === "tags") renderLabels(); // the values this frame's io gives (PLAN 5.14d)
+  // the values this frame's io gives (PLAN 5.14d); a belt's status on its label plate (4.15b)
+  if (labelMode === "tags" || beltView === "realistic") renderLabels();
   parts.update(frame.parts, (p) => drawnYaw(p, frame));
   // PLAN 5.14f: a replay that seeks or steps back jumps there; its parts do not glide
   if (replaying() && isJump(shownTick, frame.tick, replayBar?.jumpLimit())) parts.snap();
@@ -884,7 +937,7 @@ function frameLine(): string {
   if (mean === null || p95 === null) return "frame: measuring";
   return `frame ${mean.toFixed(1)} ms (${(1000 / mean).toFixed(0)} fps), p95 ${p95.toFixed(1)} ms   ` +
     `render ${frameStats.renderMs.toFixed(1)} ms   state ${stateCost.renderMs.toFixed(1)} ms   ` +
-    `draw calls ${renderer.info.render.calls}   quality ${quality}   view: ${setting}, status`; // which view (PLAN 4.15a, docs/look.md)
+    `draw calls ${renderer.info.render.calls}   quality ${quality}   view: ${setting}, ${beltView}`; // which view (PLAN 4.15a, 4.15b)
 }
 
 /**
@@ -1344,6 +1397,16 @@ async function start(): Promise<void> {
     __openfactoryTrend: trend,
     // this browser's own camera (PLAN 4.3: each viewer orbits independently)
     __openfactoryCamera: () => camera.position.toArray(),
+    // PLAN 4.15b tests: where a named part of a component is (the drive lamp), and a camera aimed
+    __openfactoryWorldOf: (id: string, name: string) => {
+      const part = views.find((v) => v.id === id)?.object.getObjectByName(name);
+      return part ? part.getWorldPosition(new THREE.Vector3()).toArray() : null;
+    },
+    __openfactoryAim: (from: [number, number, number], at: [number, number, number]) => {
+      camera.position.set(...from);
+      controls.target.set(...at);
+      controls.update();
+    },
     __openfactoryFaultMenu: menu,
     __openfactoryScreenOf: screenOf,
     // PLAN 5.14c: projection through the camera in use, a component's screen box, the view's text

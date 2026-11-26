@@ -140,7 +140,7 @@ def _forces(scene: Path) -> list[str]:
 
 
 def fly(scene: Path, *, quality: str, seconds: float, seed: int, size: tuple[int, int],
-        warmup: float, gpu: bool, setting: str = "light",
+        warmup: float, gpu: bool, setting: str = "light", belts: str = "status",
         static_shadows: bool = True) -> dict[str, Any]:  # fmt: skip
     """One flight at one quality level: the viewer's statistics, and what drew the frames."""
     script = REPO / "examples" / "pyplc" / f"{scene.stem}.py"
@@ -150,7 +150,8 @@ def fly(scene: Path, *, quality: str, seconds: float, seed: int, size: tuple[int
     params = {"panels": "off", **({} if static_shadows else {"staticshadows": "off"})}
     viewer = running_viewer(scene, forces=forces, size=size, quality=quality,
                             script=script if use_script else None, view=params,
-                            headless=not gpu, chromium_args=flags, setting=setting)  # fmt: skip
+                            headless=not gpu, chromium_args=flags, setting=setting,
+                            belts=belts)  # fmt: skip
     with viewer as (page, port, console):
         wait_for_viewer(page, console, seconds=warmup, timeout=120 + warmup * 10)
         doc = get_json(port, "/api/scene")
@@ -184,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--setting", choices=("light", "dark"), default="light",
                         help="the view the plant stands in (PLAN 4.15a)")  # fmt: skip
+    parser.add_argument("--belts", choices=("status", "realistic"), default="status",
+                        help="the belt view (PLAN 4.15b)")  # fmt: skip
     parser.add_argument(
         "--no-static-shadows",
         action="store_true",
@@ -211,6 +214,7 @@ def main(argv: list[str] | None = None) -> int:
             warmup=args.warmup,
             gpu=args.gpu,
             setting=args.setting,
+            belts=args.belts,
             static_shadows=not args.no_static_shadows,
         )  # fmt: skip
         for q in levels
@@ -223,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         "browser": "Chromium on the GPU" if args.gpu else "headless Chromium, SwiftShader",
         "machine": machine(),
         "setting": args.setting,
+        "belts": args.belts,
         "static_shadows": not args.no_static_shadows,
         "wall_s": round(time.time() - started, 1),
         "qualities": results,

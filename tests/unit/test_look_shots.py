@@ -72,8 +72,33 @@ def test_each_picture_names_the_view_it_shows(tmp_path, monkeypatch):
     import json
 
     shown = json.loads((tmp_path / "views.json").read_text(encoding="utf-8"))
-    assert shown[0]["setting"] == "dark" and shown[0]["belts"] == "status"
-    assert shown[0]["file"] == "sorter-overview.dark-status.png"
+    # PLAN 4.15b: a second run into the same folder keeps the first run's pictures listed
+    assert [e["file"] for e in shown] == ["sorter-overview.light-status.png",
+                                          "sorter-overview.dark-status.png"]  # fmt: skip
+    assert shown[1]["setting"] == "dark" and shown[1]["belts"] == "status"
+
+
+def test_the_belt_view_is_chosen_and_named(tmp_path, monkeypatch):
+    """PLAN 4.15b item a: --belts realistic reaches the viewer and names the picture."""
+    taken = []
+
+    def fake_main(args):
+        out = Path(args[args.index("--out") + 1])
+        taken.append((out.name, args[args.index("--belts") + 1]))
+        out.write_bytes(b"")
+        return 0
+
+    import json
+
+    import screenshot
+
+    monkeypatch.setattr(screenshot, "main", fake_main)
+    assert look_shots.main(["--only", "sorter-pusher", "--belts", "realistic", "--out",
+                            str(tmp_path)]) == 0  # fmt: skip
+    assert taken == [("sorter-pusher.light-realistic.png", "realistic")]
+    shown = json.loads((tmp_path / "views.json").read_text(encoding="utf-8"))
+    assert shown == [{**shown[0], "file": "sorter-pusher.light-realistic.png",
+                      "belts": "realistic"}]  # fmt: skip
 
 
 def test_the_set_shows_surroundings():

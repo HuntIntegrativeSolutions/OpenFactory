@@ -6,6 +6,7 @@
 // steps on core ticks, not between frames).
 import * as THREE from "three";
 import type { PartState } from "./api";
+import { cartonGeometry, cartonMaterial } from "./carton";
 import { NEUTRAL } from "./components/types";
 
 const EASE = 0.35;
@@ -29,22 +30,25 @@ export class PartMeshes {
     string,
     { mesh: THREE.Mesh; target: THREE.Vector3; turn: THREE.Quaternion; physics: boolean }
   >();
-  private materials = new Map<string, THREE.MeshStandardMaterial>();
+  /** Part name -> cardboard tone, alternating by the order names first appear. */
+  private tones = new Map<string, number>();
+  /** Part name -> the code its emitter prints on it (PLAN 4.15b; scene document, emitter parts). */
+  private codes = new Map<string, string | number>();
 
-  /** One material per part name (alternating cardboard tones), or per color for a colored part. */
-  private material(name: string, color?: string | null): THREE.MeshStandardMaterial {
-    const key = color && color in PART_COLORS ? `color:${color}` : name;
-    let m = this.materials.get(key);
-    if (!m) {
-      const tone = color && color in PART_COLORS
-        ? PART_COLORS[color]
-        : [...this.materials.keys()].filter((k) => !k.startsWith("color:")).length % 2
-          ? NEUTRAL.productAlt
-          : NEUTRAL.product;
-      m = new THREE.MeshStandardMaterial({ color: tone, roughness: 0.9 });
-      this.materials.set(key, m);
+  /** The codes the scene's emitters give their parts, by part name (PLAN 5.10, 4.15b). */
+  setCodes(codes: Map<string, string | number>): void {
+    this.codes = codes;
+  }
+
+  /** A part's tone: its own colour (PLAN 2.7), else one of two cardboard tones by name. */
+  private tone(name: string, color?: string | null): number {
+    if (color && color in PART_COLORS) return PART_COLORS[color];
+    let t = this.tones.get(name);
+    if (t === undefined) {
+      t = this.tones.size % 2 ? NEUTRAL.productAlt : NEUTRAL.product;
+      this.tones.set(name, t);
     }
-    return m;
+    return t;
   }
 
   /** Sync with a frame's part list. */
@@ -54,7 +58,9 @@ export class PartMeshes {
       seen.add(p.id);
       let entry = this.meshes.get(p.id);
       if (!entry) {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(...p.size), this.material(p.name, p.color));
+        // PLAN 4.15b: tape and label in the carton's own geometry, one material for every carton
+        const code = this.codes.get(p.name);
+        const mesh = new THREE.Mesh(cartonGeometry(p.size, this.tone(p.name, p.color), code === undefined ? null : String(code)), cartonMaterial());
         mesh.name = p.id;
         // parts opt in to shadows here (PLAN 4.14): they are solid, and they are not under a
         // component, so lighting.ts applyShadowRoles never sees them; their edge lines stay out
@@ -62,7 +68,7 @@ export class PartMeshes {
         mesh.receiveShadow = true;
         mesh.position.set(...p.position);
         const edges = new THREE.LineSegments(
-          new THREE.EdgesGeometry(mesh.geometry),
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(...p.size)), // the box's edges, not the tape's
           new THREE.LineBasicMaterial({ color: 0x3f3428 }),
         );
         mesh.add(edges);
@@ -80,6 +86,7 @@ export class PartMeshes {
       if (!seen.has(id)) {
         this.group.remove(entry.mesh);
         entry.mesh.geometry.dispose();
+        for (const child of entry.mesh.children) (child as THREE.LineSegments).geometry?.dispose();
         this.meshes.delete(id);
       }
     }
