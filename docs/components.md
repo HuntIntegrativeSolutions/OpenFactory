@@ -1751,8 +1751,8 @@ neither runs exactly as before.
 
 ### `scenery`
 
-Origin: the centre of the box. A body and nothing else (PLAN 5.2c, the type of 5.11 brought
-forward): a box of `size` in `color`, or a `mesh` (PLAN 2.15) drawn in its place. It has **no
+Origin: the centre of the box (of its base, for a surrounding). A body and nothing else (PLAN
+5.2c, the type of 5.11 brought forward): a box of `size` in `color`, or a `mesh` (PLAN 2.15) drawn in its place. It has **no
 I/O** (no ports, no tags), **no physics** and no behaviour, and it cannot be faulted. **Parts
 pass through it**: the core carries parts only on conveyors, decks and grippers and never tests
 them against scenery, and the viewer's physics makes no collider for it. It is the body of a
@@ -1764,14 +1764,55 @@ its scenery body at expansion.
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `size` | `[1.0, 1.0, 1.0]` | [x, y, z] in metres: length, height, width of the box |
-| `color` | `#8b939c` | The box's colour, `#rrggbb` (a neutral grey, never a status colour) |
+| `shape` | `box` | What it is: `box`, or a surrounding (below): `column`, `beam`, `platform`, `wall`, `pipe_rack`, `cabinet`, `motor`, `building` |
+| `size` | `[1.0, 1.0, 1.0]` | [x, y, z] in metres: length, height, width (a surrounding's own default below) |
+| `color` | `#8b939c` | Its colour, `#rrggbb` (a box's neutral grey; a surrounding's own below); never a status colour (lint W226) |
+| `stair` | `+x` | `platform` only: the side its stair goes down, `+x`, `-x`, `+z`, `-z`, or `none` |
+| `tiers` | 2 | `pipe_rack` only: levels of beams, 1 to 6 |
+| `pipes` | 3 | `pipe_rack` only: pipes laid along each level, 0 to 12 |
+| `bay_m` | 6 | `building` only: most its columns stand apart along a side, m |
+| `wall_m` | 0 | `building` only: height of a clad wall between its columns, m (0: none) |
 
 It has no ports.
 
 Faults: none.
 
-`openfactory look` describes it as "a 1.00 x 0.80 x 0.60 m body, no I/O". Example:
+**Surroundings** (PLAN 5.11). With a `shape` other than `box`, scenery is part of the plant's
+surroundings, drawn by our own code from a few plain proportions (no model file, no `mesh`):
+its origin is then the centre of its base, standing on the floor (the floor is 0.75 m below
+the lowest belt top, or under the lowest process body). Each shape is a set of parts, unit
+boxes and cylinders, that the core makes (`src/openfactory/core/surroundings.py`) and the
+viewer draws as instances: every part of every surrounding in the scene goes into one
+instanced mesh per kind of part (box, cylinder) and finish (painted steel, galvanised metal,
+cladding, concrete, dark parts), so 500 pieces of scenery are 7 draw calls. A piece is still
+one component: it is picked, selected, outlined, moved by the editor and described by
+`openfactory look` on its own, and its label shows only while it is selected. Surroundings
+never move, so their shadows are drawn into the sun's shadow map once (at load, after an edit,
+a change of quality level or a refit of the sun) and kept; each frame draws only what can move.
+Parts pass through surroundings as through any scenery.
+
+| Shape | `size` (default) | What it is |
+|---|---|---|
+| `column` | flange, height, depth (0.3, 6, 0.3) | An H-section steel column on a base plate |
+| `beam` | length, depth, flange (6, 0.4, 0.2) | An I-section steel beam along x, its origin under its middle |
+| `platform` | length, deck height, width (3, 2, 2) | A grated deck on legs at most 4 m apart, a handrail 1.1 m high with a mid rail on every edge, and a stair to the floor on the `stair` side (treads at most 0.2 m apart, 0.25 m deep, 0.8 m wide) |
+| `wall` | length, height, thickness (6, 4, 0.15) | A clad wall panel on a concrete kerb, ribbed every metre (colour `#b0a58f`) |
+| `pipe_rack` | length, height, width (6, 4, 1.5) | One bay: a portal frame at each end, `tiers` levels of beams, `pipes` pipes on each |
+| `cabinet` | width, height, depth (0.8, 2, 0.5) | A floor-standing cabinet on a plinth, its doors and handles on the +z face |
+| `motor` | length, height, width (0.5, 0.35, 0.3) | A foot-mounted motor along x: body, fan cowl, shaft at +x, terminal box |
+| `building` | length, eave height, width (24, 6, 12) | A building's frame on its outline: columns at most `bay_m` apart, a beam along each side's top, roof beams across, and with `wall_m` a clad wall between the columns; open above, so the plant shows |
+
+Every default colour is a neutral (`#5f6b78` steel, `#7a8794` a cabinet, `#4f5d6b` a motor),
+never a status colour. Lint: W217 when a surrounding's parts overlap a component's body (a
+building's footprint is its columns and walls, not the floor inside it; surroundings may meet
+each other), W225 when one stands in a part's path (within the tallest part plus 0.1 m above a
+conveyor, turntable or lift), W226 for scenery in a status colour. A takeoff places
+surroundings from a layout drawing, a column grid and a wall line included, and lays a building
+out round the plant ([authoring from drawings](authoring-from-drawings.md)). Example:
+`scenes/sorting-hall.yaml`, the sorting-by-height line in a hall.
+
+`openfactory look` describes a box as "a 1.00 x 0.80 x 0.60 m body, no I/O" and a surrounding as
+"a platform 3.00 x 2.00 x 2.00 m, no I/O". Example:
 `scenes/examples/variable-item-demo.yaml`, two `variable_item` instances, one drawn as its box
 and one with a mesh of our own (`scenes/examples/models/mixer-drive.glb`, made by
 `tools/make_item_mesh.py`).

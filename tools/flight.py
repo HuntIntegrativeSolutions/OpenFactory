@@ -140,15 +140,17 @@ def _forces(scene: Path) -> list[str]:
 
 
 def fly(scene: Path, *, quality: str, seconds: float, seed: int, size: tuple[int, int],
-        warmup: float, gpu: bool) -> dict[str, Any]:  # fmt: skip
+        warmup: float, gpu: bool, setting: str = "light",
+        static_shadows: bool = True) -> dict[str, Any]:  # fmt: skip
     """One flight at one quality level: the viewer's statistics, and what drew the frames."""
     script = REPO / "examples" / "pyplc" / f"{scene.stem}.py"
     use_script = script.is_file()
     forces = [] if use_script else _forces(scene)
     flags = GPU_ARGS if gpu else CHROMIUM_ARGS  # a window on the machine's GPU: no SwiftShader
+    params = {"panels": "off", **({} if static_shadows else {"staticshadows": "off"})}
     viewer = running_viewer(scene, forces=forces, size=size, quality=quality,
-                            script=script if use_script else None, view={"panels": "off"},
-                            headless=not gpu, chromium_args=flags)  # fmt: skip
+                            script=script if use_script else None, view=params,
+                            headless=not gpu, chromium_args=flags, setting=setting)  # fmt: skip
     with viewer as (page, port, console):
         wait_for_viewer(page, console, seconds=warmup, timeout=120 + warmup * 10)
         doc = get_json(port, "/api/scene")
@@ -180,6 +182,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="open a window on this machine's GPU instead of headless SwiftShader",
     )
+    parser.add_argument("--setting", choices=("light", "dark"), default="light",
+                        help="the view the plant stands in (PLAN 4.15a)")  # fmt: skip
+    parser.add_argument(
+        "--no-static-shadows",
+        action="store_true",
+        help="draw every shadow caster every frame, as before PLAN 5.11 (for a before-and-after)",
+    )
     parser.add_argument("--out", type=Path, default=None, help="JSON file (default: stdout)")
     args = parser.parse_args(argv)
     scene = args.scene.resolve()
@@ -201,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
             size=(width, height),
             warmup=args.warmup,
             gpu=args.gpu,
+            setting=args.setting,
+            static_shadows=not args.no_static_shadows,
         )  # fmt: skip
         for q in levels
     }
@@ -211,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
         "size": [width, height],
         "browser": "Chromium on the GPU" if args.gpu else "headless Chromium, SwiftShader",
         "machine": machine(),
+        "setting": args.setting,
+        "static_shadows": not args.no_static_shadows,
         "wall_s": round(time.time() - started, 1),
         "qualities": results,
     }
@@ -225,7 +238,9 @@ def main(argv: list[str] | None = None) -> int:
                   f"p95 {r['p95_ms']:.1f}, p99 {r['p99_ms']:.1f}, worst {r['worst_ms']:.1f}; "
                   f"draw calls {r['draw_calls']['mean']:.0f} (max {r['draw_calls']['max']}), "
                   f"triangles {r['triangles']['mean']:.0f} "
-                  f"(max {r['triangles']['max']})")  # fmt: skip
+                  f"(max {r['triangles']['max']}); shadow pass "
+                  f"{r.get('shadow_calls', {}).get('mean', 0):.0f} "
+                  f"(max {r.get('shadow_calls', {}).get('max', 0)})")  # fmt: skip
     return 0
 
 

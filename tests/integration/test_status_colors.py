@@ -44,6 +44,12 @@ ALARM_MEDIUM = 0xFACC15
 
 TOLERANCE = 2
 LEVELS = ("low", "standard", "high")
+#: The viewer's two settings (PLAN 4.15a, web/src/setting.ts); light is the default.
+SETTINGS = ("light", "dark")
+#: The light view's concrete as it renders at every level (web/src/setting.ts PALETTE.light.floor)
+#: and how far a level may stray from it: the floor is lit and shaded, not a status surface.
+LIGHT_FLOOR = 0xC8C4BD
+FLOOR_TOLERANCE = 14
 
 
 @pytest.fixture(autouse=True)
@@ -71,16 +77,27 @@ def _patch_median(png: Path, x: float, y: float, half: int = 4) -> tuple[int, in
 
 
 def _sample(
-    tmp_path: Path, scene: Path, forces: list[str], level: str, points: dict, before=None
+    tmp_path: Path,
+    scene: Path,
+    forces: list[str],
+    level: str,
+    points: dict,
+    before=None,
+    setting: str = "light",
 ) -> dict:
     """Run `scene` at `level`, wait for state frames, call `before(page)` if given, and sample
     each `points` entry ({name: (component id, local point)}) as an RGB triple."""
     copy = tmp_path / scene.name  # `run` writes files next to the scene: run a copy
     copy.write_text(scene.read_text(encoding="utf-8"), encoding="utf-8")
-    png = tmp_path / f"{scene.stem}-{level}.png"
-    with screenshot.running_viewer(copy, forces=forces, quality=level) as (page, _port, console):
+    png = tmp_path / f"{scene.stem}-{level}-{setting}.png"
+    with screenshot.running_viewer(copy, forces=forces, quality=level, setting=setting) as (
+        page,
+        _port,
+        console,
+    ):
         screenshot.wait_for_viewer(page, console, seconds=1.0, min_sensor_events=0, timeout=60.0)
         assert page.evaluate("() => window.__openfactory.quality") == level
+        assert page.evaluate("() => window.__openfactory.setting") == setting
         if before is not None:
             before(page)
         page.wait_for_timeout(300)  # the last state frame painted
@@ -104,21 +121,31 @@ def _assert_exact(measured: dict, wanted: dict, level: str) -> None:
         assert worst <= TOLERANCE, f"{level} {name}: {_hex(rgb)} vs #{wanted[name]:06X}"
 
 
+@pytest.mark.parametrize("setting", SETTINGS)
 @pytest.mark.parametrize("level", LEVELS)
-def test_belts_render_their_exact_status_colors(tmp_path, level):
-    measured = _sample(
-        tmp_path,
-        SORTER,
-        ["CONV_01_RUN_DO=1"],
-        level,
+def test_belts_render_their_exact_status_colors(tmp_path, level, setting):
+    """In both settings (PLAN 4.15a): the light floor and sky change nothing on a status surface."""
+    points = {
         # on the belt surface, clear of the emitter outline (x 0.2), the eye's beam (x 1.5) and
         # the remover outline at the far end
-        {
-            "running belt": ("CONV_01", [1.0, 0.0, 0.1]),
-            "stopped belt": ("CONV_02", [0.9, 0.0, 0.0]),
-        },
+        "running belt": ("CONV_01", [1.0, 0.0, 0.1]),
+        "stopped belt": ("CONV_02", [0.9, 0.0, 0.0]),
+    }
+    if setting == "light":  # the floor beside the line, on the sunny side (no shadow at high)
+        points["floor"] = ("CONV_01", [0.5, -0.75, 1.25])
+    measured = _sample(tmp_path, SORTER, ["CONV_01_RUN_DO=1"], level, points, setting=setting)
+    floor = measured.pop("floor", None)
+    _assert_exact(
+        measured, {"running belt": RUNNING, "stopped belt": STOPPED}, f"{level} {setting}"
     )
-    _assert_exact(measured, {"running belt": RUNNING, "stopped belt": STOPPED}, level)
+    if floor is not None:
+        # PLAN 4.15a: the concrete is the same pale warm grey at every level (docs/look.md, "The
+        # light") and stays well clear of the stopped grey a belt shows
+        off = max(abs(a - b) for a, b in zip(floor, _rgb(LIGHT_FLOOR), strict=True))
+        print(f"{level:8s} light floor   {_hex(floor)} vs #{LIGHT_FLOOR:06X}: {off}")
+        assert off <= FLOOR_TOLERANCE, f"{level}: the light floor renders {_hex(floor)}"
+        apart = sum((a - b) ** 2 for a, b in zip(floor, _rgb(STOPPED), strict=True)) ** 0.5
+        assert apart > 40, f"{level}: the floor {_hex(floor)} is near stopped grey"
 
 
 @pytest.mark.parametrize("level", LEVELS)

@@ -29,7 +29,8 @@ Per type (local axes; a conveyor's origin is the centre of its infeed end at bel
   the retracted plate; stopper: blade and actuator; diverter arm: the arm at rest;
   pick-and-place: its gantry's beams and legs (the space they frame is clear);
 - box emitter: its hopper, 1.15 times the largest part made (at least 0.2 m) each way; part
-  remover and scenery: their ``size`` about the origin; panel devices: their plate;
+  remover and scenery: their ``size`` about the origin (a surrounding, PLAN 5.11: each of its
+  parts, so a building is its columns and beams, not the space inside); panel devices: their plate;
 - bulk (PLAN 5.7a, review of 2026-11-22): a bin's wall, and its cone or pyramid in
   :data:`BULK_SLICES` stacked slices, each as wide as the cone at its top (so what stands beside
   the narrow outlet is clear of it); a screw's trough and motor along its incline, in slices
@@ -187,6 +188,10 @@ def _local(cfg: Any, type_name: str) -> list[Box]:  # noqa: C901, PLR0911, PLR09
         sizes = [p.size for p in g(cfg, "parts") or []]
         half = [max([0.2, *(s[i] for s in sizes)]) * 1.15 / 2 for i in range(3)]
         return [(-half[0], half[0], -half[1], half[1], -half[2], half[2])]
+    if type_name == "scenery" and (g(cfg, "shape", "box") or "box") != "box":
+        from openfactory.core import surroundings  # PLAN 5.11: a surrounding is its parts
+
+        return [surroundings.local_box(p) for p in surroundings.parts(cfg)]
     if type_name in ("part_remover", "scenery"):
         sx, sy, sz = (v / 2 for v in g(cfg, "size"))
         return [(-sx, sx, -sy, sy, -sz, sz)]

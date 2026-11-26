@@ -65,16 +65,36 @@ def test_decoder_round_trips_filters(tmp_path):
     assert data == bytes(c for row in px for p in row for c in p)
 
 
+def light(foreground=None):
+    """A 20 x 20 light-view picture (PLAN 4.15a): sky over a horizon over concrete, a lane
+    stripe across it, and optionally a square of ``foreground`` (colour, side)."""
+    px = []
+    for y in range(20):
+        row = (221, 227, 232) if y < 6 else (191, 198, 205) if y < 8 else (198, 193, 184)
+        px.append([(228, 213, 146) if y == 14 else row for _ in range(20)])
+    if foreground:
+        colour, side = foreground
+        for y in range(side):
+            for x in range(side):
+                px[10 + y // 2][x] = colour
+    return px
+
+
 @pytest.mark.parametrize(
-    ("pixels", "ok", "word"),
+    ("pixels", "setting", "ok", "word"),
     [
-        (image(BG), False, "BLANK"),  # background only: the 1.13 scaffold failure mode
-        (image((0, 0, 0)), False, "BLANK"),  # black WebGL canvas
-        (image(BG, ((156, 163, 175), 6)), True, "OK"),  # 9 % grey component on background
+        (image(BG), "dark", False, "BLANK"),  # background only: the 1.13 scaffold failure mode
+        (image((0, 0, 0)), "dark", False, "BLANK"),  # black WebGL canvas
+        (image(BG, ((156, 163, 175), 6)), "dark", True, "OK"),  # 9 % grey component
+        (light(), "light", False, "BLANK"),  # PLAN 4.15a: sky, horizon, concrete and lane only
+        (image((0, 0, 0)), "light", False, "BLANK"),
+        (light(((75, 85, 99), 6)), "light", True, "OK"),  # a dark-grey frame on the light floor
+        (light(((156, 163, 175), 6)), "light", True, "OK"),  # status grey is never background
+        (image(BG), "light", True, "OK"),  # a dark picture is not the light view's background
     ],
 )
-def test_check_image(tmp_path, pixels, ok, word):
-    passed, summary = screenshot.check_image(write_png(tmp_path / "x.png", pixels))
+def test_check_image(tmp_path, pixels, setting, ok, word):
+    passed, summary = screenshot.check_image(write_png(tmp_path / "x.png", pixels), setting)
     assert passed is ok and summary.startswith(word)
 
 

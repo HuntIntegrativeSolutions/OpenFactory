@@ -6,6 +6,7 @@ Usage::
                                             [--script F.py | --bundled-script]
                                             [--size 1280x720] [--build]
                                             [--quality low|standard|high]
+                                            [--setting light|dark]
                                             [--look-at ID | --view px,py,pz,tx,ty,tz | --view top]
                                             [--no-panels] [--labels ids|tags|off]
 
@@ -44,9 +45,14 @@ What it does:
    the plan view's scale bar and north mark, and the bottom-left controls stay. ``--labels
    tags`` opens it at ``?labels=tags``: each label shows the component's bound tags with their
    live values (PLAN 5.14d); ``--labels off`` shows none but a faulted component's.
+   ``--setting light|dark`` opens it in that view (PLAN 4.15a, ``?setting=``): light, the
+   viewer's default, is a pale concrete floor under a pale sky; dark is the view of before 4.15a.
 4. Saves a PNG (default ``tools/screenshots/<scene>-<N>s.png``, git-ignored) and checks it is not
-   blank: at least 2 % of pixels must differ from the ISA-101 background ``#1F2A36`` and at most
-   90 % may be near-black. A failed check, a viewer error, or a timeout exits 1.
+   blank: at least 2 % of pixels must be other than the setting's own background and at most
+   90 % may be near-black. The dark view's background is the ISA-101 ``#1F2A36``; the light
+   view's is any pale, nearly neutral pixel (sky, horizon, concrete: every channel at least 168,
+   within 40 of each other) or the pale-yellow lane paint. A failed check, a viewer error, or a
+   timeout exits 1.
 
 The PNG check decodes the file with the standard library (``zlib``), so the tool needs nothing
 beyond Playwright. Look at the PNG yourself as well: the check catches blank or black frames, not
@@ -73,6 +79,8 @@ WEB = REPO / "web"
 DEFAULT_DIR = REPO / "tools" / "screenshots"
 BACKGROUND = (0x1F, 0x2A, 0x36)
 CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+#: The viewer's views (PLAN 4.15a, web/src/setting.ts); light is its default.
+SETTINGS = ("light", "dark")
 MIN_FOREGROUND = 0.02
 MAX_BLACK = 0.90
 
@@ -136,15 +144,25 @@ def read_png(path: Path) -> tuple[int, int, int, bytes]:
     return width, height, channels, bytes(out)
 
 
-def image_stats(path: Path) -> dict[str, float]:
-    """Fractions of pixels that differ from the background and that are near-black."""
+def is_background(r: int, g: int, b: int, setting: str = "light") -> bool:
+    """Whether a pixel is the setting's own background, not the plant (see the module docstring).
+    Status grey ``#9CA3AF`` (lowest channel 156) is never the light view's background."""
+    if setting == "dark":
+        return abs(r - BACKGROUND[0]) + abs(g - BACKGROUND[1]) + abs(b - BACKGROUND[2]) <= 24
+    pale = min(r, g, b) >= 168 and max(r, g, b) - min(r, g, b) <= 40
+    lane = r >= 200 and g >= 185 and 90 <= b <= 190 and r - b >= 40
+    return pale or lane
+
+
+def image_stats(path: Path, setting: str = "light") -> dict[str, float]:
+    """Fractions of pixels that differ from the setting's background and that are near-black."""
     width, height, channels, px = read_png(path)
     total = width * height
     foreground = black = 0
     colors: set[tuple[int, int, int]] = set()
     for i in range(0, len(px), channels):
         r, g, b = px[i], px[i + 1], px[i + 2]
-        if abs(r - BACKGROUND[0]) + abs(g - BACKGROUND[1]) + abs(b - BACKGROUND[2]) > 24:
+        if not is_background(r, g, b, setting):
             foreground += 1
         if r + g + b < 24:
             black += 1
@@ -159,8 +177,8 @@ def image_stats(path: Path) -> dict[str, float]:
     }
 
 
-def check_image(path: Path) -> tuple[bool, str]:
-    s = image_stats(path)
+def check_image(path: Path, setting: str = "light") -> tuple[bool, str]:
+    s = image_stats(path, setting)
     ok = s["foreground"] >= MIN_FOREGROUND and s["black"] <= MAX_BLACK
     verdict = "OK" if ok else "BLANK"
     return ok, (
@@ -203,6 +221,7 @@ def running_viewer(
     quality: str = "low",
     view: dict[str, str] | None = None,
     run_args: list[str] | None = None,
+    setting: str = "light",
     headless: bool = True,
     chromium_args: list[str] | None = None,
 ) -> Iterator[tuple[Any, int, list[str]]]:
@@ -241,7 +260,7 @@ def running_viewer(
             page.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
             from urllib.parse import urlencode
 
-            query = urlencode({"quality": quality, **(view or {})}, safe=",")
+            query = urlencode({"quality": quality, "setting": setting, **(view or {})}, safe=",")
             page.goto(f"http://127.0.0.1:{web_port}/?{query}")
             yield page, web_port, console
             browser.close()
@@ -311,6 +330,7 @@ def screenshot(
     bundled_script: bool = False,
     quality: str = "low",
     view: dict[str, str] | None = None,
+    setting: str = "light",
 ) -> dict[str, object]:
     with running_viewer(
         scene,
@@ -320,6 +340,7 @@ def screenshot(
         bundled_script=bundled_script,
         quality=quality,
         view=view,
+        setting=setting,
     ) as (
         page,
         web_port,
@@ -343,7 +364,7 @@ def screenshot(
             )
         page.wait_for_timeout(200)  # let the last frame paint
         out.parent.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(out))
+        page.screenshot(path=str(out), timeout=180_000)  # a busy machine renders slowly
         core = get_json(web_port, "/api/status")
     return {"status": status, "console": console, "core": core}
 
@@ -365,6 +386,12 @@ def main(argv: list[str] | None = None) -> int:
         choices=("low", "standard", "high"),
         default="low",
         help="viewer quality level (PLAN 4.14); low keeps run times as they were",
+    )
+    parser.add_argument(
+        "--setting",
+        choices=SETTINGS,
+        default="light",
+        help="the view the plant stands in (PLAN 4.15a): light, the default, or dark",
     )
     parser.add_argument(
         "--look-at",
@@ -447,11 +474,12 @@ def main(argv: list[str] | None = None) -> int:
         script=args.script.resolve() if args.script else None,
         bundled_script=args.bundled_script,
         quality=args.quality,
+        setting=args.setting,
         view=view_params(
             look=args.look_at, view=args.view, panels=not args.no_panels, labels=args.labels
         ),
     )
-    ok, summary = check_image(out)
+    ok, summary = check_image(out, args.setting)
     status = result["status"]
     print(f"wrote {out}")
     print(

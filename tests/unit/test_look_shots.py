@@ -48,3 +48,35 @@ def test_the_style_document_is_in_the_site_and_names_what_a_reviewer_checks():
                   "Detail by kind of body", "What counts as a defect", "#22C55E", "Floating",
                   "A status colour that changed", "Unreadable text"):  # fmt: skip
         assert words in text, words
+
+
+def test_each_picture_names_the_view_it_shows(tmp_path, monkeypatch):
+    """PLAN 4.15a item d: the file name says light or dark and status (realistic once it exists),
+    and views.json carries the same; the default is the light view."""
+    taken = []
+
+    def fake_main(args):
+        out = Path(args[args.index("--out") + 1])
+        taken.append((out.name, args[args.index("--setting") + 1]))
+        out.write_bytes(b"")
+        return 0
+
+    import screenshot
+
+    monkeypatch.setattr(screenshot, "main", fake_main)
+    assert look_shots.main(["--only", "sorter-overview", "--out", str(tmp_path)]) == 0
+    assert look_shots.main(["--only", "sorter-overview", "--setting", "dark", "--out",
+                            str(tmp_path)]) == 0  # fmt: skip
+    assert taken == [("sorter-overview.light-status.png", "light"),
+                     ("sorter-overview.dark-status.png", "dark")]  # fmt: skip
+    import json
+
+    shown = json.loads((tmp_path / "views.json").read_text(encoding="utf-8"))
+    assert shown[0]["setting"] == "dark" and shown[0]["belts"] == "status"
+    assert shown[0]["file"] == "sorter-overview.dark-status.png"
+
+
+def test_the_set_shows_surroundings():
+    """PLAN 5.11 with 4.15a item f: two views of a scene with surroundings."""
+    hall = [v for v in look_shots.VIEWS if v.scene == "sorting-hall"]
+    assert len(hall) == 2 and len(look_shots.VIEWS) == 14

@@ -35,6 +35,11 @@ export interface RendererSettings {
 }
 
 export class Lighting {
+  /** The hemisphere light's colour from below for a setting: light bounced off its floor (4.15a). */
+  setGround(hex: number): void {
+    this.hemisphere.groundColor.setHex(hex);
+  }
+
   readonly hemisphere = new THREE.HemisphereLight(0xffffff, 0x334155, LOW_LIGHTS.hemisphere);
   readonly sun = new THREE.DirectionalLight(LOW_LIGHTS.sunColor, LOW_LIGHTS.sun);
   level: Quality | null = null;
@@ -156,18 +161,5 @@ export function editOverlay<T extends THREE.Object3D>(object: T): T {
   return object;
 }
 
-/** The floor (receives shadows, casts none) and its grid (neither), at `floorY`. */
-export function buildStage(floorY: number): { floor: THREE.Mesh; grid: THREE.GridHelper } {
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 40),
-    new THREE.MeshStandardMaterial({ color: 0x18222d, roughness: 1 }),
-  );
-  floor.name = "floor";
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = floorY - 0.001;
-  floor.receiveShadow = true;
-  const grid = new THREE.GridHelper(40, 80, 0x324152, 0x253240);
-  grid.name = "grid";
-  grid.position.y = floorY;
-  return { floor, grid };
-}
+/** The stage (floor, grid, sky, lane markings) for a setting: web/src/stage.ts (PLAN 4.15a). */
+export { buildStage } from "./stage";

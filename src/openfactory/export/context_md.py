@@ -321,8 +321,10 @@ def _components(scene: Scene) -> list[str]:
             and v is not None
             and not (k == "laid_out" and v is False)
             and not (k == "incline_deg" and v == 0)
+            and not (k == "shape" and v == "box" and comp.type == "scenery")
         }  # PLAN 5.5: `laid_out` is shown only when a component is laid out; PLAN 5.10 the same
-        if "parts" in params:  # for a level belt's incline and a part spec's mass and code
+        # for a level belt's incline and a part spec's mass and code; PLAN 5.11 for a box's shape
+        if "parts" in params:
             from openfactory.components.box_emitter import part_document
 
             params["parts"] = [part_document(p) for p in comp.parts]

@@ -138,6 +138,8 @@ class Scaffold:
     unchecked: str = ""
     #: The transmitters written, as ``ID (ROW)``: what a ``value_within`` can grade (PLAN 5.8b).
     transmitters: list[str] = field(default_factory=list)
+    #: Surroundings rows (PLAN 5.11), counted with the rest when there are any.
+    surroundings: int = 0
 
     def tally(self) -> dict[str, list[Outcome]]:
         out: dict[str, list[Outcome]] = {k: [] for k in OUTCOMES}
@@ -153,11 +155,12 @@ class Scaffold:
 
     def report(self) -> str:
         e, c, i = self.counts
-        total = e + c + i
+        total = e + c + i + self.surroundings
         tally = self.tally()
+        more = f", {self.surroundings} surroundings" if self.surroundings else ""
         lines = [
             f"{self.source_name} -> {self.scene_name}: {total} rows ({e} equipment, {c} "
-            f"connections, {i} I/O)"
+            f"connections, {i} I/O{more})"
         ]
         for name in OUTCOMES:
             rows = tally[name]
@@ -501,6 +504,10 @@ def scaffold(loaded: Loaded) -> Scaffold:
         for pipe in [p for p in pipes if p["from"].split(".")[0] == sid]:
             out += _pipe_lines(pipe)
 
+    # surroundings (PLAN 5.11): after the plant, which a building is laid out round
+    walls, laid_surroundings = _surroundings(model, ids, placed_pos, outcomes, positions)
+    out += walls
+
     text = _header(loaded, model)
     if composites:
         text += "composites:\n" + "\n".join(composites) + "\n"
@@ -526,7 +533,7 @@ def scaffold(loaded: Loaded) -> Scaffold:
             ) from exc
         from openfactory.layout import placed_overlaps
 
-        mine = [ids[t] for t in laid_tags] + [p["id"] for p in pipes]
+        mine = [ids[t] for t in laid_tags] + [p["id"] for p in pipes] + laid_surroundings
         found, unchecked = placed_overlaps(text, None, mine), ""
     routed = [
         f"{p['id']} ({p['row']}) {p['note']}, {len(p['path'])} bend"
@@ -537,8 +544,131 @@ def scaffold(loaded: Loaded) -> Scaffold:
     return Scaffold(
         text, ordered, positions, questions, loaded.path.name, f"{model.plant.name}.yaml",
         (len(model.equipment), len(model.connections), len(model.io)), routed, found, unchecked,
-        transmitters,
+        transmitters, len(model.surroundings),
     )  # fmt: skip
+
+
+#: How far a building laid out round the plant stands clear of it, m (PLAN 5.11).
+BUILDING_MARGIN_M = 3.0
+
+
+def _surroundings(
+    model: Takeoff, ids: dict[str, str],
+    placed_pos: dict[str, tuple[tuple[float, float, float], float]],
+    outcomes: dict[str, Outcome], positions: dict[str, list[str]],
+) -> tuple[list[str], list[str]]:  # fmt: skip
+    """The scene lines of the takeoff's surroundings rows (PLAN 5.11), and the ids laid out.
+
+    A row with ``grid`` is one piece at each offset, ids ``<TAG>_01`` ... in sheet order (up the
+    sheet, then to the right); a wall with ``to`` is a line of panels of at most 6 m from its
+    position to there, turned along it; a building with ``around: plant`` is laid out with its
+    columns 3 m clear of every equipment row's body, standing on the plant's floor."""
+    import math
+
+    from openfactory import takeoff as tk
+    from openfactory.core import footprints as fp
+    from openfactory.core.surroundings import DEFAULTS
+
+    out: list[str] = []
+    laid: list[str] = []
+    sheets = model.sheets()
+
+    def at_layout(lay: Any, dx: float = 0.0, dy: float = 0.0) -> tuple[tuple[float, ...], float]:
+        frame = sheets[lay.sheet].frame
+        moved = lay.model_copy(update={"x": lay.x + dx, "y": lay.y + dy})
+        return tk.layout_position(frame, moved)
+
+    for r in model.surroundings:
+        stem = tk.surrounding_id(r)
+        size = list(r.params.get("size") or DEFAULTS[r.shape]["size"])
+        params = {k: v for k, v in r.params.items() if k != "size"}
+        pieces: list[tuple[str, tuple[float, ...], float, list[float]]] = []
+        if r.around is not None:
+            boxes = [b for e in model.equipment if e.tag in placed_pos
+                     for b in _row_boxes(e, ids, placed_pos[e.tag])]  # fmt: skip
+            whole = fp.bounds(boxes)
+            if whole is None:
+                whole = (-1.0, 1.0, 0.0, 0.0, -1.0, 1.0)
+            m = BUILDING_MARGIN_M
+            length = math.ceil((whole[1] - whole[0] + 2 * m) * 2) / 2
+            width = math.ceil((whole[5] - whole[4] + 2 * m) * 2) / 2
+            centre = ((whole[0] + whole[1]) / 2, _floor(model, placed_pos, boxes),
+                      (whole[4] + whole[5]) / 2)  # fmt: skip
+            pieces.append((stem, centre, 0.0, [length, size[1], width]))
+            laid.append(stem)
+            src = "laid out by openfactory layout round the plant"
+        elif r.to is not None and r.layout is not None:
+            (sx, sy, sz), _ = at_layout(r.layout)
+            (ex, _, ez), _ = at_layout(r.to)
+            run = math.hypot(ex - sx, ez - sz)
+            n = max(1, math.ceil(run / tk.WALL_PANEL_MAX_M - 1e-9))
+            heading = tk._heading(math.degrees(math.atan2(-(ez - sz), ex - sx)))
+            for i in range(n):
+                f = (i + 0.5) / n
+                at = (sx + (ex - sx) * f, sy, sz + (ez - sz) * f)
+                pieces.append((f"{stem}_{i + 1:02d}", at, heading, [run / n, *size[1:]]))
+            src = f"along a wall line on {r.layout.sheet}"
+        else:
+            offsets = [(dx, dy) for dx in r.grid.x for dy in r.grid.y] if r.grid else [(0.0, 0.0)]
+            numbered = r.grid is not None and len(offsets) > 1
+            for i, (dx, dy) in enumerate(offsets):
+                if r.layout is not None:
+                    at, heading = at_layout(r.layout, dx, dy)
+                else:
+                    x, y, z = r.at  # type: ignore[misc]
+                    at, heading = (x + dx, y, z - dy), 0.0
+                sid = f"{stem}_{i + 1:02d}" if numbered else stem
+                pieces.append((sid, at, heading, size))
+            src = f"from {r.layout.sheet} dimensions" if r.layout else "in scene metres"
+        for sid, at, heading, piece_size in pieces:
+            note = f"takeoff {r.row} {r.tag} ({r.shape}"
+            note += f", {LAID_OUT}: round the plant)" if r.around else ")"
+            out.append(f"  - id: {sid}  " + comment(note))
+            out.append("    type: scenery")
+            out.append(f"    shape: {r.shape}")
+            out.append(f"    description: {flow(r.description)}")
+            out.append(f"    position: {flow([_num(v) for v in at])}")
+            if heading:
+                out.append(f"    rotation_deg: {flow(_num(heading))}")
+            if r.around:
+                out.append("    laid_out: true")
+            out.append(f"    size: {flow([_num(v) for v in piece_size])}")
+            for key, val in params.items():
+                out.append(f"    {key}: {flow(val)}")
+        positions.setdefault(src, []).append(r.row)
+        if r.around:
+            outcomes[r.row] = Outcome(r.row, "laid out", stem)
+        elif r.confidence == "assumed":
+            outcomes[r.row] = Outcome(r.row, "assumed", r.tag)
+        else:
+            outcomes[r.row] = Outcome(r.row, "placed")
+    return out, laid
+
+
+def _row_boxes(
+    e: Equipment, ids: dict[str, str], pos: tuple[tuple[float, float, float], float]
+) -> list[Any]:
+    """An equipment row's body boxes where it was placed (a building stands clear of them)."""
+    from openfactory.core import footprints as fp
+
+    cfg = row_config(e, ids)
+    cfg.position, cfg.rotation_deg = list(pos[0]), pos[1]
+    try:
+        return fp.boxes(cfg, e.type)
+    except Exception:  # noqa: BLE001 - a stand-in or an odd row: its position alone
+        x, y, z = pos[0]
+        return [(x, x, y, y, z, z)]
+
+
+def _floor(model: Takeoff, placed_pos: dict[str, Any], boxes: list[Any]) -> float:
+    """The plant's floor, as the viewer sets it (web/src/components/index.ts, floorFor): 0.75 m
+    under the lowest conveyor top, else under the lowest body."""
+    from openfactory.takeoff import RAIL_CONVEYORS
+
+    tops = [placed_pos[e.tag][0][1] for e in model.equipment
+            if e.type in RAIL_CONVEYORS and e.tag in placed_pos]  # fmt: skip
+    lowest = min((b[2] for b in boxes), default=0.0)
+    return _num(min(min(tops) - 0.75, lowest) if tops else lowest)
 
 
 def _drawn_position(

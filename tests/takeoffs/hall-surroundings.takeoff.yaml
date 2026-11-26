@@ -1,0 +1,32 @@
+# Test fixture (PLAN 5.11): a heated tank emptied by a pump, laid out by openfactory layout, with
+# the surroundings a layout drawing shows: a column grid, a platform, a wall line, and a building
+# frame laid out round the plant. Made up for the tests, from no customer drawing. Not a shipped
+# scene. Training and demo use only. Not a safety-rated simulation.
+takeoff: "0.1"
+plant: {name: hall-surroundings, description: A heated tank and its pump in a building with a mezzanine and a wall.}
+drawings:
+  - {id: P-1, kind: pid, title: Test Heated Tank P&ID, rev: A}
+  - {id: L-1, kind: layout, title: Test Hall Layout, rev: A, frame: {units: mm, datum: [0, 0, 0]}}
+equipment:
+  - {row: EQ-1, tag: TK-1, type: tank, description: Test Heated Tank,
+     params: {diameter: 1.0, height: 1.5, initial_level: 1.0}, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-2, tag: P-1, type: pump, description: Test Transfer Pump, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: EQ-3, tag: DR-1, type: drain, description: Test Transfer Outlet, ref: [{sheet: P-1}], confidence: read, questions: []}
+connections:
+  - {row: CN-1, from: TK-1.bottom, to: P-1.suction, line: 25-W-1, ref: [{sheet: P-1}], confidence: read, questions: []}
+  - {row: CN-2, from: P-1.discharge, to: DR-1, line: 25-W-2, ref: [{sheet: P-1}], confidence: read, questions: []}
+io:
+  - {row: IO-1, equipment: P-1, port: run, signal: DO, ref: [{sheet: P-1}], confidence: read, questions: []}
+surroundings:
+  - {row: SU-1, tag: COL-A, shape: column, description: Test Mezzanine Column,
+     layout: {sheet: L-1, x: 0, y: 6000, elevation: 0}, grid: {x: [0, 3000, 6000], y: [0, 3000]},
+     params: {size: [0.25, 4.0, 0.25]}, ref: [{sheet: L-1, grid: B2}], confidence: read, questions: []}
+  - {row: SU-2, tag: PLT-1, shape: platform, description: Test Access Platform,
+     layout: {sheet: L-1, x: 9500, y: 7500, elevation: 0}, params: {size: [3.0, 2.0, 2.0], stair: "-z"},
+     ref: [{sheet: L-1, grid: C2}], confidence: read, questions: []}
+  - {row: SU-3, tag: WL-1, shape: wall, description: Test Partition Wall,
+     layout: {sheet: L-1, x: -2000, y: -4000, elevation: 0}, to: {sheet: L-1, x: 10000, y: -4000, elevation: 0},
+     params: {size: [6.0, 3.0, 0.15]}, ref: [{sheet: L-1, grid: A1}], confidence: read, questions: []}
+  - {row: SU-4, tag: BLDG-1, shape: building, description: Test Process Hall Frame,
+     around: plant, params: {size: [1.0, 6.0, 1.0], bay_m: 6.0}, ref: [{sheet: L-1}], confidence: assumed,
+     questions: []}

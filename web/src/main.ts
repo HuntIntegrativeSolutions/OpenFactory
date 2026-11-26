@@ -56,6 +56,10 @@ import { aimPlan, grow, linkTouches, lookTargets, panelsShown, parseView, planFr
 import { isJump, ReplayBar } from "./replaybar";
 import { boundTags, LABEL_MODES, labelLines, parseLabels, showsValues, stackLabels, watchLine, type LabelMode, type LabelRect } from "./labels";
 import { applyShadowRoles, buildStage, editOverlay, Lighting } from "./lighting";
+import { SurroundingBatches } from "./surroundings";
+import { initialSetting, PALETTE, readSetting, rememberSetting, SETTING_TOOLTIP, SETTINGS, type Setting } from "./setting";
+import { tintStage, type Stage } from "./stage";
+import { StaticShadows } from "./staticshadow";
 import { initialQuality, isAutomatedBrowser, QUALITIES, QUALITY_TOOLTIP, readStored, remember, type Quality } from "./quality";
 
 /** localStorage, or null where reading it throws (blocked site data). */
@@ -137,12 +141,17 @@ const hud = document.createElement("div");
 hud.id = "hud";
 hud.style.cssText =
   `position:absolute;top:12px;left:16px;font:14px/1.45 Arial,sans-serif;color:${cssColor("normalText")};` +
-  "pointer-events:none;white-space:pre";
+  // a dark translucent plate, as the labels have, so the text reads over the light floor (4.15a)
+  "pointer-events:none;white-space:pre;background:rgba(31,42,54,0.75);border-radius:3px;padding:4px 8px";
 hud.textContent = "OpenFactory: connecting…";
 app.appendChild(hud);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(ISA101.background);
+// PLAN 4.15a: the setting, light (the default) or dark; kept in the viewer, never in the scene
+let setting: Setting = initialSetting(window.location.search, readSetting(storage()));
+window.__openfactory.setting = setting;
+// behind the sky (stage.ts), and all there is in the plan view: the horizon's colour
+scene.background = new THREE.Color(PALETTE[setting].horizon);
 // Lighting by quality level (PLAN 4.14, web/src/lighting.ts). The environment is three's own
 // RoomEnvironment (MIT, in the three package), prefiltered once, the first time a level needs it.
 const lighting = new Lighting(renderer, scene, () => {
@@ -153,7 +162,13 @@ const lighting = new Lighting(renderer, scene, () => {
 });
 let quality: Quality = initialQuality(window.location.search, readStored(storage()), isAutomatedBrowser(navigator));
 lighting.apply(quality);
+lighting.setGround(PALETTE[setting].ground);
 window.__openfactory.quality = quality;
+// PLAN 5.11: surroundings drawn as instances, their shadows made once; ?staticshadows=off draws
+// every caster every frame, as before 5.11 (for measuring the difference)
+const surroundings = new SurroundingBatches();
+const staticShadows = new StaticShadows(renderer, scene, lighting.sun);
+staticShadows.enabled = new URLSearchParams(window.location.search).get("staticshadows") !== "off";
 
 /** The quality control (PLAN 4.14): low, standard, high; a choice made here is remembered. */
 const qualityControl = document.createElement("select");
@@ -169,9 +184,27 @@ qualityControl.addEventListener("change", () => {
   quality = qualityControl.value as Quality;
   remember(storage(), quality);
   lighting.apply(quality);
+  if (stage) tintStage(stage, setting, quality); // PLAN 4.15a: the floor alike at every level
+  staticShadows.invalidate();
   window.__openfactory.quality = quality;
 });
 app.appendChild(qualityControl);
+
+/** The setting control (PLAN 4.15a): light or dark; a choice made here is remembered. */
+const settingControl = document.createElement("select");
+settingControl.id = "setting";
+settingControl.title = SETTING_TOOLTIP;
+settingControl.style.cssText =
+  `position:absolute;bottom:12px;left:580px;font:12px Arial,sans-serif;color:${cssColor("normalText")};` +
+  "background:#1f2937;border:1px solid #4b5563;border-radius:3px;padding:2px 4px";
+for (const s of SETTINGS) settingControl.add(new Option(`setting: ${s}`, s));
+settingControl.value = setting;
+settingControl.addEventListener("change", () => {
+  setting = settingControl.value as Setting;
+  rememberSetting(storage(), setting);
+  applySetting();
+});
+app.appendChild(settingControl);
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 200);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -374,13 +407,54 @@ window.__openfactory.labels = labelMode;
 
 function renderLabel(id: string, entry: LabelEntry): void {
   const values = showsValues(doc?.components.length ?? 0, id, valueFocus);
-  const lines = labelLines(labelMode, id, tagsOf.get(id) ?? [], lastFrame?.io ?? null, entry.fault, values);
+  // PLAN 5.11: a surrounding's label shows only while it is selected, so pieces never pile up
+  const quiet = surroundingIds.has(id) && id !== selectedLive && id !== editorSelected;
+  const lines = quiet ? null : labelLines(labelMode, id, tagsOf.get(id) ?? [], lastFrame?.io ?? null, entry.fault, values);
   const shown = lines ? lines.join("\n") : null;
   if (shown === entry.shown) return;
   entry.shown = shown;
   entry.label.visible = shown !== null; // the CSS2D renderer hides an invisible object's element
   if (shown !== null) entry.text.textContent = shown;
   stackDue = true;
+}
+
+/** The stage the plant stands on (stage.ts), where it was last built: its floor and the plant's bounds. */
+let stage: Stage | null = null;
+let stageAt: { floorY: number; bounds: THREE.Box3 } | null = null;
+
+/** Build the stage for the current setting, replacing the one there (PLAN 4.15a). */
+function placeStage(): void {
+  if (!stageAt) return;
+  if (stage) {
+    for (const o of [stage.floor, stage.grid, stage.sky, stage.lanes]) {
+      scene.remove(o);
+      o.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+    }
+    plant = plant.filter((o) => ![stage!.floor, stage!.grid, stage!.sky, stage!.lanes].includes(o));
+  }
+  stage = buildStage(stageAt.floorY, setting, stageAt.bounds);
+  tintStage(stage, setting, quality);
+  scene.add(stage.floor, stage.grid, stage.sky, stage.lanes);
+  plant.push(stage.floor, stage.grid, stage.sky, stage.lanes);
+}
+
+/** Switch to the current setting: the stage, the background behind it, the light from below. */
+function applySetting(): void {
+  (scene.background as THREE.Color).setHex(PALETTE[setting].horizon);
+  lighting.setGround(PALETTE[setting].ground);
+  window.__openfactory.setting = setting;
+  placeStage();
+}
+
+/** Surroundings (PLAN 5.11) in the scene, and the component the editor has selected. */
+const surroundingIds = new Set<string>();
+let editorSelected: string | null = null;
+
+/** The views to frame and to fit the sun to: the plant, not the building round it (PLAN 5.11),
+ * unless the scene is only surroundings. */
+function plantViews(): ComponentView[] {
+  const plantOnly = views.filter((v) => !surroundingIds.has(v.id));
+  return plantOnly.length ? plantOnly : views;
 }
 
 function renderLabels(): void {
@@ -456,14 +530,18 @@ function clearScene(): void {
     scene.remove(object);
   }
   plant = [];
+  stage = null;
   views = [];
   labelsById.clear();
+  surroundings.clear();
+  surroundingIds.clear();
 }
 
 function buildScene(doc: SceneDocument, frame = true): void {
   burnerBanner.update(doc.components.map((g) => g.type)); // PLAN 5.8c, ADR-0007 decision 9
   const floorY = floorFor(doc.components);
   views = doc.components.map((g) => buildComponent(g, { floorY }));
+  for (const v of views) if (v.object.userData.surrounding) surroundingIds.add(v.id);
   tagsOf = boundTags(doc);
   for (const view of views) {
     scene.add(view.object);
@@ -475,14 +553,49 @@ function buildScene(doc: SceneDocument, frame = true): void {
     renderLabel(view.id, entry);
     applyShadowRoles(view.object);
   }
-  const { floor, grid } = buildStage(floorY);
-  scene.add(floor, grid);
-  plant = [...views.map((v) => v.object), floor, grid];
-  const bounds = framedBounds(views.map((v) => v.object));
+  // PLAN 5.11: every surrounding's parts as a few instanced meshes; their shadows made once
+  surroundings.build(views);
+  scene.add(surroundings.group);
+  staticShadows.setStatics(surroundings.batches);
+  window.__openfactory.surroundings = { pieces: surroundingIds.size, batches: surroundings.batches.length, instances: surroundings.instances };
+  plant = [...views.map((v) => v.object), surroundings.group];
+  const bounds = framedBounds(plantViews().map((v) => v.object));
+  // PLAN 4.15a: the floor, sky and lane markings of the current setting, round the plant
+  stageAt = { floorY, bounds: plantBox() };
+  placeStage();
   if (frame) frameCamera(bounds);
   // the shadow camera covers the plant down to the floor its shadows land on (PLAN 4.14), after
-  // every rebuild, edits included, even when the camera stays where the user left it
-  lighting.fit(bounds.clone().expandByPoint(bounds.getCenter(new THREE.Vector3()).setY(floorY)));
+  // every rebuild, edits included, even when the camera stays where the user left it; the
+  // surroundings it covers are those within SURROUNDINGS_SHADOW_M of the plant (PLAN 5.11)
+  lighting.fit(shadowBounds(bounds).expandByPoint(bounds.getCenter(new THREE.Vector3()).setY(floorY)));
+  staticShadows.invalidate();
+}
+
+/** The plant's own bounds (no surroundings, no labels), for the lane markings (PLAN 4.15a). */
+function plantBox(): THREE.Box3 {
+  const box = new THREE.Box3();
+  for (const v of plantViews()) box.expandByObject(v.object);
+  return box;
+}
+
+/** How far round the plant the sun's shadow camera reaches for surroundings, m (PLAN 5.11). */
+const SURROUNDINGS_SHADOW_M = 3;
+
+/** The plant's bounds grown to take in the parts of the surroundings near it (PLAN 5.11). */
+function shadowBounds(plantBounds: THREE.Box3): THREE.Box3 {
+  const out = plantBounds.clone();
+  if (out.isEmpty() || plantViews() === views) return out;
+  const near = plantBounds.clone().expandByScalar(SURROUNDINGS_SHADOW_M);
+  const box = new THREE.Box3();
+  for (const v of views) {
+    if (!surroundingIds.has(v.id)) continue;
+    for (const proxy of v.object.children) {
+      if (!(proxy as THREE.Mesh).isMesh) continue;
+      box.setFromObject(proxy);
+      if (box.intersectsBox(near)) out.union(box.intersect(near));
+    }
+  }
+  return out;
 }
 
 /** Next selector position on a click: a -> b -> a, or a -> center -> b -> a with 3 positions. */
@@ -765,7 +878,7 @@ function frameLine(): string {
   if (mean === null || p95 === null) return "frame: measuring";
   return `frame ${mean.toFixed(1)} ms (${(1000 / mean).toFixed(0)} fps), p95 ${p95.toFixed(1)} ms   ` +
     `render ${frameStats.renderMs.toFixed(1)} ms   state ${stateCost.renderMs.toFixed(1)} ms   ` +
-    `draw calls ${renderer.info.render.calls}   quality ${quality}`;
+    `draw calls ${renderer.info.render.calls}   quality ${quality}   view: ${setting}, status`; // which view (PLAN 4.15a, docs/look.md)
 }
 
 /**
@@ -1385,8 +1498,10 @@ async function startEditor(): Promise<void> {
   };
   const select = (id: string | null) => {
     selectedId = id;
+    editorSelected = id; // a surrounding's label shows while it is selected (PLAN 5.11)
     panel.select(id);
     highlight();
+    renderLabels();
   };
   /** The floor point (y 0, the plant's datum) at the centre of the uncovered view. */
   const viewCentre = (): THREE.Vector3 => {
@@ -1419,7 +1534,7 @@ async function startEditor(): Promise<void> {
   const visible = (): VisibleArea => ({ width: window.innerWidth, height: window.innerHeight, covered: viewShiftPx });
   /** PLAN 4.1j item 5: frame every drawn component in that part of the window. */
   const fitView = () => {
-    const bounds = framedBounds(views.map((v) => v.object));
+    const bounds = framedBounds(plantViews().map((v) => v.object));
     if (bounds.isEmpty()) return;
     const pose = fitPose(bounds, camera.fov, visible());
     camera.position.copy(pose.position);
@@ -1530,6 +1645,10 @@ async function startEditor(): Promise<void> {
     }
     if (outline instanceof THREE.BoxHelper) outline.update();
     else if (outline) outline.box.copy(boundsOf(dragStart.objects.map(([o]) => o)));
+    if (dragStart.objects.some(([o]) => o.userData.surrounding)) {
+      surroundings.sync(); // PLAN 5.11: the instances follow the dragged piece, and its shadow
+      staticShadows.invalidate();
+    }
     candidate = snapFor();
     panel.status.snapping = candidate ? `${candidate.mine} -> ${candidate.theirs.id}.${candidate.theirs.port}` : null;
     railDrop = candidate ? null : railFor();
@@ -1625,8 +1744,11 @@ renderer.setAnimationLoop((now) => {
   status.frameP95Ms = frameStats.p95Ms;
   status.renderMs = frameStats.renderMs;
   status.drawCalls = renderer.info.render.calls;
+  staticShadows.endFrame(); // PLAN 5.11: the shadow pass's share of drawCalls this frame
+  status.shadowCalls = staticShadows.lastCalls;
+  status.shadowCaptures = staticShadows.captures;
   if (flight && !flight.done) {
-    flight.record(now, renderer.info.render.calls, renderer.info.render.triangles);
+    flight.record(now, renderer.info.render.calls, renderer.info.render.triangles, staticShadows.lastCalls);
     if (flight.done) status.flight = flight.summary();
   }
 });

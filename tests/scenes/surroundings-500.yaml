@@ -1,0 +1,534 @@
+# PLAN 5.11 sample (tests and tools/flight.py only, not a shipped scene): 500 pieces of scenery
+# round a short belt line, for counting draw calls and the shadow pass. A hall frame, a mezzanine
+# of 60 columns and 60 beams, 20 access platforms, 60 partition panels, 40 pipe rack bays, 150
+# cabinets and 109 motors. Run it with every output forced on (tools/flight.py does). Training and
+# demo use only. Not a safety-rated simulation.
+openfactory: "0.1"
+scene:
+  name: surroundings-500
+  description: A short belt line in a hall of 500 pieces of scenery, to count draw calls.
+  seed: 1
+components:
+  - id: CONV_01
+    type: belt_conveyor
+    description: Sample Line Belt Conveyor
+    position: [-4.0, 0, 0]
+    length: 8.0
+    width: 0.5
+    speed_mps: 0.5
+    io:
+      run: CONV_01_RUN_DO
+  - id: EMT_01
+    type: box_emitter
+    description: Sample Line Box Source
+    position: [-3.8, 0.2, 0]
+    interval_s: 2.0
+    parts:
+      - {name: box, size: [0.3, 0.2, 0.3], weight: 1.0}
+    io:
+      enable: EMT_01_EN_DO
+  - id: REM_01
+    type: part_remover
+    description: Sample Line Discharge Part Remover
+    position: [4.1, 0, 0]
+    size: [0.3, 1.0, 0.5]
+  - {id: BLDG_01, type: scenery, shape: building, description: Process Hall Building Frame, position: [0, -0.75, 0], size: [38.0, 8.0, 36.0], bay_m: 6.0, wall_m: 1.2}
+  - {id: COL_001, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-15, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_002, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-15, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_003, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-15, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_004, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-15, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_005, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-15, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_006, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-15, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_007, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-12, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_008, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-12, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_009, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-12, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_010, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-12, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_011, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-12, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_012, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-12, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_013, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-9, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_014, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-9, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_015, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-9, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_016, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-9, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_017, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-9, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_018, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-9, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_019, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-6, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_020, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-6, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_021, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-6, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_022, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-6, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_023, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-6, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_024, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-6, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_025, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-3, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_026, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-3, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_027, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-3, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_028, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-3, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_029, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-3, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_030, type: scenery, shape: column, description: Mezzanine Steel Column, position: [-3, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_031, type: scenery, shape: column, description: Mezzanine Steel Column, position: [0, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_032, type: scenery, shape: column, description: Mezzanine Steel Column, position: [0, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_033, type: scenery, shape: column, description: Mezzanine Steel Column, position: [0, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_034, type: scenery, shape: column, description: Mezzanine Steel Column, position: [0, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_035, type: scenery, shape: column, description: Mezzanine Steel Column, position: [0, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_036, type: scenery, shape: column, description: Mezzanine Steel Column, position: [0, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_037, type: scenery, shape: column, description: Mezzanine Steel Column, position: [3, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_038, type: scenery, shape: column, description: Mezzanine Steel Column, position: [3, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_039, type: scenery, shape: column, description: Mezzanine Steel Column, position: [3, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_040, type: scenery, shape: column, description: Mezzanine Steel Column, position: [3, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_041, type: scenery, shape: column, description: Mezzanine Steel Column, position: [3, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_042, type: scenery, shape: column, description: Mezzanine Steel Column, position: [3, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_043, type: scenery, shape: column, description: Mezzanine Steel Column, position: [6, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_044, type: scenery, shape: column, description: Mezzanine Steel Column, position: [6, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_045, type: scenery, shape: column, description: Mezzanine Steel Column, position: [6, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_046, type: scenery, shape: column, description: Mezzanine Steel Column, position: [6, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_047, type: scenery, shape: column, description: Mezzanine Steel Column, position: [6, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_048, type: scenery, shape: column, description: Mezzanine Steel Column, position: [6, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_049, type: scenery, shape: column, description: Mezzanine Steel Column, position: [9, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_050, type: scenery, shape: column, description: Mezzanine Steel Column, position: [9, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_051, type: scenery, shape: column, description: Mezzanine Steel Column, position: [9, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_052, type: scenery, shape: column, description: Mezzanine Steel Column, position: [9, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_053, type: scenery, shape: column, description: Mezzanine Steel Column, position: [9, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_054, type: scenery, shape: column, description: Mezzanine Steel Column, position: [9, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: COL_055, type: scenery, shape: column, description: Mezzanine Steel Column, position: [12, -0.75, -16], size: [0.25, 4.0, 0.25]}
+  - {id: COL_056, type: scenery, shape: column, description: Mezzanine Steel Column, position: [12, -0.75, -14], size: [0.25, 4.0, 0.25]}
+  - {id: COL_057, type: scenery, shape: column, description: Mezzanine Steel Column, position: [12, -0.75, -12], size: [0.25, 4.0, 0.25]}
+  - {id: COL_058, type: scenery, shape: column, description: Mezzanine Steel Column, position: [12, -0.75, -10], size: [0.25, 4.0, 0.25]}
+  - {id: COL_059, type: scenery, shape: column, description: Mezzanine Steel Column, position: [12, -0.75, -8], size: [0.25, 4.0, 0.25]}
+  - {id: COL_060, type: scenery, shape: column, description: Mezzanine Steel Column, position: [12, -0.75, -6], size: [0.25, 4.0, 0.25]}
+  - {id: BM_001, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-15, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_002, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-15, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_003, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-15, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_004, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-15, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_005, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-15, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_006, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-15, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_007, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-12, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_008, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-12, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_009, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-12, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_010, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-12, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_011, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-12, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_012, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-12, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_013, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-9, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_014, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-9, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_015, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-9, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_016, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-9, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_017, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-9, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_018, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-9, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_019, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-6, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_020, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-6, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_021, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-6, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_022, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-6, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_023, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-6, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_024, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-6, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_025, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-3, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_026, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-3, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_027, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-3, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_028, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-3, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_029, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-3, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_030, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [-3, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_031, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [0, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_032, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [0, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_033, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [0, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_034, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [0, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_035, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [0, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_036, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [0, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_037, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [3, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_038, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [3, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_039, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [3, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_040, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [3, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_041, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [3, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_042, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [3, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_043, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [6, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_044, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [6, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_045, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [6, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_046, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [6, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_047, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [6, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_048, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [6, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_049, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [9, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_050, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [9, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_051, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [9, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_052, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [9, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_053, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [9, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_054, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [9, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_055, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [12, 2.9, -15], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_056, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [12, 2.9, -13], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_057, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [12, 2.9, -11], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_058, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [12, 2.9, -9], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_059, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [12, 2.9, -7], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: BM_060, type: scenery, shape: beam, description: Mezzanine Steel Beam, position: [12, 2.9, -5], size: [2.0, 0.35, 0.2], rotation_deg: 90}
+  - {id: PLT_001, type: scenery, shape: platform, description: Access Platform, position: [-16, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "+x"}
+  - {id: PLT_002, type: scenery, shape: platform, description: Access Platform, position: [-12.6, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "-x"}
+  - {id: PLT_003, type: scenery, shape: platform, description: Access Platform, position: [-9.2, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "+z"}
+  - {id: PLT_004, type: scenery, shape: platform, description: Access Platform, position: [-5.8, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "-z"}
+  - {id: PLT_005, type: scenery, shape: platform, description: Access Platform, position: [-2.4, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "none"}
+  - {id: PLT_006, type: scenery, shape: platform, description: Access Platform, position: [1, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "+x"}
+  - {id: PLT_007, type: scenery, shape: platform, description: Access Platform, position: [4.4, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "-x"}
+  - {id: PLT_008, type: scenery, shape: platform, description: Access Platform, position: [7.8, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "+z"}
+  - {id: PLT_009, type: scenery, shape: platform, description: Access Platform, position: [11.2, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "-z"}
+  - {id: PLT_010, type: scenery, shape: platform, description: Access Platform, position: [14.6, -0.75, 6], size: [2.4, 1.6, 1.6], stair: "none"}
+  - {id: PLT_011, type: scenery, shape: platform, description: Access Platform, position: [-16, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "+x"}
+  - {id: PLT_012, type: scenery, shape: platform, description: Access Platform, position: [-12.6, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "-x"}
+  - {id: PLT_013, type: scenery, shape: platform, description: Access Platform, position: [-9.2, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "+z"}
+  - {id: PLT_014, type: scenery, shape: platform, description: Access Platform, position: [-5.8, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "-z"}
+  - {id: PLT_015, type: scenery, shape: platform, description: Access Platform, position: [-2.4, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "none"}
+  - {id: PLT_016, type: scenery, shape: platform, description: Access Platform, position: [1, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "+x"}
+  - {id: PLT_017, type: scenery, shape: platform, description: Access Platform, position: [4.4, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "-x"}
+  - {id: PLT_018, type: scenery, shape: platform, description: Access Platform, position: [7.8, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "+z"}
+  - {id: PLT_019, type: scenery, shape: platform, description: Access Platform, position: [11.2, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "-z"}
+  - {id: PLT_020, type: scenery, shape: platform, description: Access Platform, position: [14.6, -0.75, 10], size: [2.4, 1.6, 1.6], stair: "none"}
+  - {id: WL_001, type: scenery, shape: wall, description: Partition Wall Panel, position: [-16.8, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_002, type: scenery, shape: wall, description: Partition Wall Panel, position: [-15.6, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_003, type: scenery, shape: wall, description: Partition Wall Panel, position: [-14.4, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_004, type: scenery, shape: wall, description: Partition Wall Panel, position: [-13.2, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_005, type: scenery, shape: wall, description: Partition Wall Panel, position: [-12, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_006, type: scenery, shape: wall, description: Partition Wall Panel, position: [-10.8, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_007, type: scenery, shape: wall, description: Partition Wall Panel, position: [-9.6, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_008, type: scenery, shape: wall, description: Partition Wall Panel, position: [-8.4, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_009, type: scenery, shape: wall, description: Partition Wall Panel, position: [-7.2, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_010, type: scenery, shape: wall, description: Partition Wall Panel, position: [-6, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_011, type: scenery, shape: wall, description: Partition Wall Panel, position: [-4.8, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_012, type: scenery, shape: wall, description: Partition Wall Panel, position: [-3.6, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_013, type: scenery, shape: wall, description: Partition Wall Panel, position: [-2.4, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_014, type: scenery, shape: wall, description: Partition Wall Panel, position: [-1.2, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_015, type: scenery, shape: wall, description: Partition Wall Panel, position: [2.10942e-15, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_016, type: scenery, shape: wall, description: Partition Wall Panel, position: [1.2, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_017, type: scenery, shape: wall, description: Partition Wall Panel, position: [2.4, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_018, type: scenery, shape: wall, description: Partition Wall Panel, position: [3.6, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_019, type: scenery, shape: wall, description: Partition Wall Panel, position: [4.8, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_020, type: scenery, shape: wall, description: Partition Wall Panel, position: [6, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_021, type: scenery, shape: wall, description: Partition Wall Panel, position: [7.2, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_022, type: scenery, shape: wall, description: Partition Wall Panel, position: [8.4, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_023, type: scenery, shape: wall, description: Partition Wall Panel, position: [9.6, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_024, type: scenery, shape: wall, description: Partition Wall Panel, position: [10.8, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_025, type: scenery, shape: wall, description: Partition Wall Panel, position: [12, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_026, type: scenery, shape: wall, description: Partition Wall Panel, position: [13.2, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_027, type: scenery, shape: wall, description: Partition Wall Panel, position: [14.4, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_028, type: scenery, shape: wall, description: Partition Wall Panel, position: [15.6, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_029, type: scenery, shape: wall, description: Partition Wall Panel, position: [16.8, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_030, type: scenery, shape: wall, description: Partition Wall Panel, position: [18, -0.75, 13.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_031, type: scenery, shape: wall, description: Partition Wall Panel, position: [-16.8, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_032, type: scenery, shape: wall, description: Partition Wall Panel, position: [-15.6, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_033, type: scenery, shape: wall, description: Partition Wall Panel, position: [-14.4, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_034, type: scenery, shape: wall, description: Partition Wall Panel, position: [-13.2, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_035, type: scenery, shape: wall, description: Partition Wall Panel, position: [-12, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_036, type: scenery, shape: wall, description: Partition Wall Panel, position: [-10.8, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_037, type: scenery, shape: wall, description: Partition Wall Panel, position: [-9.6, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_038, type: scenery, shape: wall, description: Partition Wall Panel, position: [-8.4, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_039, type: scenery, shape: wall, description: Partition Wall Panel, position: [-7.2, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_040, type: scenery, shape: wall, description: Partition Wall Panel, position: [-6, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_041, type: scenery, shape: wall, description: Partition Wall Panel, position: [-4.8, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_042, type: scenery, shape: wall, description: Partition Wall Panel, position: [-3.6, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_043, type: scenery, shape: wall, description: Partition Wall Panel, position: [-2.4, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_044, type: scenery, shape: wall, description: Partition Wall Panel, position: [-1.2, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_045, type: scenery, shape: wall, description: Partition Wall Panel, position: [2.10942e-15, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_046, type: scenery, shape: wall, description: Partition Wall Panel, position: [1.2, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_047, type: scenery, shape: wall, description: Partition Wall Panel, position: [2.4, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_048, type: scenery, shape: wall, description: Partition Wall Panel, position: [3.6, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_049, type: scenery, shape: wall, description: Partition Wall Panel, position: [4.8, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_050, type: scenery, shape: wall, description: Partition Wall Panel, position: [6, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_051, type: scenery, shape: wall, description: Partition Wall Panel, position: [7.2, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_052, type: scenery, shape: wall, description: Partition Wall Panel, position: [8.4, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_053, type: scenery, shape: wall, description: Partition Wall Panel, position: [9.6, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_054, type: scenery, shape: wall, description: Partition Wall Panel, position: [10.8, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_055, type: scenery, shape: wall, description: Partition Wall Panel, position: [12, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_056, type: scenery, shape: wall, description: Partition Wall Panel, position: [13.2, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_057, type: scenery, shape: wall, description: Partition Wall Panel, position: [14.4, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_058, type: scenery, shape: wall, description: Partition Wall Panel, position: [15.6, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_059, type: scenery, shape: wall, description: Partition Wall Panel, position: [16.8, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: WL_060, type: scenery, shape: wall, description: Partition Wall Panel, position: [18, -0.75, 15.5], size: [1.2, 3.0, 0.15]}
+  - {id: PR_001, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-16.1, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_002, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-14.3, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_003, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-12.5, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_004, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-10.7, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_005, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-8.9, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_006, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-7.1, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_007, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-5.3, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_008, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-3.5, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_009, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-1.7, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_010, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [0.1, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_011, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [1.9, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_012, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [3.7, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_013, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [5.5, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_014, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [7.3, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_015, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [9.1, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_016, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [10.9, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_017, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [12.7, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_018, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [14.5, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_019, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [16.3, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_020, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [18.1, -0.75, -3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_021, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-16.1, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_022, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-14.3, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_023, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-12.5, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_024, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-10.7, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_025, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-8.9, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_026, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-7.1, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_027, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-5.3, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_028, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-3.5, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_029, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [-1.7, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_030, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [0.1, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_031, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [1.9, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_032, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [3.7, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_033, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [5.5, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_034, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [7.3, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_035, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [9.1, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_036, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [10.9, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_037, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [12.7, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_038, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [14.5, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_039, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [16.3, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: PR_040, type: scenery, shape: pipe_rack, description: Utility Pipe Rack Bay, position: [18.1, -0.75, 3.5], size: [1.8, 3.2, 1.2], tiers: 2, pipes: 3}
+  - {id: MCC_001, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16.8, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_002, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_003, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-15.2, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_004, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-14.4, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_005, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-13.6, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_006, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12.8, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_007, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_008, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-11.2, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_009, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-10.4, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_010, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-9.6, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_011, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8.8, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_012, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_013, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-7.2, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_014, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-6.4, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_015, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-5.6, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_016, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4.8, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_017, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_018, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-3.2, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_019, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-2.4, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_020, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-1.6, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_021, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-0.8, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_022, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_023, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0.8, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_024, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [1.6, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_025, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [2.4, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_026, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [3.2, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_027, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_028, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4.8, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_029, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [5.6, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_030, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [6.4, -0.75, -18.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_031, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16.8, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_032, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_033, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-15.2, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_034, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-14.4, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_035, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-13.6, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_036, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12.8, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_037, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_038, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-11.2, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_039, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-10.4, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_040, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-9.6, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_041, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8.8, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_042, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_043, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-7.2, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_044, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-6.4, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_045, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-5.6, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_046, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4.8, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_047, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_048, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-3.2, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_049, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-2.4, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_050, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-1.6, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_051, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-0.8, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_052, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_053, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0.8, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_054, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [1.6, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_055, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [2.4, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_056, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [3.2, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_057, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_058, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4.8, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_059, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [5.6, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_060, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [6.4, -0.75, -17.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_061, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16.8, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_062, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_063, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-15.2, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_064, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-14.4, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_065, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-13.6, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_066, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12.8, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_067, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_068, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-11.2, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_069, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-10.4, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_070, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-9.6, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_071, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8.8, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_072, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_073, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-7.2, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_074, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-6.4, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_075, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-5.6, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_076, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4.8, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_077, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_078, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-3.2, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_079, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-2.4, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_080, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-1.6, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_081, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-0.8, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_082, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_083, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0.8, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_084, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [1.6, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_085, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [2.4, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_086, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [3.2, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_087, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_088, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4.8, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_089, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [5.6, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_090, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [6.4, -0.75, -6.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_091, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16.8, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_092, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_093, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-15.2, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_094, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-14.4, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_095, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-13.6, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_096, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12.8, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_097, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_098, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-11.2, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_099, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-10.4, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_100, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-9.6, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_101, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8.8, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_102, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_103, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-7.2, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_104, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-6.4, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_105, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-5.6, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_106, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4.8, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_107, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_108, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-3.2, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_109, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-2.4, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_110, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-1.6, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_111, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-0.8, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_112, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_113, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0.8, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_114, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [1.6, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_115, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [2.4, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_116, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [3.2, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_117, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_118, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4.8, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_119, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [5.6, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_120, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [6.4, -0.75, 17.6], size: [0.8, 2.0, 0.5], rotation_deg: 180}
+  - {id: MCC_121, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16.8, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_122, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-16, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_123, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-15.2, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_124, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-14.4, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_125, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-13.6, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_126, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12.8, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_127, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-12, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_128, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-11.2, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_129, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-10.4, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_130, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-9.6, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_131, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8.8, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_132, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-8, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_133, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-7.2, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_134, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-6.4, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_135, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-5.6, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_136, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4.8, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_137, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-4, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_138, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-3.2, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_139, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-2.4, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_140, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-1.6, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_141, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [-0.8, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_142, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_143, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [0.8, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_144, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [1.6, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_145, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [2.4, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_146, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [3.2, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_147, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_148, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [4.8, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_149, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [5.6, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MCC_150, type: scenery, shape: cabinet, description: Motor Control Cabinet, position: [6.4, -0.75, 18.6], size: [0.8, 2.0, 0.5], rotation_deg: 0}
+  - {id: MTR_001, type: scenery, shape: motor, description: Utility Pump Motor, position: [-17, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_002, type: scenery, shape: motor, description: Utility Pump Motor, position: [-16.1, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_003, type: scenery, shape: motor, description: Utility Pump Motor, position: [-15.2, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_004, type: scenery, shape: motor, description: Utility Pump Motor, position: [-14.3, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_005, type: scenery, shape: motor, description: Utility Pump Motor, position: [-13.4, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_006, type: scenery, shape: motor, description: Utility Pump Motor, position: [-12.5, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_007, type: scenery, shape: motor, description: Utility Pump Motor, position: [-11.6, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_008, type: scenery, shape: motor, description: Utility Pump Motor, position: [-10.7, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_009, type: scenery, shape: motor, description: Utility Pump Motor, position: [-9.8, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_010, type: scenery, shape: motor, description: Utility Pump Motor, position: [-8.9, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_011, type: scenery, shape: motor, description: Utility Pump Motor, position: [-8, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_012, type: scenery, shape: motor, description: Utility Pump Motor, position: [-7.1, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_013, type: scenery, shape: motor, description: Utility Pump Motor, position: [-6.2, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_014, type: scenery, shape: motor, description: Utility Pump Motor, position: [-5.3, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_015, type: scenery, shape: motor, description: Utility Pump Motor, position: [-4.4, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_016, type: scenery, shape: motor, description: Utility Pump Motor, position: [-3.5, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_017, type: scenery, shape: motor, description: Utility Pump Motor, position: [-2.6, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_018, type: scenery, shape: motor, description: Utility Pump Motor, position: [-1.7, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_019, type: scenery, shape: motor, description: Utility Pump Motor, position: [-0.8, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_020, type: scenery, shape: motor, description: Utility Pump Motor, position: [0.1, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_021, type: scenery, shape: motor, description: Utility Pump Motor, position: [1, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_022, type: scenery, shape: motor, description: Utility Pump Motor, position: [1.9, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_023, type: scenery, shape: motor, description: Utility Pump Motor, position: [2.8, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_024, type: scenery, shape: motor, description: Utility Pump Motor, position: [3.7, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_025, type: scenery, shape: motor, description: Utility Pump Motor, position: [4.6, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_026, type: scenery, shape: motor, description: Utility Pump Motor, position: [5.5, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_027, type: scenery, shape: motor, description: Utility Pump Motor, position: [6.4, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_028, type: scenery, shape: motor, description: Utility Pump Motor, position: [7.3, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_029, type: scenery, shape: motor, description: Utility Pump Motor, position: [8.2, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_030, type: scenery, shape: motor, description: Utility Pump Motor, position: [9.1, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_031, type: scenery, shape: motor, description: Utility Pump Motor, position: [10, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_032, type: scenery, shape: motor, description: Utility Pump Motor, position: [10.9, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_033, type: scenery, shape: motor, description: Utility Pump Motor, position: [11.8, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_034, type: scenery, shape: motor, description: Utility Pump Motor, position: [12.7, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_035, type: scenery, shape: motor, description: Utility Pump Motor, position: [13.6, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_036, type: scenery, shape: motor, description: Utility Pump Motor, position: [14.5, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_037, type: scenery, shape: motor, description: Utility Pump Motor, position: [15.4, -0.75, -8.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_038, type: scenery, shape: motor, description: Utility Pump Motor, position: [-17, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_039, type: scenery, shape: motor, description: Utility Pump Motor, position: [-16.1, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_040, type: scenery, shape: motor, description: Utility Pump Motor, position: [-15.2, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_041, type: scenery, shape: motor, description: Utility Pump Motor, position: [-14.3, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_042, type: scenery, shape: motor, description: Utility Pump Motor, position: [-13.4, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_043, type: scenery, shape: motor, description: Utility Pump Motor, position: [-12.5, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_044, type: scenery, shape: motor, description: Utility Pump Motor, position: [-11.6, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_045, type: scenery, shape: motor, description: Utility Pump Motor, position: [-10.7, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_046, type: scenery, shape: motor, description: Utility Pump Motor, position: [-9.8, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_047, type: scenery, shape: motor, description: Utility Pump Motor, position: [-8.9, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_048, type: scenery, shape: motor, description: Utility Pump Motor, position: [-8, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_049, type: scenery, shape: motor, description: Utility Pump Motor, position: [-7.1, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_050, type: scenery, shape: motor, description: Utility Pump Motor, position: [-6.2, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_051, type: scenery, shape: motor, description: Utility Pump Motor, position: [-5.3, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_052, type: scenery, shape: motor, description: Utility Pump Motor, position: [-4.4, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_053, type: scenery, shape: motor, description: Utility Pump Motor, position: [-3.5, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_054, type: scenery, shape: motor, description: Utility Pump Motor, position: [-2.6, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_055, type: scenery, shape: motor, description: Utility Pump Motor, position: [-1.7, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_056, type: scenery, shape: motor, description: Utility Pump Motor, position: [-0.8, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_057, type: scenery, shape: motor, description: Utility Pump Motor, position: [0.1, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_058, type: scenery, shape: motor, description: Utility Pump Motor, position: [1, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_059, type: scenery, shape: motor, description: Utility Pump Motor, position: [1.9, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_060, type: scenery, shape: motor, description: Utility Pump Motor, position: [2.8, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_061, type: scenery, shape: motor, description: Utility Pump Motor, position: [3.7, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_062, type: scenery, shape: motor, description: Utility Pump Motor, position: [4.6, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_063, type: scenery, shape: motor, description: Utility Pump Motor, position: [5.5, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_064, type: scenery, shape: motor, description: Utility Pump Motor, position: [6.4, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_065, type: scenery, shape: motor, description: Utility Pump Motor, position: [7.3, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_066, type: scenery, shape: motor, description: Utility Pump Motor, position: [8.2, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_067, type: scenery, shape: motor, description: Utility Pump Motor, position: [9.1, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_068, type: scenery, shape: motor, description: Utility Pump Motor, position: [10, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_069, type: scenery, shape: motor, description: Utility Pump Motor, position: [10.9, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_070, type: scenery, shape: motor, description: Utility Pump Motor, position: [11.8, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_071, type: scenery, shape: motor, description: Utility Pump Motor, position: [12.7, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_072, type: scenery, shape: motor, description: Utility Pump Motor, position: [13.6, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_073, type: scenery, shape: motor, description: Utility Pump Motor, position: [14.5, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_074, type: scenery, shape: motor, description: Utility Pump Motor, position: [15.4, -0.75, -9.5], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_075, type: scenery, shape: motor, description: Utility Pump Motor, position: [-17, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_076, type: scenery, shape: motor, description: Utility Pump Motor, position: [-16.1, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_077, type: scenery, shape: motor, description: Utility Pump Motor, position: [-15.2, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_078, type: scenery, shape: motor, description: Utility Pump Motor, position: [-14.3, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_079, type: scenery, shape: motor, description: Utility Pump Motor, position: [-13.4, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_080, type: scenery, shape: motor, description: Utility Pump Motor, position: [-12.5, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_081, type: scenery, shape: motor, description: Utility Pump Motor, position: [-11.6, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_082, type: scenery, shape: motor, description: Utility Pump Motor, position: [-10.7, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_083, type: scenery, shape: motor, description: Utility Pump Motor, position: [-9.8, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_084, type: scenery, shape: motor, description: Utility Pump Motor, position: [-8.9, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_085, type: scenery, shape: motor, description: Utility Pump Motor, position: [-8, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_086, type: scenery, shape: motor, description: Utility Pump Motor, position: [-7.1, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_087, type: scenery, shape: motor, description: Utility Pump Motor, position: [-6.2, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_088, type: scenery, shape: motor, description: Utility Pump Motor, position: [-5.3, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_089, type: scenery, shape: motor, description: Utility Pump Motor, position: [-4.4, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_090, type: scenery, shape: motor, description: Utility Pump Motor, position: [-3.5, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_091, type: scenery, shape: motor, description: Utility Pump Motor, position: [-2.6, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_092, type: scenery, shape: motor, description: Utility Pump Motor, position: [-1.7, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_093, type: scenery, shape: motor, description: Utility Pump Motor, position: [-0.8, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_094, type: scenery, shape: motor, description: Utility Pump Motor, position: [0.1, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_095, type: scenery, shape: motor, description: Utility Pump Motor, position: [1, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_096, type: scenery, shape: motor, description: Utility Pump Motor, position: [1.9, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_097, type: scenery, shape: motor, description: Utility Pump Motor, position: [2.8, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_098, type: scenery, shape: motor, description: Utility Pump Motor, position: [3.7, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_099, type: scenery, shape: motor, description: Utility Pump Motor, position: [4.6, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_100, type: scenery, shape: motor, description: Utility Pump Motor, position: [5.5, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_101, type: scenery, shape: motor, description: Utility Pump Motor, position: [6.4, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_102, type: scenery, shape: motor, description: Utility Pump Motor, position: [7.3, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_103, type: scenery, shape: motor, description: Utility Pump Motor, position: [8.2, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_104, type: scenery, shape: motor, description: Utility Pump Motor, position: [9.1, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_105, type: scenery, shape: motor, description: Utility Pump Motor, position: [10, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_106, type: scenery, shape: motor, description: Utility Pump Motor, position: [10.9, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_107, type: scenery, shape: motor, description: Utility Pump Motor, position: [11.8, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_108, type: scenery, shape: motor, description: Utility Pump Motor, position: [12.7, -0.75, 8.2], size: [0.5, 0.35, 0.3]}
+  - {id: MTR_109, type: scenery, shape: motor, description: Utility Pump Motor, position: [13.6, -0.75, 8.2], size: [0.5, 0.35, 0.3]}

@@ -7,11 +7,15 @@
 Each view (:data:`VIEWS`) names a shipped scene, the simulated seconds to run it under its
 stand-in script before the picture, and a camera: an exact one (position and target, metres) or
 ``look`` at a component. Every view is taken at viewer quality high, 1280 by 720, with the panels
-out of the picture and the labels as the view says. The set does not change from run to run, so
-two runs of the same build give pictures a reviewer can compare. ``--list`` prints the views.
+out of the picture and the labels as the view says, in the setting ``--setting`` names (PLAN
+4.15a: light, the viewer's default, or dark). The set does not change from run to run, so two
+runs of the same build give pictures a reviewer can compare. ``--list`` prints the views.
 
 The pictures go to ``--out`` (default ``tools/screenshots/look``, never committed), one PNG per
-view, with ``views.json`` beside them: each view's name, scene, camera and what it is for.
+view, named for the view it shows: ``<view>.<setting>-<belts>.png``, e.g.
+``sorter-overview.light-status.png`` (the belts in the status view; ``realistic`` once that view
+exists, PLAN 4.15b). ``views.json`` beside them gives each picture's file, view, scene, camera,
+setting, belt view and what it is for.
 
 Training and demo tool; not a safety-rated simulation.
 """
@@ -101,7 +105,24 @@ VIEWS: tuple[View, ...] = (
         view="6.0,2.2,1.6,2.2,0.0,-1.8",
     ),
     View("carton-plan", "carton-check-line", 16, "the plan view (top)", view="top"),
+    View(
+        "hall-overview",
+        "sorting-hall",
+        20,
+        "surroundings: a building frame, a platform, cabinets, pipe racks round a line",
+        view="15.0,8.5,13.0,1.5,0.0,-0.5",
+    ),
+    View(
+        "hall-platform",
+        "sorting-hall",
+        20,
+        "surroundings close: the access platform, its stair and handrail, cabinets, a wall",
+        view="7.5,2.6,1.0,3.0,0.3,-4.0",
+    ),
 )
+
+#: The belt views (docs/look.md, "Two views"); only status exists before PLAN 4.15b.
+BELTS = "status"
 
 
 def find(name: str) -> View:
@@ -115,14 +136,19 @@ def scene_path(view: View) -> Path:
     return REPO / "scenes" / f"{view.scene}.yaml"
 
 
-def take(view: View, out: Path) -> Path:
+def file_name(view: View, setting: str) -> str:
+    """The picture's file name: the view, then which setting and belt view it shows."""
+    return f"{view.name}.{setting}-{BELTS}.png"
+
+
+def take(view: View, out: Path, setting: str = "light") -> Path:
     """Take one view's picture with tools/screenshot.py; returns the PNG's path."""
     import screenshot
 
-    png = out / f"{view.name}.png"
+    png = out / file_name(view, setting)
     args = [str(scene_path(view)), "--seconds", str(view.seconds), "--out", str(png),
             "--quality", "high", "--size", "1280x720", "--no-panels",
-            "--labels", view.labels]  # fmt: skip
+            "--labels", view.labels, "--setting", setting]  # fmt: skip
     script = REPO / "examples" / "pyplc" / f"{view.scene}.py"
     if script.is_file():
         args += ["--script", str(script)]
@@ -141,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=REPO / "tools" / "screenshots" / "look")
     parser.add_argument("--only", action="append", default=[], help="a view's name; repeatable")
     parser.add_argument("--list", action="store_true", help="print the views and exit")
+    parser.add_argument("--setting", choices=("light", "dark"), default="light",
+                        help="the view the plant stands in (PLAN 4.15a)")  # fmt: skip
     args = parser.parse_args(argv)
     if args.list:
         for v in VIEWS:
@@ -149,10 +177,10 @@ def main(argv: list[str] | None = None) -> int:
     views = [find(n) for n in args.only] if args.only else list(VIEWS)
     args.out.mkdir(parents=True, exist_ok=True)
     for v in views:
-        print(f"{v.name}: {take(v, args.out)}")
-    (args.out / "views.json").write_text(
-        json.dumps([asdict(v) for v in views], indent=2) + "\n", encoding="utf-8"
-    )
+        print(f"{v.name}: {take(v, args.out, args.setting)}")
+    shown = [{"file": file_name(v, args.setting), **asdict(v), "setting": args.setting,
+              "belts": BELTS} for v in views]  # fmt: skip
+    (args.out / "views.json").write_text(json.dumps(shown, indent=2) + "\n", encoding="utf-8")
     return 0
 
 

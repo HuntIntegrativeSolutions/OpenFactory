@@ -197,7 +197,7 @@ from and drops into in its own `params`, `from` and `to`, by tag. See "Bulk item
 | `pilot_light` | a pilot light | | `on` DO | |
 | `selector_switch` | a selector switch | | `pos_a` DI, `pos_b` DI | |
 | `counter_display` | a numeric display | | `value` AO | |
-| `scenery` | a body with no I/O (a platform, a panel) | | | |
+| `scenery` | a body with no I/O (a panel, an enclosure); structure round the plant goes in `surroundings:` (section 5) | | | |
 | `bin` | a silo, hopper or weigh hopper holding one bulk material | | `level` AI, `weight` AI, `hi_sw` DI, `lo_sw` DI | its own from, to |
 | `bulk_supply` | bulk material arriving from off the drawing (a truck, a line) | | `enable` DO | its own from, to |
 | `bulk_discharge` | bulk material leaving the drawing (a mixer, a mill, a bagger) | | | its own from, to |
@@ -443,6 +443,48 @@ A layout sheet gives positions. Copy them as printed; the tool converts them to 
 Never invent a dimension. A position read off a sheet is `read`; one worked out from other
 dimensions (say, a device at the middle of a belt marked only "centred") is `inferred`, with a
 question.
+
+### Surroundings from the layout sheet (PLAN 5.11)
+
+A layout sheet also shows what stands round the plant: building columns on a grid, platforms,
+walls, cabinets, pipe racks, motors. Take them off as **`surroundings:`** rows, after `io:`.
+They become `scenery` with a `shape` (the [component reference](components.md), `scenery`): no
+I/O, no physics, drawn by the viewer as instances. Leave them out when the person wants only the
+process; put them in for a demo that should look like the plant.
+
+```yaml
+surroundings:
+  - {row: SU-1, tag: COL-A, shape: column, description: Mezzanine Column,
+     layout: {sheet: L-1, x: 0, y: 6000, elevation: 0}, grid: {x: [0, 3000, 6000], y: [0, 3000]},
+     params: {size: [0.25, 4.0, 0.25]}, ref: [{sheet: L-1, grid: B2}], confidence: read, questions: []}
+  - {row: SU-2, tag: PLT-1, shape: platform, description: Access Platform,
+     layout: {sheet: L-1, x: 9500, y: 7500, elevation: 0}, params: {size: [3.0, 2.0, 2.0], stair: "-z"},
+     ref: [{sheet: L-1, grid: C2}], confidence: read, questions: []}
+  - {row: SU-3, tag: WL-1, shape: wall, description: Partition Wall,
+     layout: {sheet: L-1, x: -2000, y: -4000, elevation: 0}, to: {sheet: L-1, x: 10000, y: -4000, elevation: 0},
+     params: {size: [6.0, 3.0, 0.15]}, ref: [{sheet: L-1, grid: A1}], confidence: read, questions: []}
+  - {row: SU-4, tag: BLDG-1, shape: building, description: Process Hall Frame, around: plant,
+     params: {size: [1.0, 6.0, 1.0], bay_m: 6.0}, ref: [{sheet: L-1}], confidence: assumed, questions: []}
+```
+
+- **`shape`**: `column`, `beam`, `platform`, `wall`, `pipe_rack`, `cabinet`, `motor` or
+  `building`. **`params`**: the scenery's own, `size` (metres, whatever the sheet's units) and
+  the shape's few parameters (`stair`; `tiers`, `pipes`; `bay_m`, `wall_m`); check refuses one
+  the shape does not take. **`tag`**: the scene id stem (`COL-A` becomes `COL_A`).
+- **Position**: `layout:` as printed, at the centre of the piece's base, its `elevation` the
+  floor's (`at:` in scene metres only when no sheet shows it). A building's position is not
+  needed: **`around: plant`** lays it out round the plant, its columns 3 m clear of every
+  equipment row's body, standing on the plant's floor; give its eave height in `size`.
+- **A column grid**: one row with **`grid: {x: [...], y: [...]}`**, offsets along and up the
+  sheet from the row's position, in the sheet's units: one column at every pair, ids
+  `COL_A_01` ... (up the sheet, then to the right).
+- **A wall line**: a `wall` row with **`to:`**, its far end as printed: panels of at most 6 m
+  along the line from `layout:` to `to:`, turned along it.
+
+Scaffold writes each piece after the equipment and counts the rows in its report (placed, or
+laid out for a building round the plant). Lint warns when a surrounding stands in a component
+(W217) or in a part's path above a belt (W225). Sample:
+`tests/takeoffs/hall-surroundings.takeoff.yaml`.
 
 ## 6. Reading the I/O list
 

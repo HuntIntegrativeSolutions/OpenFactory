@@ -28,6 +28,7 @@ programs is a safety-rated program.
 | `air-heating-coil` | [Supply air heating coil](air-heating-coil.md) | The air network (PLAN 5.8b): a fan draws outside air through a damper and a hot-water coil; a PI loop through OpenPLC's PID block holds the supply air at 30 °C by throttling the coil's hot water while the damper steps the air flow up | outside air intake, damper, heating coil, fan, ducts, plenum, room outlets, hot-water tank, heater, pump, control valve, temperature and flow transmitters |
 | `bulk-dryer-moisture` | [Grain dryer exhaust loop](bulk-dryer-moisture.md) | A burner and a dryer (PLAN 5.8c): a PI loop through OpenPLC's PID block holds a grain dryer's exhaust at 70 °C on a burner's firing rate while the wet feed steps up; the grain leaves at about 16 % moisture. This scene models no burner management and no combustion safety. | wet grain intake, rotary airlock, rotary dryer, dried grain discharge, air intake, fan, burner, exhaust duct and stack, temperature and moisture transmitters |
 | `transfer-filter-mix` | [Transfer, strainer and mix](transfer-filter-mix.md) | A pump fills an agitated mix tank through a strainer; dilution water behind a check valve; a relief valve returns the pump's flow while the inlet is shut; the program stops on a blinded strainer | tanks, pump, relief valve, strainer, check valve, on/off valves, agitator, transmitters, hand valve |
+| `sorting-hall` | [Sorting hall](sorting-hall.md) | The sorting-by-height line, its program unchanged, in a hall of surroundings drawn from parametric shapes: a building frame, a platform with handrail and stair, cabinets, pipe racks, motors and a partition wall | belt conveyors, photo eye, pusher, emitter, removers; scenery: building, platform, cabinets, pipe racks, motors, walls |
 | `carton-check-line` | [Carton check line](carton-check-line.md) | Cartons round a curve and up an incline, read and weighed; light and unread ones pushed off; a stack light, and an e-stop station read as a plain input (not safety-rated) | belt conveyors, curve, incline, code reader, checkweigher, photo eye, pusher, removers, stack light, e-stop station |
 
 Every scene runs the same three ways:
@@ -106,6 +107,17 @@ tag, the new value and who wrote it (`simulation` for a DI or AI, `plc` for a DO
 example `http://127.0.0.1:8000/api/iolog?since_tick=300&tags=PE_01_DI,CYL_01_EXT_DO` on
 `sorting-by-height`. `complete` is false when the cap has already dropped a change you asked
 for. A replay serves the same endpoint from the recording, up to the moment it is showing.
+
+## Viewer setting
+
+The `setting` control at the bottom of the viewer chooses what the plant stands in (PLAN
+4.15a): **light**, the default, a pale warm-grey concrete floor with pale-yellow lane markings
+round the plant under a pale sky-grey that darkens a little toward the horizon, the floor
+fading into it with no far edge; or **dark**, the dark blue-grey view the viewer had before.
+`?setting=light` or `dark` in the address sets it for that page only; a choice made with the
+control is remembered by the browser. It is never in the scene file. Status colours are the same
+in both, and the readout's last line names the view (`view: light, status`).
+`tools/screenshot.py`, `tools/look_shots.py` and `tools/flight.py` take `--setting`.
 
 ## Viewer quality
 

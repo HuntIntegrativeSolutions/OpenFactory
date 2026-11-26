@@ -210,6 +210,44 @@ class IoRow(_Row):
     units: Text | None = None
 
 
+class Grid(StrictModel):
+    """Offsets from a surrounding's position on its sheet (PLAN 5.11): one piece at every
+    (x, y) pair, in the sheet's units (metres with ``at``)."""
+
+    x: list[float] = Field(min_length=1, description="Offsets to the right on the sheet.")
+    y: list[float] = Field(min_length=1, description="Offsets up the sheet.")
+
+
+#: The shapes a surroundings row may be (PLAN 5.11): every scenery shape but a plain box.
+SURROUNDING_SHAPES = ("column", "beam", "platform", "wall", "pipe_rack", "cabinet", "motor",
+                      "building")  # fmt: skip
+#: A wall line's panels are at most this long, m.
+WALL_PANEL_MAX_M = 6.0
+
+
+class Surrounding(_Row):
+    """A surrounding a layout drawing shows (PLAN 5.11): a ``scenery`` piece with a shape. With
+    ``grid``, one piece at each offset (a column grid); a wall with ``to`` is a wall line from
+    its position to there, in panels of at most 6 m; a building with ``around: plant`` and no
+    position is laid out round the plant."""
+
+    row: RowId
+    tag: Annotated[Text, StringConstraints(min_length=1, max_length=36)]
+    shape: Literal["column", "beam", "platform", "wall", "pipe_rack", "cabinet", "motor",
+                   "building"]  # fmt: skip
+    description: Annotated[Text, StringConstraints(min_length=1)]
+    params: dict[str, Any] = Field(
+        default_factory=dict, description="The scenery's own: size, color, stair, tiers ..."
+    )
+    layout: Layout | None = None
+    at: Vec3 | None = Field(None, description="Scene metres: only for a row on no layout sheet.")
+    grid: Grid | None = None
+    to: Layout | None = Field(None, description="A wall line's far end (wall only).")
+    around: Literal["plant"] | None = Field(
+        None, description="A building laid out round the plant (building only, no position)."
+    )
+
+
 class TakeoffMaterial(StrictModel):
     """A bulk material as the drawings give it (PLAN 5.7b): written to the scene's
     ``materials:`` as it is (ADR-0006 decision 15)."""
@@ -251,6 +289,9 @@ class Takeoff(StrictModel):
     equipment: list[Equipment] = Field(default_factory=list)
     connections: list[Connection] = Field(default_factory=list)
     io: list[IoRow] = Field(default_factory=list)
+    surroundings: list[Surrounding] = Field(
+        default_factory=list, description="Structure, platforms, walls a layout shows (PLAN 5.11)."
+    )
 
     @field_validator("takeoff", mode="before")
     @classmethod
@@ -258,7 +299,7 @@ class Takeoff(StrictModel):
         return str(value) if isinstance(value, int | float) else value
 
     def rows(self) -> list[Any]:
-        return [*self.equipment, *self.connections, *self.io]
+        return [*self.equipment, *self.connections, *self.io, *self.surroundings]
 
     def sheets(self) -> dict[str, Drawing]:
         return {d.id: d for d in self.drawings}
@@ -828,6 +869,8 @@ def check(loaded: Loaded) -> list[Finding]:
             err(io, f"scene tag {tag!r} is not a valid tag (capitals, at most 40 characters, "
                     f"ending _{io.signal}); give scene_tag:")  # fmt: skip
 
+    _check_surroundings(model, err)
+
     if not any(f.level == "error" for f in out):  # the pipes scaffold would make (ruled 2026-11-17)
         from openfactory.scaffold import plan_connections
 
@@ -922,6 +965,51 @@ def _check_bulk(model: Takeoff, err: Any, warn: Any) -> None:
                         f"full speed it brings more than {dst.tag} carries, so it is blocked and "
                         f"its plug switch reads true; rate it at or below {theirs:g} kg/s, or "
                         "run it slower (lint W218)")  # fmt: skip
+
+
+def surrounding_id(row: Surrounding) -> str:
+    """A surroundings row's scene id stem: its tag with '-' as '_', in capitals."""
+    return row.tag.replace("-", "_").replace(" ", "_").upper()
+
+
+def _check_surroundings(model: Takeoff, err: Any) -> None:
+    """PLAN 5.11: each surroundings row has one way to be placed, and parameters its shape has."""
+    from openfactory.core.schema import COMPONENT_MODELS
+
+    sheets = model.sheets()
+    ids = {scene_id(e) for e in model.equipment}
+    for r in model.surroundings:
+        if r.to is not None and r.shape != "wall":
+            err(r, "to: draws a wall line; only a wall takes it")
+        if r.around is not None and r.shape != "building":
+            err(r, "around: plant lays a building out round the plant; only a building takes it")
+        if r.around is not None and (r.layout or r.at or r.grid):
+            err(r, "around: plant is laid out; give no layout, at or grid with it")
+        if r.around is None and r.layout is None and r.at is None:
+            err(r, "no position: give layout: (or at: on no layout sheet), or around: plant "
+                   "for a building")  # fmt: skip
+        if r.grid is not None and r.to is not None:
+            err(r, "a grid of wall lines is not drawn: give grid or to, not both")
+        for pos in (r.layout, r.to):
+            if pos is None:
+                continue
+            sheet = sheets.get(pos.sheet)
+            if sheet is None:
+                err(r, f"layout names sheet {pos.sheet}, which is not in drawings")
+            elif sheet.frame is None:
+                err(r, f"layout sheet {sheet.id} has no frame (units, datum, rotation_deg)")
+        if r.to is not None and r.layout is None:
+            err(r, "a wall line runs from its layout: position to its to:; give layout: too")
+        doc = {"id": "SCN_CHECK", "type": "scenery", "description": r.description,
+               "position": [0, 0, 0], "shape": r.shape, **r.params}  # fmt: skip
+        try:
+            COMPONENT_MODELS["scenery"].model_validate(doc)
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            where = ".".join(str(x) for x in first["loc"][-1:])
+            err(r, f"params: {where}: {first['msg']}")
+        if surrounding_id(r) in ids:
+            err(r, f"scene id {surrounding_id(r)} is also an equipment row's; give another tag")
 
 
 def _row_sheet(row: Any) -> str:

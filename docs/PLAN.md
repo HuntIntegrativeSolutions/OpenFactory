@@ -384,7 +384,7 @@ CC-BY GLTF models replace primitives where it helps readability.
 | `agitator` | run | running, power (AI) | Tank fitting: draws `Np·ρ·N³·D⁵` while its impeller is covered, which heats the tank; `trip` and `uncoupled` faults; changes no mixing. | 5 (5.9) |
 | `scale` | — | weight (AI) | A load-cell platform under a belt: tare plus the `mass_kg` of the parts whose centre is over it, with a settling lag; the body of the `checkweigher` library composite. | 5 (5.10) |
 | `code_reader` | — | read, no_read, code (AI) | A fixed reader along its beam: a coded part reads its `code` (held), an uncoded one is a no-read; `no_read` fault. | 5 (5.10) |
-| `scenery` | — | — | A body only: a box of `size` in `color`, or a mesh; no I/O, no physics, parts pass through. The body of the `driven_item` and `variable_item` library composites. | 5 (5.2c) |
+| `scenery` | — | — | A body only: a box of `size` in `color`, or a mesh; no I/O, no physics, parts pass through. The body of the `driven_item` and `variable_item` library composites. With a `shape`, a surrounding drawn from parts as instances (column, beam, platform with handrail and stair, wall panel, pipe rack bay, cabinet, motor, building outline), its shadows made once. | 5 (5.2c, 5.11) |
 
 #### Milestone 1 behavior as built
 
@@ -3534,8 +3534,34 @@ runs the sorting program against it; a box visibly gets pushed.
          option.
       3. **How far:** build 4.15a to 4.15c, then stop and judge before 4.15f.
       *Order (ruling 5, 2026-11-24):* the round of 2026-11-24 is 5.9, 5.10, 5.12a and 4.15-0.
-      4.15a to 4.15c still wait on 5.11 (the order above) and on the owner's GPU reading (2.9,
-      4.14).
+      4.15a to 4.15c wait on 5.11 (the order above).
+      *Ruled (2026-11-25, owner's rulings 2 to 4):* the round of 2026-11-25 is 5.11 and 4.15a;
+      4.15b and 4.15c come next. **4.15a to 4.15c no longer wait on the owner's GPU reading:**
+      each is compared before and after with the 5.12a flight on the software renderer. The GPU
+      reading still decides the default quality level (2.9, 4.14) and nothing else. The blind
+      reviewer's list under 4.15-0 is the look's work list: 4.15a answers its items 1, 2, 3 and
+      10; items 4 to 9 and 11 belong to 4.15b, 4.15c, 4.15e and 4.15f.
+- [ ] 4.16 Trial: a decision model as a second check (proposed 2026-11-26 by the reviewing
+      session at the owner's request; not yet scheduled). A decision model answers a fixed
+      question with a typed answer and a probability (yes or no, one of a list we give, a
+      score, a box on a picture) and writes no text. Two trials, in this order, both run
+      **outside this repository**; only the questions, the answer key and the measured results
+      are recorded here, under `docs/research/`.
+      - [ ] 4.16a Look shots. The blind reviewer's 11 recurring defects (4.15-0) become fixed
+            yes-or-no questions asked of every look shot. The key is the first blind review
+            (2026-11-24) and the second (4.15a). *Done when:* agreement with the key is
+            measured per question, with the cost and time per round, and the owner rules
+            whether the score is kept beside the written review. Starts after 4.15a.
+      - [ ] 4.16b Symbols on a drawing. On the public wash-skid sample only (`docs/samples/`),
+            each symbol is put to the model as a choice from our own component types. The key
+            is the sample's takeoff file. *Done when:* accuracy and the share of low-probability
+            answers are measured and the owner rules whether to go further. Only if 4.16a
+            agreed with its key.
+      *Rules:* the model advises and never grades: no test, lint rule, check or CI step
+      depends on it, and the written blind review stays. No vendor SDK, key or
+      service-specific code enters the repository; if a trial is kept, the repository gets an
+      optional, vendor-neutral interface and runs unchanged without it. A customer's drawing
+      goes to no hosted service unless the owner rules it for that customer.
 
 ### Milestone 5 — Plants from drawings (proposed 2026-11-14; Phase B and 5.14 ruled 2026-11-15)
 *Proposed 2026-11-14. Ruled 2026-11-15: Phase B (5.1 to 5.4, split into the sub-tasks below)
@@ -4980,6 +5006,16 @@ trusts it.
           branch off a junction and a pipe into a tank's top (routed through the tank) still
           overlap; the sample avoids both.
         - Every earlier kit records the same bytes; `tank-level-pid` scores 0.007847 (+2.5 %).
+      *Fixed (2026-11-25, review of 579a2af..dd65b3e):* A filter's `dp_hi` now reads the size of
+      the drop, so it trips whichever way the flow goes; `dp_kpa` and a transmitter's
+      `differential_pressure` stay signed, positive from `from` to `to`. Layout gives a second
+      branch off one item a line of its own in front of the first, its first item square in front
+      of the tee, so no branch's run passes through another's bodies. A pipe into a tank's top is
+      routed to a point 0.3 m above the top and dropped onto it, the tank an obstacle to every
+      other run; when something stands over the top, the earlier routes are tried after. The
+      sample `tests/takeoffs/strainer-relief-mix.takeoff.yaml` now branches at J-1 (the relief
+      valve returning into TK-1's top, the strainer line to TK-2) and lays out with no overlap
+      finding; every shipped scene and the wash-skid sample lay out byte for byte as before.
 - [x] 5.10 Discrete fill-ins. Curve, incline, scale or checkweigher, code reader, stack light,
       emergency-stop station (a plain input, not safety-rated). As composites where possible.
       *Done (2026-11-24):*
@@ -5005,7 +5041,7 @@ trusts it.
           lockfiles, guide, kit. Takeoff, scaffold, layout (the belt after an incline at its
           raised discharge; reader and scale placed on a belt's rail) and the authoring guide;
           sample `tests/takeoffs/incline-reader-scale.takeoff.yaml`.
-- [ ] 5.11 Plant surroundings. `scenery`: structure, platforms, panels, motors, building outline,
+- [x] 5.11 Plant surroundings. `scenery`: structure, platforms, panels, motors, building outline,
       with no I/O and no physics, placed from the layout drawing.
       *How it is built (ruled 2026-11-23, viewer practices 3 to 5 of task 4.15):*
       - Every surrounding is drawn by code from a few parametric shapes (a column, a beam, a
@@ -5018,6 +5054,64 @@ trusts it.
         is edited, not every frame. Done-when adds: the shadow pass's draw calls per frame with
         nothing moving recorded before and after, at quality high.
       - Reviewed with 4.15-0's style document and blind reviewer, and timed with 5.12a's flight.
+      *Done (2026-11-26):*
+        - **Shapes.** `scenery` takes `shape`: `box` (as before, its geometry unchanged byte for
+          byte), `column`, `beam`, `platform` (`stair`: a side or none), `wall`, `pipe_rack`
+          (`tiers`, `pipes`), `cabinet`, `motor`, `building` (`bay_m`, `wall_m`), each sized by
+          `size` in metres with its own default and a neutral default colour; another shape's
+          parameter and a `mesh` are refused. `src/openfactory/core/surroundings.py` makes each
+          piece's parts (unit boxes and cylinders, a finish, a colour, a centre, a size and a
+          turn); the geometry sends them, the footprints and lint read the same parts, and
+          `openfactory look` names the shape. Origin: the centre of the base, on the floor.
+        - **Instancing.** `web/src/surroundings.ts`: every part of every surrounding is an
+          instance of one InstancedMesh per kind of part and finish (fewer than one per shape and
+          material). Each piece keeps a group of invisible proxies at its parts, so picking,
+          bounds, the selection outline, the editor's gizmo (the instances follow a drag) and
+          `openfactory look` work on one piece; its label shows only while it is selected. The
+          camera's framing, the sun's fit and the lane markings take the plant, not the building
+          round it (the sun reaches 3 m past the plant).
+        - **Static shadows.** `web/src/staticshadow.ts`: the surroundings are drawn into the
+          sun's shadow map alone, once (at load, after an edit or a drag, a change of quality, a
+          refit), and the depth kept; each frame a degenerate first object restores it into the
+          cleared map (`copyTextureToTexture`, a depth blit) before the moving bodies are drawn
+          over it. `?staticshadows=off` and `tools/flight.py --no-static-shadows` draw every
+          caster every frame, as before. A test shows the picture is the same either way.
+        - **From drawings.** A takeoff's `surroundings:` rows (`shape`, `tag`, `params`, a
+          `layout:` or `at:`): `grid:` makes a column grid, a wall's `to:` a wall line in panels
+          of at most 6 m, a building's `around: plant` is laid out with its columns 3 m clear of
+          the plant on the plant's floor. `takeoff check` refuses a row it cannot place;
+          scaffold counts the rows in its report. Sample
+          `tests/takeoffs/hall-surroundings.takeoff.yaml`; the authoring guide, section 5.
+        - **Lint.** W217 finds a surrounding in a component's body (a building's footprint is
+          its columns and walls, and surroundings may meet each other; a bounds test first keeps
+          a 500-piece scene quick); W225 one in a part's path above a carrier; W226 scenery in a
+          status colour.
+        - **Measured** (`tests/scenes/surroundings-500.yaml`: 500 pieces, 4,711 parts, round a
+          short belt; headless Chromium on SwiftShader, 1280x720, the same machine as 5.12a):
+          7 instanced meshes for the 500 pieces; 21 draw calls a frame for the whole scene at
+          every level with nothing moving. The shadow pass at quality high with nothing moving:
+          **13 draw calls a frame before** (every caster every frame) and **7 after** (the
+          line's own casters and the restore); on `sorting-hall` 27 and 21. The flight, 60 s each
+          (frame interval median / p95 / p99 / worst, ms; draw calls mean (max); triangles mean
+          (max); the shadow pass's calls while the belt runs):
+
+          | Quality | Frames | Median | p95 | p99 | Worst | Draw calls | Triangles | Shadow pass |
+          |---|---|---|---|---|---|---|---|---|
+          | low | 132 | 349.9 | 1,216.6 | 1,516.7 | 1,633.2 | 25 (37) | 97,068 (97,349) | 0 |
+          | standard | 24 | 2,216.5 | 4,299.8 | 4,383.2 | 4,383.2 | 28 (37) | 97,148 (97,349) | 0 |
+          | high | 19 | 2,783.2 | 5,366.5 | 5,366.5 | 5,366.5 | 44 (52) | 98,330 (98,482) | 15 (15) |
+
+          The draw calls stay few; on the software renderer the 98,000 triangles cost the time
+          (round parts are 20-sided). Detail by distance is 4.15d's.
+        - **Shown.** `scenes/sorting-hall.yaml`: the sorting-by-height line, its process, checks,
+          addresses and programs unchanged, in a hall (a building frame with a low wall, a
+          partition wall, an access platform, cabinets, two pipe rack bays and motors). Stand-in:
+          60 s 9 short and 9 tall, 300 s 47 and 51; OpenPLC v3 (`b5d4135`, native, 100 ms
+          polling): 60 s 9 and 9, 300 s 47 and 51; a do-nothing program fails both
+          `parts_reached` checks at 60 s and 300 s. Guide, kit, lockfiles (sorting-by-height's
+          addresses). Every earlier kit records the same bytes.
+        - Docs: components.md (`scenery`), scene-format, §5 table, look.md (palette and detail
+          rows), the authoring guide.
 
 Each type in 5.7 to 5.11 has the usual Done-when: a unit test, a docstring spec, a section in
 `docs/components.md`, and one shipped scene that uses it and passes at 60 s and 300 s.

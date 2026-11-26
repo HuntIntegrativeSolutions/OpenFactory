@@ -1,5 +1,6 @@
 // Mesh builder registry: scene `type` -> builder (PLAN §5). Unknown types get a grey fallback box,
 // so any valid scene renders with no scene-specific code (PLAN G4).
+import { isSurrounding, surrounding } from "../surroundings";
 import { BELT_TYPES, type ComponentGeometry } from "../api";
 import { beltConveyor, lift, rollerConveyor, turntable } from "./conveyor";
 import {
@@ -82,6 +83,7 @@ export const BUILDERS: Record<string, Builder> = {
 };
 
 export function buildComponent(g: ComponentGeometry, ctx: BuildContext): ComponentView {
+  if (isSurrounding(g)) return surrounding(g, ctx); // PLAN 5.11: drawn as instances
   return (BUILDERS[g.type] ?? fallback)(g, ctx);
 }
 
@@ -108,6 +110,10 @@ const PROCESS_DEPTH: Record<string, number> = {
  * legs, and nothing of a process plant is drawn below it (PLAN 3.2).
  */
 export function floorFor(components: ComponentGeometry[]): number {
+  // surroundings (PLAN 5.11) stand on the floor the plant sets; they never move it
+  const plant = components.filter((c) => !isSurrounding(c));
+  if (!plant.length && components.length) return Math.min(...components.map((c) => c.position[1]));
+  components = plant;
   const tops = components.filter((c) => BELT_TYPES.has(c.type) || c.type === "turntable" || c.type === "lift").map((c) => c.position[1]);
   const process = components.filter((c) => c.type in PROCESS_DEPTH).map((c) => c.position[1] - PROCESS_DEPTH[c.type]);
   if (process.length && !tops.length) return Math.min(...process);

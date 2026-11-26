@@ -468,6 +468,40 @@ needs migrating (ruled 2026-11-14).
 `inlet`, a junction's `node`, a pipe's or valve's `inlet` and `outlet`, and a pump's `suction` and
 `discharge`. [The component reference](components.md) lists them per type.
 
+## `shape:` on scenery: the plant's surroundings (PLAN 5.11)
+
+A `scenery` component with a `shape` is part of the plant's surroundings: structure, platforms,
+walls, cabinets and motors round the equipment, drawn by OpenFactory's own code from a few plain
+parameters in metres. It has no I/O and no physics, and parts pass through it. Its origin is the
+centre of its base, so its `position` y is the floor: 0.75 m below the lowest belt top in a
+conveyor scene, 0 under tanks standing on the floor.
+
+```yaml
+  - id: BLDG_01
+    type: scenery
+    shape: building            # column, beam, platform, wall, pipe_rack, cabinet, motor, building
+    description: Sorting Hall Building Frame
+    position: [2.0, -0.75, 0.0]
+    size: [16.0, 6.0, 12.0]    # length, eave height, width
+    bay_m: 6.0                 # columns at most 6 m apart
+    wall_m: 1.2                # a clad wall 1.2 m high between them
+  - id: PLT_01
+    type: scenery
+    shape: platform
+    description: Sorting Line Access Platform
+    position: [2.0, -0.75, -3.4]
+    size: [3.0, 2.0, 1.6]      # length, deck height, width
+    stair: "-x"                # the side its stair goes down, or none
+```
+
+Each shape takes `size`, `color` and only its own parameters (`stair`, `tiers` and `pipes`,
+`bay_m` and `wall_m`); another shape's parameter is refused, and so is a `mesh` (a surrounding
+is drawn from its own parts). The shapes, their parts and defaults are in
+[the component reference](components.md), `scenery`. In the viewer, every surrounding's parts are
+drawn as a few instanced meshes and their shadows are made once, so a hall of 500 pieces costs
+little more than the plant inside it. Lint warns when a surrounding overlaps a component (W217),
+stands in a part's path (W225) or wears a status colour (W226).
+
 ## `mesh:`: a custom housing (PLAN 2.15)
 
 Any component may draw its own model in the viewer in place of its fixed housing:

@@ -135,6 +135,13 @@ centre line, and the plate height after the loader's default.
 - ``W224`` a ``belt_conveyor`` whose ``incline_deg`` is steeper than the scene's friction holds,
   ``tan θ > μ`` (PLAN 5.10): a real part would slide back down it, and the core carries it anyway.
 
+- ``W225`` a surrounding (``scenery`` with a ``shape``, PLAN 5.11) standing in a part's path: inside
+  the space above a conveyor, turntable or lift, from its top up to the tallest part the scene
+  emits plus 0.1 m (0.5 m with no emitter). Parts pass through scenery, so nothing stops them;
+  the picture would show a part going through a wall. A body overlapping a component is W217's.
+- ``W226`` a ``scenery`` body in an ISA-101 status colour (PLAN 5.11, ``docs/look.md``): colour
+  is kept for status; a surrounding would read as running, stopped or in alarm.
+
 - ``W216`` a file that a plant includes (PLAN 5.4c) with a Modbus lockfile beside it: run alone it
   has its own address map, which is not the plant's; ``--area`` runs it at the plant's.
 
@@ -177,7 +184,7 @@ from openfactory.core.schema import (
     parse_scene,
     read_scene_text,
 )
-from openfactory.core.sizing import belt_under, emitted_parts
+from openfactory.core.sizing import belt_under, emitted_parts, tallest_part
 from openfactory.core.snaps import misjoined, unjoined
 from openfactory.protocols.modbus import (
     AddressError,
@@ -295,6 +302,8 @@ def overlaps(components: list[Any], named: Any = str, only: Any = None) -> list[
         if b in ends[a] or a in ends[b]:
             return True
         ta, tb = types[a], types[b]
+        if ta == tb == "scenery":
+            return True  # surroundings join each other: a beam on a column (PLAN 5.11)
         if ta in CARRIER_TYPES and tb in CARRIER_TYPES:
             return True  # W205
         for x, y in ((ta, tb), (tb, ta)):
@@ -303,11 +312,17 @@ def overlaps(components: list[Any], named: Any = str, only: Any = None) -> list[
                 return True
         return False
 
+    # each component's extent, bodies and runs together: a pair whose extents miss is skipped
+    # before its boxes are compared (a building is a hundred boxes; PLAN 5.11)
+    extent = {c.id: fp.bounds([*bodies[c.id], *runs.get(c.id, [])]) for c in components}
     out = []
     ids = [c.id for c in components]
     for i, a in enumerate(ids):
         for b in ids[i + 1 :]:
             if related(a, b) or (only is not None and not (only(a) or only(b))):
+                continue
+            ea, eb = extent[a], extent[b]
+            if ea is None or eb is None or fp.overlap(ea, eb) is None:
                 continue
             shared = next(
                 (o for x in bodies[a] for y in bodies[b] if (o := fp.overlap(x, y))), None
@@ -323,6 +338,44 @@ def overlaps(components: list[Any], named: Any = str, only: Any = None) -> list[
                 ):
                     out.append(f"the run of {named(link)} passes through {named(other)}")
                     break
+    return out
+
+
+#: ISA-101 status colours (``docs/look.md``, web/src/isa101.ts): never a surrounding's colour.
+STATUS_COLORS = frozenset({"#22c55e", "#9ca3af", "#facc15", "#ef4444", "#60a5fa"})
+#: Clear height above a carrier with no emitter in the scene, m (W225).
+PATH_CLEAR_M = 0.5
+
+
+def _surroundings_findings(scene: Any, loaded: Any, named: Any) -> list[Finding]:
+    """W225 and W226 (PLAN 5.11): a surrounding in a part's path; scenery in a status colour."""
+    from openfactory.core import footprints as fp
+
+    out = []
+    scenery = [c for c in loaded.components if c.type == "scenery"]
+    for c in scenery:
+        if str(c.config.color).lower() in STATUS_COLORS:
+            out.append(Finding("warning", "W226", f"{named(c.id)}: colour {c.config.color} is "
+                               "an ISA-101 status colour; scenery wears its own "
+                               "(docs/look.md)"))  # fmt: skip
+    tallest = tallest_part(scene)
+    clear = PATH_CLEAR_M if tallest is None else tallest + 0.1
+    paths = []
+    for carrier in (c for c in loaded.components if c.type in CARRIER_TYPES):
+        for x0, x1, _, top, z0, z1 in fp.boxes(carrier.config, carrier.type):
+            paths.append((carrier.id, (x0, x1, top, top + clear, z0, z1)))
+    for c in scenery:
+        if c.config.shape == "box":
+            continue
+        boxes = fp.boxes(c.config, "scenery")
+        reach = fp.bounds(boxes)
+        for carrier_id, space in paths:
+            if reach is None or fp.overlap(reach, space) is None:
+                continue
+            if any(fp.overlap(b, space) for b in boxes):
+                out.append(Finding("warning", "W225", f"{named(c.id)} stands in the path of the "
+                                   f"parts on {named(carrier_id)}: within {clear:.2g} m above "
+                                   "its top (parts pass through scenery)"))  # fmt: skip
     return out
 
 
@@ -424,6 +477,7 @@ def lint_scene(
                             f"overlap by {overlap_x:.3g} m x {overlap_z:.3g} m at the same height")
                 )  # fmt: skip
     findings += [Finding("warning", "W217", m) for m in overlaps(loaded.components, named)]
+    findings += _surroundings_findings(scene, loaded, named)
     findings += _feeds_above_carrier(scene)
     parts = emitted_parts(scene)
     for pusher in (c for c in loaded.components if c.type == "pusher"):

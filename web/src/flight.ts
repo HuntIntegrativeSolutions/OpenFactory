@@ -19,6 +19,8 @@ export interface FlightSummary {
   p99_ms: number;
   worst_ms: number;
   draw_calls: { mean: number; max: number };
+  /** The shadow pass's share of draw_calls (PLAN 5.11; 0 below quality high). */
+  shadow_calls: { mean: number; max: number };
   triangles: { mean: number; max: number };
 }
 
@@ -45,6 +47,7 @@ export class Flight {
   private lastMs: number | null = null;
   private readonly intervals: number[] = [];
   private readonly calls: number[] = [];
+  private readonly shadowCalls: number[] = [];
   private readonly triangles: number[] = [];
   done = false;
 
@@ -79,11 +82,12 @@ export class Flight {
 
   /** Record a rendered frame at `now` (ms) with its draw calls and triangles; ends the flight
    * once it has run its duration. */
-  record(now: number, drawCalls: number, triangles: number): void {
+  record(now: number, drawCalls: number, triangles: number, shadowCalls = 0): void {
     if (this.done) return;
     if (this.lastMs !== null) this.intervals.push(now - this.lastMs);
     this.lastMs = now;
     this.calls.push(drawCalls);
+    this.shadowCalls.push(shadowCalls);
     this.triangles.push(triangles);
     if (this.elapsed(now) >= this.duration) this.done = true;
   }
@@ -99,6 +103,7 @@ export class Flight {
       p99_ms: quantile(d, 0.99),
       worst_ms: d.length ? d[d.length - 1] : 0,
       draw_calls: { mean: mean(this.calls), max: Math.max(0, ...this.calls) },
+      shadow_calls: { mean: mean(this.shadowCalls), max: Math.max(0, ...this.shadowCalls) },
       triangles: { mean: mean(this.triangles), max: Math.max(0, ...this.triangles) },
     };
   }

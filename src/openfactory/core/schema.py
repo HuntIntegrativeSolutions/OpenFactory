@@ -2253,15 +2253,58 @@ class Scenery(ComponentBase):
     ``variable_item`` library composites) and, later, a plant's surroundings (5.11)."""
 
     type: Literal["scenery"]
-    size: Size3 = Field(
-        (1.0, 1.0, 1.0), description="[x, y, z] in metres: length, height, width of the box."
+    shape: Literal[
+        "box", "column", "beam", "platform", "wall", "pipe_rack", "cabinet", "motor", "building"
+    ] = Field(
+        "box",
+        description="What it is (PLAN 5.11): a box (origin its centre), or a surrounding drawn "
+        "from parts (origin the centre of its base, on the floor).",
     )
-    color: Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")] = Field(
-        "#8b939c", description="The box's colour, #rrggbb (default a neutral grey, ISA-101)."
+    size: Size3 | None = Field(
+        None,
+        description="[x, y, z] in metres: length, height, width (default 1 m each for a box, "
+        "else the shape's own).",
+    )
+    color: Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")] | None = Field(
+        None,
+        description="Its colour, #rrggbb (default a neutral grey for a box, else the shape's "
+        "own); never an ISA-101 status colour (lint W226).",
+    )
+    stair: Literal["none", "+x", "-x", "+z", "-z"] | None = Field(
+        None, description="platform: the side its stair goes down (default +x), or none."
+    )
+    tiers: Annotated[int, Field(ge=1, le=6)] | None = Field(
+        None, description="pipe_rack: levels of beams (default 2)."
+    )
+    pipes: Annotated[int, Field(ge=0, le=12)] | None = Field(
+        None, description="pipe_rack: pipes laid on each level (default 3)."
+    )
+    bay_m: PositiveFloat | None = Field(
+        None, description="building: most the columns stand apart along a side, m (default 6)."
+    )
+    wall_m: Annotated[float, Field(ge=0)] | None = Field(
+        None, description="building: height of the clad wall between its columns, m (default 0)."
     )
     io: SceneryIO = Field(
         default_factory=SceneryIO, description="Scenery has no I/O: leave io out, or empty."
     )
+
+    @model_validator(mode="after")
+    def _shape_defaults(self) -> Scenery:
+        from openfactory.core.surroundings import DEFAULTS, PARAMETERS
+
+        for name, shapes in PARAMETERS.items():
+            if getattr(self, name) is not None and self.shape not in shapes:
+                raise ValueError(f"{name} is a parameter of {' and '.join(shapes)}, not of a "
+                                 f"{self.shape}")  # fmt: skip
+        if self.mesh is not None and self.shape != "box":
+            raise ValueError(f"mesh replaces a box; a {self.shape} is drawn from its own parts")
+        default = DEFAULTS.get(self.shape, {"size": (1.0, 1.0, 1.0), "color": "#8b939c"})
+        if self.size is None:
+            self.size = tuple(default["size"])  # type: ignore[assignment]
+        if self.color is None:
+            self.color = default["color"]
+        return self
 
 
 class VfdMotor(ComponentBase):

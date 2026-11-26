@@ -10,13 +10,19 @@ simulation.
 
 ## The setting
 
-- **A factory floor.** The default is a light, matt concrete floor in a pale warm grey, with
-  painted lane markings: thin pale-yellow lines along the walkways and around the plant's
-  footprint. The plant stands on it. A faint grid may show the metres. A dark view (a dark
-  blue-grey floor and background, today's look) stays as an option, chosen in the viewer.
-- **The background** behind the plant is light and plain in the default: a pale sky-grey that
-  fades to a slightly darker horizon where it meets the floor, with no visible edge to the floor
-  plane. In the dark view it is the dark blue-grey `#1F2A36`.
+- **A factory floor.** The default is a light, matt concrete floor in a pale warm grey
+  (`#C8C4BD` as it renders, at every quality level), with painted lane markings: thin
+  pale-yellow lines along the walkways and around the plant's footprint. The plant stands on
+  it. A faint grid may show the metres. A dark view (a dark blue-grey floor and background, the
+  look before PLAN 4.15a) stays as an option, chosen in the viewer.
+- **The background** behind the plant is light and plain in the default: a pale sky-grey
+  (`#DDE3E8`) that fades to a slightly darker horizon (`#BFC6CD`) where it meets the floor, with
+  no visible edge to the floor plane: the floor itself fades into the horizon's colour well
+  before the camera's reach ends. In the dark view it is the dark blue-grey `#1F2A36`.
+- **Which view a picture shows.** The setting (light or dark) is the viewer's, chosen with its
+  `setting` control and remembered by the browser, or given as `?setting=` for one page; it is
+  never in the scene file. `tools/look_shots.py` names it in each picture's file, with the belt
+  view: `sorter-overview.light-status.png`.
 - **Scale.** Everything is drawn at its real size in metres. A person-sized reference (a door, a
   handrail at 1.1 m) looks right beside the equipment.
 - **Nothing floats.** Every body stands on the floor, on legs, on a stand, on another body or on
@@ -45,6 +51,7 @@ Equipment wears **neutral colours**; colour is kept for status (ISA-101). The ne
 | Cartons | Cardboard brown `#A78B6A`, a darker `#8C7356` on its tape and edges |
 | Liquids | A muted blue `#4A6FA5`, seen through a tank's clear shell |
 | Scenery bodies | Their own colour, never a status colour |
+| Surroundings | Structural steel blue-grey `#5F6B78`, cabinets `#7A8794`, motors `#4F5D6B`, wall cladding warm grey `#B0A58F` on a concrete kerb |
 
 The **ISA-101 status colours** never move. They are drawn at their exact hex, unlit (light and
 shadow do not change them), on the surface that shows the status:
@@ -88,6 +95,7 @@ quality level, fine detail may drop away; the outline and the status surface sta
 | Pipes and ducts | Round or rectangular, continuous through bends, meeting each body at a flange or nozzle |
 | Bulk equipment | Bins with cones and legs, casings round feeders and elevators |
 | Panels and stations | A box or pedestal with its buttons, lamps or display on one face |
+| Surroundings (scenery with a `shape`) | Columns and beams as H and I sections on base plates; a platform's grated deck, legs, a handrail at 1.1 m with a mid rail, a stair with treads and stringers to the floor; a wall panel's ribs and kerb; a pipe rack's frames, beams and pipes; a cabinet's plinth, door seam and handles; a motor's body, fan cowl, shaft, feet and terminal box; a building's columns, eaves and roof beams standing on its outline, open above so the plant shows |
 
 ## What counts as a defect
 

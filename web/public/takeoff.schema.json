@@ -336,6 +336,36 @@
       "title": "Frame",
       "type": "object"
     },
+    "Grid": {
+      "additionalProperties": false,
+      "description": "Offsets from a surrounding's position on its sheet (PLAN 5.11): one piece at every\n(x, y) pair, in the sheet's units (metres with ``at``).",
+      "properties": {
+        "x": {
+          "description": "Offsets to the right on the sheet.",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "title": "X",
+          "type": "array"
+        },
+        "y": {
+          "description": "Offsets up the sheet.",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "title": "Y",
+          "type": "array"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Grid",
+      "type": "object"
+    },
     "IoRow": {
       "additionalProperties": false,
       "properties": {
@@ -616,6 +646,155 @@
       "title": "Ref",
       "type": "object"
     },
+    "Surrounding": {
+      "additionalProperties": false,
+      "description": "A surrounding a layout drawing shows (PLAN 5.11): a ``scenery`` piece with a shape. With\n``grid``, one piece at each offset (a column grid); a wall with ``to`` is a wall line from\nits position to there, in panels of at most 6 m; a building with ``around: plant`` and no\nposition is laid out round the plant.",
+      "properties": {
+        "ref": {
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "title": "Ref",
+          "type": "array"
+        },
+        "confidence": {
+          "enum": [
+            "read",
+            "inferred",
+            "assumed"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Questions",
+          "type": "array"
+        },
+        "row": {
+          "maxLength": 20,
+          "pattern": "^[A-Z]+-[0-9]+$",
+          "title": "Row",
+          "type": "string"
+        },
+        "tag": {
+          "maxLength": 36,
+          "minLength": 1,
+          "title": "Tag",
+          "type": "string"
+        },
+        "shape": {
+          "enum": [
+            "column",
+            "beam",
+            "platform",
+            "wall",
+            "pipe_rack",
+            "cabinet",
+            "motor",
+            "building"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "description": "The scenery's own: size, color, stair, tiers ...",
+          "title": "Params",
+          "type": "object"
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Layout"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "at": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Scene metres: only for a row on no layout sheet.",
+          "title": "At"
+        },
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Grid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Layout"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A wall line's far end (wall only)."
+        },
+        "around": {
+          "anyOf": [
+            {
+              "const": "plant",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A building laid out round the plant (building only, no position).",
+          "title": "Around"
+        }
+      },
+      "required": [
+        "confidence",
+        "row",
+        "tag",
+        "shape",
+        "description"
+      ],
+      "title": "Surrounding",
+      "type": "object"
+    },
     "TakeoffMaterial": {
       "additionalProperties": false,
       "description": "A bulk material as the drawings give it (PLAN 5.7b): written to the scene's\n``materials:`` as it is (ADR-0006 decision 15).",
@@ -775,6 +954,14 @@
         "$ref": "#/$defs/IoRow"
       },
       "title": "Io",
+      "type": "array"
+    },
+    "surroundings": {
+      "description": "Structure, platforms, walls a layout shows (PLAN 5.11).",
+      "items": {
+        "$ref": "#/$defs/Surrounding"
+      },
+      "title": "Surroundings",
       "type": "array"
     }
   },

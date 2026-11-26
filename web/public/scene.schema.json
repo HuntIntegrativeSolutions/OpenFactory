@@ -8398,38 +8398,143 @@
           "title": "Type",
           "type": "string"
         },
-        "size": {
-          "default": [
-            1.0,
-            1.0,
-            1.0
+        "shape": {
+          "default": "box",
+          "description": "What it is (PLAN 5.11): a box (origin its centre), or a surrounding drawn from parts (origin the centre of its base, on the floor).",
+          "enum": [
+            "box",
+            "column",
+            "beam",
+            "platform",
+            "wall",
+            "pipe_rack",
+            "cabinet",
+            "motor",
+            "building"
           ],
-          "description": "[x, y, z] in metres: length, height, width of the box.",
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
+          "title": "Shape",
+          "type": "string"
+        },
+        "size": {
+          "anyOf": [
             {
-              "exclusiveMinimum": 0,
-              "type": "number"
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
             },
             {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
+              "type": "null"
             }
           ],
-          "title": "Size",
-          "type": "array"
+          "default": null,
+          "description": "[x, y, z] in metres: length, height, width (default 1 m each for a box, else the shape's own).",
+          "title": "Size"
         },
         "color": {
-          "default": "#8b939c",
-          "description": "The box's colour, #rrggbb (default a neutral grey, ISA-101).",
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "title": "Color",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its colour, #rrggbb (default a neutral grey for a box, else the shape's own); never an ISA-101 status colour (lint W226).",
+          "title": "Color"
+        },
+        "stair": {
+          "anyOf": [
+            {
+              "enum": [
+                "none",
+                "+x",
+                "-x",
+                "+z",
+                "-z"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "platform: the side its stair goes down (default +x), or none.",
+          "title": "Stair"
+        },
+        "tiers": {
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "pipe_rack: levels of beams (default 2).",
+          "title": "Tiers"
+        },
+        "pipes": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "pipe_rack: pipes laid on each level (default 3).",
+          "title": "Pipes"
+        },
+        "bay_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "building: most the columns stand apart along a side, m (default 6).",
+          "title": "Bay M"
+        },
+        "wall_m": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "building: height of the clad wall between its columns, m (default 0).",
+          "title": "Wall M"
         },
         "io": {
           "$ref": "#/$defs/SceneryIO",

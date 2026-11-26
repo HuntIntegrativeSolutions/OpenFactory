@@ -40,6 +40,8 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     "bulk-dryer-moisture": {},  # a burner and a dryer (PLAN 5.8c): no parts, its checks: too
     "transfer-filter-mix": {},  # the process fill-ins (PLAN 5.9): no parts, its checks: too
     "carton-check-line": {"REM_GOOD": {"carton": 6}, "REM_REJ": {"light": 3, "unlabelled": 1}},
+    # PLAN 5.11: the sorter in a hall of surroundings, which have no I/O: the same result
+    "sorting-hall": {"REM_01": {"short": 9}, "REM_02": {"tall": 9}},
 }
 #: The sorter's guide is the OpenPLC quickstart (PLAN 1.14).
 GUIDES = {"sorting-by-height": "openplc-quickstart.md"}
