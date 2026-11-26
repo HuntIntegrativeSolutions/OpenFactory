@@ -15,7 +15,7 @@ const RAIL_FACE = 0.03;
 /** The rail's middle, below the belt top (the rail runs from +0.01 to -0.07). */
 const RAIL_MID = -0.03;
 const STEEL = NEUTRAL.frame;
-const PLATE = NEUTRAL.slat;
+const PLATE = NEUTRAL.frame; // the posts' own colour: a base plate adds no merged mesh (the sorter stays under 45 calls, PLAN 4.2)
 
 /** A point of belt `b`'s frame (x, z) at world height `y`, in `g`'s local frame. */
 function fromBelt(g: ComponentGeometry, b: ComponentGeometry, x: number, z: number, y: number): V3 {

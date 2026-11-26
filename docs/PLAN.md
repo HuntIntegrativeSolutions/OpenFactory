@@ -3668,6 +3668,9 @@ runs the sorting program against it; a box visibly gets pushed.
             spread but likely real at high, where the shadow pass draws the new detail too.
             Draw calls: 20 more at most (the hoppers' and chutes' merged meshes; the guard rails
             and posts join each conveyor's merged meshes), 80 at high with the shadow pass.
+            Measured with base plates in a third colour; the fresh-clone CI then found the sorter
+            at 47 draw calls against the 44 of PLAN 4.2's gate, so the plates now wear the posts'
+            colour: the sorter draws 43, and the flight's counts above are an upper bound.
             **Cost per type** (every shipped scene in the viewer, nothing running, models in; draw
             calls and triangles per component, the mean over the scenes; a merged mesh, a line
             set and an instanced mesh one call each): heat exchanger 11.5 calls (420 triangles),

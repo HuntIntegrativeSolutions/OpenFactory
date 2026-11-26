@@ -75,7 +75,7 @@ export const pusher: Builder = (g, ctx) => {
   const feet = -0.085;
   const floor = ctx.floorY - g.position[1];
   const stand: Piece[] = [boxPiece([0.16, 0.012, bodyLength + 0.02], [0, feet - 0.006, -0.06 - bodyLength / 2], NEUTRAL.frame)];
-  for (const z of [-0.06 - 0.05, -0.06 - bodyLength + 0.05]) stand.push(...post(0, z, feet - 0.012, floor, NEUTRAL.frame, NEUTRAL.slat, true, 0.05));
+  for (const z of [-0.06 - 0.05, -0.06 - bodyLength + 0.05]) stand.push(...post(0, z, feet - 0.012, floor, NEUTRAL.frame, NEUTRAL.frame, true, 0.05));
   group.add(...merged(stand, "stand"));
   const setStroke = (z: number) => {
     plate.position.z = z - 0.01;
@@ -161,7 +161,7 @@ export const boxEmitter: Builder = (g, ctx) => {
         leg = toLocal(g, [out[0], 0, out[2]]);
         pieces.push(bar([leg[0], bottom + 0.02, leg[2]], [x, bottom + 0.02, s * hz], 0.03, 0.03, NEUTRAL.frame));
       }
-      pieces.push(...post(leg[0], leg[2], bottom + 0.035, floor, NEUTRAL.frame, NEUTRAL.slat, true, 0.035));
+      pieces.push(...post(leg[0], leg[2], bottom + 0.035, floor, NEUTRAL.frame, NEUTRAL.frame, true, 0.035));
     }
   }
   const hopper = merged(pieces, "hopper");
@@ -221,7 +221,7 @@ export const partRemover: Builder = (g, ctx) => {
     for (const along of [-run / 2 + 0.03, run / 2 - 0.03]) {
       const p = turn(along, 0, s * (width / 2 - 0.02));
       const under = topY - (along + run / 2) * Math.tan(slope) - 0.01;
-      pieces.push(...post(p[0], p[2], under, floor, NEUTRAL.frame, NEUTRAL.slat, true, 0.03));
+      pieces.push(...post(p[0], p[2], under, floor, NEUTRAL.frame, NEUTRAL.frame, true, 0.03));
     }
   }
   group.add(...merged(pieces, "chute"));
