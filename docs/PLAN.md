@@ -3506,9 +3506,55 @@ runs the sorting program against it; a box visibly gets pushed.
             on markers, fans and motors while nothing runs; (9) cartons with no tape or label;
             (10) no picture says status or realistic view; (11) readout text over the plant and
             label plates piled up.
-      - [ ] 4.15a Setting: a concrete floor with painted lane markings, a light background and
+      - [x] 4.15a Setting: a concrete floor with painted lane markings, a light background and
             horizon; the dark view stays as an option. *Done when:* screenshots of four scenes
             looked at and blind-reviewed, nothing floats, status colours unchanged.
+            *Done (2026-11-26):* the light view is the default (`web/src/setting.ts`,
+            `web/src/stage.ts`): a matt pale warm-grey concrete floor 400 m across that fades
+            into the horizon's colour with distance from the camera (after tone mapping and
+            the sRGB step, so it meets the sky exactly; no fog anywhere, so no status colour is
+            tinted), its albedo set per quality level so it renders near `#C8C4BD` at every
+            level (measured within 5 levels at low, standard and high); thin pale-yellow lane
+            markings round the plant and its walkway; a sky dome round the eye, pale sky-grey
+            fading to a slightly darker horizon, drawn last and depth-tested; the hemisphere's
+            light from below the floor's. The dark view stays. **Where the choice is kept:** the
+            viewer, as the quality level is: `?setting=` for one page, else the browser's
+            remembered choice from the HUD's `setting` control, else light; never the scene
+            file (it is how a person looks at any plant). The readout has a dark plate, so it
+            reads on the light floor, and its last line names the view (`view: light, status`).
+            `tools/screenshot.py`, `tools/look_shots.py` and `tools/flight.py` take `--setting`;
+            the look shots are named `<view>.<setting>-<belts>.png` and `views.json` says the
+            same. **Tests that pinned the dark look:** the blank-picture check compared every
+            pixel with the dark background; it now takes the setting (the light view's
+            background is any pale, nearly neutral pixel or the lane paint, and status grey is
+            never background), with light cases added to `test_screenshot_check`. CI screenshots
+            stay at quality low and now show the light view, the default. The status-colour test
+            samples the running and stopped belts in both views at every level (0 off in all
+            six) and the light floor at every level. *Blind review:* the 12 views and two of
+            `sorting-hall`, recorded in full with what was done in
+            `docs/research/look-review-2026-11-26.md`: no floor edge, seam or stripes found;
+            fixed the lane lines' width and a shadow cut off at the sun's frustum in the hall;
+            the rest answered or, for bodies (floating pushers and instruments, wire-box
+            emitters, pipes into tanks, status green on idle motors, cartons, palette), left for
+            4.15b onward (ruled 2026-11-25). "Nothing floats" is therefore 4.15c's: the floating
+            bodies are item 6 of the work list. *The flight on `load-200`* (60 s each, 1280x720,
+            headless Chromium on SwiftShader, the 5.12a machine; before at `dd65b3e`, after with
+            this step, flown back to back): frame interval median / p95 / p99 / worst (ms); draw
+            calls mean (max); triangles mean (max):
+
+            | Quality | | Frames | Median | p95 | p99 | Worst | Draw calls | Triangles |
+            |---|---|---|---|---|---|---|---|---|
+            | low | before | 262 | 200.1 | 483.2 | 633.3 | 749.9 | 231 (502) | 21,552 (23,562) |
+            | low | after | 213 | 250.0 | 666.6 | 749.9 | 766.7 | 232 (504) | 22,644 (24,665) |
+            | standard | before | 87 | 683.3 | 1,483.3 | 2,149.9 | 2,149.9 | 249 (502) | 21,640 (23,562) |
+            | standard | after | 68 | 883.3 | 1,766.6 | 2,833.3 | 2,833.3 | 233 (504) | 22,518 (24,665) |
+            | high | before | 61 | 950.0 | 2,066.6 | 3,683.1 | 3,683.1 | 506 (762) | 44,893 (46,882) |
+            | high | after | 50 | 1,166.6 | 2,499.9 | 3,216.5 | 3,216.5 | 506 (764) | 46,150 (47,985) |
+
+            The same draw calls; about 25 % more time a frame at each level on the software
+            renderer, which shades every pixel on the CPU: the lit floor now fills the whole
+            background where the clear colour was. Drawing the sky last took back a little; a
+            GPU is not expected to notice (the owner's reading, 2.9, will say).
       - [ ] 4.15b Belts and boxes: a rubber belt surface that visibly moves; cardboard boxes
             with tape and a label; drawn by code. *Done when:* belt motion matches the simulated
             speed; the 5.12a flight's frame time at 200 parts recorded before and after.
@@ -5069,7 +5115,8 @@ trusts it.
           bounds, the selection outline, the editor's gizmo (the instances follow a drag) and
           `openfactory look` work on one piece; its label shows only while it is selected. The
           camera's framing, the sun's fit and the lane markings take the plant, not the building
-          round it (the sun reaches 3 m past the plant).
+          round it (the sun's shadow camera takes a hall that fits in a 15 m sphere whole, a bigger one
+          only 3 m round the plant).
         - **Static shadows.** `web/src/staticshadow.ts`: the surroundings are drawn into the
           sun's shadow map alone, once (at load, after an edit or a drag, a change of quality, a
           refit), and the depth kept; each frame a degenerate first object restores it into the

@@ -580,11 +580,17 @@ function plantBox(): THREE.Box3 {
 
 /** How far round the plant the sun's shadow camera reaches for surroundings, m (PLAN 5.11). */
 const SURROUNDINGS_SHADOW_M = 3;
+/** Surroundings whose whole extent fits in a sphere this big are covered by the sun's shadow
+ * camera whole, so none of their shadows is cut off in a straight line (blind review of
+ * 2026-11-26); a bigger hall is covered only near the plant, which keeps the plant's shadows sharp. */
+const WHOLE_SHADOW_RADIUS_M = 15;
 
 /** The plant's bounds grown to take in the parts of the surroundings near it (PLAN 5.11). */
 function shadowBounds(plantBounds: THREE.Box3): THREE.Box3 {
   const out = plantBounds.clone();
   if (out.isEmpty() || plantViews() === views) return out;
+  const all = framedBounds(views.map((v) => v.object));
+  if (all.getBoundingSphere(new THREE.Sphere()).radius <= WHOLE_SHADOW_RADIUS_M) return all;
   const near = plantBounds.clone().expandByScalar(SURROUNDINGS_SHADOW_M);
   const box = new THREE.Box3();
   for (const v of views) {

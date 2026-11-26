@@ -22,10 +22,12 @@ describe("the stage (PLAN 4.15a)", () => {
     expect([stage.floor.castShadow, stage.floor.receiveShadow]).toEqual([false, true]);
   });
 
-  it("draws a sky behind everything, unlit and out of tone mapping, the horizon where the floor fades to", () => {
+  it("draws a sky behind everything, last and depth-tested, unlit and out of tone mapping, the horizon where the floor fades to", () => {
     const { sky } = buildStage(0, "light", plant);
     const m = sky.material as THREE.ShaderMaterial;
-    expect([m.depthTest, m.depthWrite, m.toneMapped, m.side]).toEqual([false, false, false, THREE.BackSide]);
+    expect([m.depthTest, m.depthWrite, m.toneMapped, m.side]).toEqual([true, false, false, THREE.BackSide]);
+    expect(sky.renderOrder).toBeGreaterThan(0); // after the opaque plant: only uncovered pixels
+    expect(SKY_RADIUS_M).toBeGreaterThan(fadeRange(1e6)[1]); // the floor it hides is faded already
     expect(m.uniforms.uHorizon.value.toArray()).toEqual(srgb(PALETTE.light.horizon).toArray());
     expect(m.uniforms.uTop.value.toArray()).toEqual(srgb(PALETTE.light.sky).toArray());
     expect((sky.geometry as THREE.SphereGeometry).parameters.radius).toBe(SKY_RADIUS_M);

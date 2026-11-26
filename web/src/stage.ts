@@ -7,7 +7,9 @@
 //   tone mapping and the sRGB output transform (it replaces the shader's last step), so the
 //   faded floor ends at exactly the colour the sky has at the horizon, at every quality level,
 //   and no edge or seam shows. The floor is matt and dithered, so its shading does not band.
-// - The sky is a sphere round the camera, drawn first and behind everything: the horizon colour
+// - The sky is a sphere round the camera, drawn after everything opaque and depth-tested, so only
+//   the pixels nothing else covers are shaded (on a software renderer a full-screen pass costs
+//   frame time; measured with the flight, PLAN 4.15a): the horizon colour
 //   at and below the horizon, fading up to the sky colour overhead. It is unlit and left out of
 //   tone mapping, as the status colours are. No fog is used anywhere: three applies fog to unlit
 //   materials too, which would tint the status colours (docs/look.md defect 4).
@@ -22,10 +24,11 @@ import { albedo, PALETTE, type Setting } from "./setting";
 
 /** How far the floor reaches, m; the camera sees 200 m (main.ts). */
 export const FLOOR_RADIUS_M = 400;
-/** The sky sphere's radius, inside the camera's far plane. */
-export const SKY_RADIUS_M = 150;
+/** The sky sphere's radius: inside the camera's 200 m far plane, beyond where the floor's fade
+ * ends (at most 180 m), so the floor it hides out there is already the horizon's colour. */
+export const SKY_RADIUS_M = 190;
 /** Lane markings: the first line this far out from the plant, the walkway this wide, m. */
-export const LANE = { inset: 0.8, walkway: 1.2, width: 0.08 } as const;
+export const LANE = { inset: 0.8, walkway: 1.2, width: 0.05 } as const;
 
 export interface Stage {
   floor: THREE.Mesh;
@@ -90,12 +93,12 @@ function sky(setting: Setting): THREE.Mesh {
       "  gl_FragColor = vec4(c, 1.0);\n}",
     side: THREE.BackSide,
     depthWrite: false,
-    depthTest: false,
+    depthTest: true,
     toneMapped: false,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(SKY_RADIUS_M, 32, 16), material);
   mesh.name = "sky";
-  mesh.renderOrder = -1000;
+  mesh.renderOrder = 1000; // after the opaque plant and floor: only uncovered pixels are shaded
   mesh.frustumCulled = false;
   mesh.onBeforeRender = (_r, _s, camera) => mesh.position.copy(camera.position); // always round the eye
   mesh.userData.noShadow = true;
