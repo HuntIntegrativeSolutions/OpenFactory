@@ -478,8 +478,8 @@ held).
 ### `photo_eye`
 
 A through-beam photo eye. Origin: the beam midpoint; the beam spans local z. Drawn (PLAN 4.15c):
-each head on a post with a tab to the side rail of the belt it stands beside, or on a post to the
-floor with no belt there.
+each head on a post with a tab to the side rail of the belt its beam crosses, or on a post to the
+floor when the beam crosses no belt.
 
 | Parameter | Default | Meaning |
 |---|---|---|

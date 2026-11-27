@@ -26,11 +26,12 @@ function fromBelt(g: ComponentGeometry, b: ComponentGeometry, x: number, z: numb
 /**
  * Pieces that hold up a body whose underside is at `at` (local): a post down onto the side rail of
  * a belt it stands over the edge of, a post and a tab to the rail's outer face when it stands just
- * outside a belt, else a post to the floor on a base plate.
+ * outside a belt, else a post to the floor on a base plate. `onBelt` false: always to the floor
+ * (a body that watches no belt does not reach over to one).
  */
-export function supportUnder(g: ComponentGeometry, ctx: BuildContext, at: V3, side = 0.025): Piece[] {
+export function supportUnder(g: ComponentGeometry, ctx: BuildContext, at: V3, side = 0.025, onBelt = true): Piece[] {
   const world = toWorld(g, at);
-  const near = beltNear(ctx, world, 0.25, 0.05, g.id);
+  const near = onBelt ? beltNear(ctx, world, 0.25, 0.05, g.id) : null;
   if (!near || near.top > world[1]) {
     return post(at[0], at[2], at[1], ctx.floorY - g.position[1], STEEL, PLATE, true, side);
   }

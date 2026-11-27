@@ -27,9 +27,11 @@ export const photoEye: Builder = (g, ctx) => {
     for (const part of ["head", "bracket"]) parts.push({ part, at, turnDeg: side < 0 ? 0 : 180 });
   }
   eye.add(...heads);
-  // PLAN 4.15c: each head on a post, to the side rail of the belt it watches or to the floor
+  // PLAN 4.15c: each head on a post, to the side rail of the belt it watches (the one its beam
+  // crosses) or to the floor; an eye whose beam crosses no belt never reaches over to a rail
+  const watches = beltNear(ctx, toWorld(g, [0, 0, 0]), 0, 0.05, g.id) !== null;
   const stands: Piece[] = [];
-  for (const side of [-1, 1]) stands.push(...supportUnder(g, ctx, [0, -0.045, side * (beamLength / 2 + 0.02)]));
+  for (const side of [-1, 1]) stands.push(...supportUnder(g, ctx, [0, -0.045, side * (beamLength / 2 + 0.02)], 0.025, watches));
   eye.add(...merged(stands, "brackets"));
   const beam = noShadow(asStatus(zCylinder(0.006, beamLength, ISA101.stopped)));
   beam.name = "beam";
@@ -76,7 +78,8 @@ export const pusher: Builder = (g, ctx) => {
   const floor = ctx.floorY - g.position[1];
   const stand: Piece[] = [boxPiece([0.16, 0.012, bodyLength + 0.02], [0, feet - 0.006, -0.06 - bodyLength / 2], NEUTRAL.frame)];
   for (const z of [-0.06 - 0.05, -0.06 - bodyLength + 0.05]) stand.push(...post(0, z, feet - 0.012, floor, NEUTRAL.frame, NEUTRAL.frame, true, 0.05));
-  group.add(...merged(stand, "stand"));
+  // framing (a look, the fit) takes the cylinder and its plate, not the posts down to the floor
+  group.add(...unframed(merged(stand, "stand")));
   const setStroke = (z: number) => {
     plate.position.z = z - 0.01;
     rod.scale.y = z + 0.06; // cylinder height runs along local y before the x rotation

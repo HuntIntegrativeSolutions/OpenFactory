@@ -142,3 +142,25 @@ describe("guard rails (PLAN 4.15c)", () => {
     expect(alone).toEqual({ [-1]: [[0.02, 3.98]], [1]: [[0.02, 3.98]] });
   });
 });
+
+describe("supports (PLAN 4.15c)", () => {
+  it("an eye stands on the belt its beam crosses; one whose beam misses the belt stands on the floor", () => {
+    const conveyor = belt();
+    const eye = (z: number, beam: number): ComponentGeometry => ({ id: "PE_01", type: "photo_eye", description: "eye", position: [2, 0.1, z], rotation_deg: 0, beam_length: beam });
+    const box = (z: number, beam = 0.5) => {
+      const g = eye(z, beam);
+      const view = buildComponent(g, { ...ctx, scene: { components: [conveyor, g], connections: [] } });
+      view.object.updateMatrixWorld(true);
+      return new THREE.Box3().setFromObject(view.object);
+    };
+    // heads at z = +-0.27, 0.02 m outside the rails: brackets onto the belt, nothing to the floor
+    const atRail = box(0);
+    expect(atRail.min.y).toBeGreaterThan(ctx.floorY + 0.5);
+    // a 1 m beam moved 0.9 m off (the editor clears a dropped eye so, with a margin): its near
+    // head is 0.13 m outside the rail, but the beam misses the belt, so both heads stand on posts
+    // to the floor and no tab reaches back to the rail (at z 0.275; the base plate ends at 0.34)
+    const clear = box(0.9, 1);
+    expect(clear.min.y).toBeCloseTo(ctx.floorY, 2);
+    expect(clear.min.z).toBeGreaterThan(0.3);
+  });
+});

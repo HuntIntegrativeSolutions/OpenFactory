@@ -30,8 +30,14 @@ spec.loader.exec_module(screenshot)
 KIT = REPO / "kits" / "sorting-by-height" / "sorting-by-height.ofrec"
 WASH = REPO / "scenes" / "plants" / "wash-plant" / "wash-plant.yaml"
 WASH_SCRIPT = REPO / "scenes" / "plants" / "wash-plant" / "wash-plant.py"
-STOPPED = (0x9C, 0xA3, 0xAF)  # ISA-101 stopped: the pusher's plate when not extending
+STOPPED = (0x9C, 0xA3, 0xAF)  # ISA-101 stopped: never the pusher's plate (PLAN 4.15c)
 RUNNING = (0x22, 0xC5, 0x5E)  # ISA-101 running: the plate while extending (and a running belt)
+
+
+def plate_at_rest(c: tuple[int, ...]) -> bool:
+    """The plate when not extending (PLAN 4.15c): lit dark frame grey, not a status colour, not
+    the light floor and not a brown carton: dark, with its three channels close together."""
+    return max(c) < 110 and max(c) - min(c) < 24
 
 
 @pytest.fixture(autouse=True)
@@ -123,8 +129,10 @@ def test_the_strip_of_the_first_tall_box_push(tmp_path):
         seen.append(colour(rgb, width, channels, still["x"] + point[0], still["y"] + point[1]))
     print(f"push at tick {push}; stills {ticks}; stroke {stroke}; plate sample {seen}")
     assert stroke[0] == 0.0 and seen[0] not in (STOPPED,)  # retracted: the belt shows there
-    later = [i for i in range(1, 6) if stroke[i] >= 0.2 and seen[i] in (STOPPED, RUNNING)]
+    plate = [c == RUNNING or plate_at_rest(c) for c in seen]
+    later = [i for i in range(1, 6) if stroke[i] >= 0.2 and plate[i]]
     assert later, (stroke, seen)  # extended: the plate's own colour at that point
+    assert STOPPED not in seen  # the plate is never status grey
     assert any(seen[i] != seen[0] for i in later)
     # the table: the command went true between the two stills around the push
     sections = result["table"].split("\n## ")[1:]
